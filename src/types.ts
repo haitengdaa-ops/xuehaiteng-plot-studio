@@ -1,0 +1,83 @@
+export type TemplateId =
+  | 'e-critic-heatmap'
+  | 'critic-mc-weights'
+  | 'grouped-bar-error'
+  | 'multi-line-ci'
+  | 'dual-axis'
+  | 'box-scatter'
+  | 'kde-hist'
+  | 'corr-heatmap'
+  | 'bubble-regression'
+  | 'radar'
+  | 'sankey'
+  | 'surface-3d'
+
+export type CategoryId = 'paper' | 'compare' | 'distribution' | 'matrix' | 'evaluation'
+
+export type PaletteId =
+  | 'nature'
+  | 'science'
+  | 'lancet'
+  | 'bmj'
+  | 'viridis'
+  | 'ylgnbu'
+  | 'gray'
+
+export type StylePresetId = 'nature' | 'science' | 'ieee' | 'cncore'
+
+export type Sheet = {
+  columns: string[]
+  rows: string[][]
+}
+
+export type PaperStageId = 'T0' | 'S1' | 'S2' | 'S3' | 'S4'
+
+export type PaperStage = {
+  id: PaperStageId
+  label: string
+  shortLabel: string
+  indicators: string[]
+  modes: string[]
+  values: number[][]
+  gpr: number[]
+}
+
+export type FigureStyle = {
+  preset: StylePresetId
+  paletteId: PaletteId
+  title: string
+  subtitle: string
+  xlabel: string
+  ylabel: string
+  y2label: string
+  fontSize: number
+  titleSize: number
+  lineWidth: number
+  tickDirection: 'in' | 'out'
+  showGrid: boolean
+  showLegend: boolean
+  legendPosition: 'outside' | 'inside'
+  showLabels: boolean
+  widthCm: number
+  heightCm: number
+  fontFamily: string
+  continuousColormap: 'YlGnBu' | 'Viridis' | 'RdBu' | 'PuOr'
+  highlightCollinear: boolean
+  errorType: 'SD' | 'SE'
+}
+
+export type ProjectSnapshot = {
+  id: string
+  name: string
+  templateId: TemplateId
+  sheet: Sheet
+  paperStages: PaperStage[]
+  style: FigureStyle
+  updatedAt: number
+}
+
+export type CustomPalette = {
+  id: string
+  name: string
+  colors: string[]
+}

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>薛海腾绘图室</title>
+    <script>
+      const path = location.pathname + location.search + location.hash
+      sessionStorage.setItem('spa-redirect', path)
+      location.replace('./')
+    </script>
+  </head>
+  <body></body>
+</html>
