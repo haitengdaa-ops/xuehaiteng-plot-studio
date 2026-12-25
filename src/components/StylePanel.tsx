@@ -1,0 +1,191 @@
+import { PALETTES } from '../theme/palettes'
+import { SIZE_PRESETS, STYLE_PRESETS, applyPreset } from '../theme/presets'
+import type { FigureStyle, PaletteId, StylePresetId } from '../types'
+
+type Props = {
+  style: FigureStyle
+  onChange: (style: FigureStyle) => void
+}
+
+export function StylePanel({ style, onChange }: Props) {
+  const set = <K extends keyof FigureStyle>(key: K, value: FigureStyle[K]) => {
+    onChange({ ...style, [key]: value })
+  }
+
+  return (
+    <div className="style-panel">
+      <label>
+        排版预设
+        <select
+          value={style.preset}
+          onChange={(event) => onChange(applyPreset(style, event.target.value as StylePresetId))}
+        >
+          {Object.entries(STYLE_PRESETS).map(([id, preset]) => (
+            <option key={id} value={id}>
+              {preset.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        配色方案
+        <select value={style.paletteId} onChange={(event) => set('paletteId', event.target.value as PaletteId)}>
+          {PALETTES.map((palette) => (
+            <option key={palette.id} value={palette.id}>
+              {palette.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        主标题
+        <input value={style.title} onChange={(event) => set('title', event.target.value)} />
+      </label>
+      <label>
+        副标题
+        <input value={style.subtitle} onChange={(event) => set('subtitle', event.target.value)} />
+      </label>
+      <label>
+        X 轴标签
+        <input value={style.xlabel} onChange={(event) => set('xlabel', event.target.value)} />
+      </label>
+      <label>
+        Y 轴标签
+        <input value={style.ylabel} onChange={(event) => set('ylabel', event.target.value)} />
+      </label>
+      <label>
+        右轴 / Z 轴标签
+        <input value={style.y2label} onChange={(event) => set('y2label', event.target.value)} />
+      </label>
+      <div className="two-col">
+        <label>
+          字号
+          <input
+            type="number"
+            min={7}
+            max={18}
+            step={0.5}
+            value={style.fontSize}
+            onChange={(event) => set('fontSize', Number(event.target.value))}
+          />
+        </label>
+        <label>
+          线宽
+          <input
+            type="number"
+            min={0.6}
+            max={3}
+            step={0.1}
+            value={style.lineWidth}
+            onChange={(event) => set('lineWidth', Number(event.target.value))}
+          />
+        </label>
+      </div>
+      <label>
+        刻度方向
+        <select
+          value={style.tickDirection}
+          onChange={(event) => set('tickDirection', event.target.value as 'in' | 'out')}
+        >
+          <option value="in">内向</option>
+          <option value="out">外向</option>
+        </select>
+      </label>
+      <label>
+        图例位置
+        <select
+          value={style.legendPosition}
+          onChange={(event) => set('legendPosition', event.target.value as 'inside' | 'outside')}
+        >
+          <option value="inside">内嵌</option>
+          <option value="outside">外置</option>
+        </select>
+      </label>
+      <label>
+        连续色阶
+        <select
+          value={style.continuousColormap}
+          onChange={(event) => set('continuousColormap', event.target.value as FigureStyle['continuousColormap'])}
+        >
+          <option value="YlGnBu">YlGnBu</option>
+          <option value="Viridis">Viridis</option>
+          <option value="RdBu">RdBu</option>
+          <option value="PuOr">PuOr</option>
+        </select>
+      </label>
+      <label>
+        误差类型
+        <select value={style.errorType} onChange={(event) => set('errorType', event.target.value as 'SD' | 'SE')}>
+          <option value="SD">标准差 SD</option>
+          <option value="SE">标准误 SE</option>
+        </select>
+      </label>
+      <div className="checks">
+        <label>
+          <input type="checkbox" checked={style.showGrid} onChange={(event) => set('showGrid', event.target.checked)} />
+          网格线
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={style.showLegend}
+            onChange={(event) => set('showLegend', event.target.checked)}
+          />
+          图例
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={style.showLabels}
+            onChange={(event) => set('showLabels', event.target.checked)}
+          />
+          数值标签
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={style.highlightCollinear}
+            onChange={(event) => set('highlightCollinear', event.target.checked)}
+          />
+          高亮 |r| ≥ 0.75
+        </label>
+      </div>
+      <div className="size-presets">
+        {SIZE_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => onChange({ ...style, widthCm: preset.widthCm, heightCm: preset.heightCm })}
+          >
+            {preset.name}
+          </button>
+        ))}
+      </div>
+      <div className="two-col">
+        <label>
+          宽 (cm)
+          <input
+            type="number"
+            min={6}
+            max={24}
+            step={0.1}
+            value={style.widthCm}
+            onChange={(event) => set('widthCm', Number(event.target.value))}
+          />
+        </label>
+        <label>
+          高 (cm)
+          <input
+            type="number"
+            min={4}
+            max={18}
+            step={0.1}
+            value={style.heightCm}
+            onChange={(event) => set('heightCm', Number(event.target.value))}
+          />
+        </label>
+      </div>
+      <p className="rule-note">学术规范：避免仅用红绿对比编码，连续变量不要使用彩虹色阶。</p>
+    </div>
+  )
+}

@@ -1,0 +1,129 @@
+import { useRef } from 'react'
+import { Download, Plus, Trash2, Upload } from 'lucide-react'
+import { downloadText, parseDelimited, readTableFile, sheetToCsv } from '../data/csv'
+import type { Sheet } from '../types'
+
+type Props = {
+  sheet: Sheet
+  filename: string
+  onChange: (sheet: Sheet) => void
+}
+
+export function DataTable({ sheet, filename, onChange }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const updateCell = (row: number, col: number, value: string) => {
+    const rows = sheet.rows.map((item, index) =>
+      index === row ? item.map((cell, colIndex) => (colIndex === col ? value : cell)) : item,
+    )
+    onChange({ ...sheet, rows })
+  }
+
+  const updateHeader = (col: number, value: string) => {
+    onChange({
+      ...sheet,
+      columns: sheet.columns.map((item, index) => (index === col ? value : item)),
+    })
+  }
+
+  const addRow = () => {
+    onChange({ ...sheet, rows: [...sheet.rows, sheet.columns.map(() => '')] })
+  }
+
+  const addCol = () => {
+    onChange({
+      columns: [...sheet.columns, `列${sheet.columns.length + 1}`],
+      rows: sheet.rows.map((row) => [...row, '']),
+    })
+  }
+
+  const removeRow = (index: number) => {
+    if (sheet.rows.length <= 1) return
+    onChange({ ...sheet, rows: sheet.rows.filter((_, row) => row !== index) })
+  }
+
+  const removeCol = (index: number) => {
+    if (sheet.columns.length <= 1) return
+    onChange({
+      columns: sheet.columns.filter((_, col) => col !== index),
+      rows: sheet.rows.map((row) => row.filter((_, col) => col !== index)),
+    })
+  }
+
+  return (
+    <div className="data-table">
+      <div className="toolbar">
+        <button type="button" onClick={addRow}>
+          <Plus size={14} /> 增行
+        </button>
+        <button type="button" onClick={addCol}>
+          <Plus size={14} /> 增列
+        </button>
+        <button type="button" onClick={() => fileRef.current?.click()}>
+          <Upload size={14} /> 上传 CSV/XLSX
+        </button>
+        <button type="button" onClick={() => downloadText(filename, sheetToCsv(sheet), 'text/csv;charset=utf-8')}>
+          <Download size={14} /> 下载示例 CSV
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,.tsv,.txt,.xlsx,.xls"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (!file) return
+            void readTableFile(file).then(onChange)
+            event.target.value = ''
+          }}
+        />
+      </div>
+      <p className="hint">可直接改单元格。从 Excel 复制后，在表格内粘贴即可按 CSV/TSV 填入。</p>
+      <div
+        className="table-scroll"
+        onPaste={(event) => {
+          const text = event.clipboardData.getData('text')
+          if (!text.includes('\t') && !text.includes(',') && !text.includes('\n')) return
+          event.preventDefault()
+          onChange(parseDelimited(text))
+        }}
+      >
+        <table>
+          <thead>
+            <tr>
+              <th className="row-index">#</th>
+              {sheet.columns.map((column, col) => (
+                <th key={`h-${col}`}>
+                  <input value={column} onChange={(event) => updateHeader(col, event.target.value)} />
+                  <button type="button" className="icon-btn" onClick={() => removeCol(col)} aria-label="删除列">
+                    <Trash2 size={12} />
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sheet.rows.map((row, rowIndex) => (
+              <tr key={`r-${rowIndex}`}>
+                <td className="row-index">
+                  {rowIndex + 1}
+                  <button type="button" className="icon-btn" onClick={() => removeRow(rowIndex)} aria-label="删除行">
+                    <Trash2 size={12} />
+                  </button>
+                </td>
+                {sheet.columns.map((_, col) => (
+                  <td key={`c-${rowIndex}-${col}`}>
+                    <input
+                      value={row[col] ?? ''}
+                      onChange={(event) => updateCell(rowIndex, col, event.target.value)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
