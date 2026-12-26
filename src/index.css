@@ -591,6 +591,14 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 .grade-Ⅳ级 { background: rgba(251, 146, 60, 0.16); color: #fb923c; }
 .grade-Ⅴ级 { background: rgba(251, 113, 133, 0.16); color: #fb7185; }
 .winrate-cell { white-space: normal; line-height: 1.5; color: var(--muted); }
+.n2-chart-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 12px 0; }
+.n2-chart { width: 100%; height: 280px; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; }
+.n2-panel .compute-select input {
+  width: 92px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px;
+  background: var(--control); color: var(--ink); font-size: 12px;
+}
+.n2-good td { color: var(--accent); }
+.compute-page .compute-modes { margin-bottom: 10px; }
 @media (max-width: 860px) {
   .portal-grid, .compute-head { grid-template-columns: 1fr; display: grid; }
 }
