@@ -325,18 +325,41 @@ export function N2EcbmPanel() {
   const shownRR = live?.r2R ?? (track === 'A' ? metric?.trackA.r2R : metric?.trackB1.r2R) ?? 0
   const shownRmse = live?.rmse ?? (track === 'A' ? metric?.trackA.rmse : metric?.trackB1.rmse) ?? 0
   const shownMb = live?.mbCh4 ?? (track === 'A' ? metric?.trackA.mb : metric?.trackB1.mb) ?? 0
+  const cpR2 = N2_METRICS.find((row) => row.case === 'cp')?.trackB1.r2Ch4 ?? 0
+  const paramFields = [
+    { key: 'kA', label: '大/中孔交换速率 (k_a)', unit: 's⁻¹', hint: '颗粒内大/中孔有限交换速率', value: params.kA },
+    { key: 'dMEff', label: '微孔扩散系数 (D_m/R_m²)', unit: '×10⁻⁶ s⁻¹', hint: '颗粒内微孔 5 壳层球对称扩散', value: params.dMEff * 1e6 },
+    { key: 'beta', label: '微孔吸附分配比 (β)', unit: '无量纲', hint: '微孔吸附位占总吸附位的分数', value: params.beta },
+    { key: 'alphaL', label: '轴向弥散度 (α_L)', unit: 'm', hint: '粒间空隙轴向弥散度', value: params.alphaL },
+    { key: 'fA', label: '颗粒大/中孔占比 (f_a)', unit: '无量纲', hint: '颗粒内大/中孔体积占锁定空隙的分数', value: params.fA },
+    { key: 'vDeadMl', label: '出口死体积 (V_dead)', unit: 'mL', hint: '出口死体积，计入锁定空隙', value: params.vDeadMl },
+    { key: 'rN2', label: 'N₂/CH₄ 扩散比 (r_N2)', unit: '无量纲', hint: '微孔中 N₂ 相对 CH₄ 的扩散比', value: params.rN2 },
+    { key: 'etaFlow', label: '全局流量核销系数 (η_flow)', unit: '无量纲', hint: '注入流量系数：Track A 为 1，Track B1 为 0.5800', value: params.etaFlow },
+  ] as const
 
   return (
     <div className="n2-panel" data-testid="n2-panel">
-      <div className="metric-strip compute-metrics" data-testid="n2-kpis">
-        <div><span>7/8 工况 R²≥0.99</span><strong>{N2_B1_HIGH_COUNT}/8</strong></div>
-        <div><span>B1 平均 R²</span><strong>{N2_B1_MEAN_R2.toFixed(4)}</strong></div>
-        <div><span>cp R²</span><strong>0.9875</strong></div>
-        <div><span>B1 质量守恒</span><strong>≤ {N2_B1_MAX_MB.toExponential(1)}</strong></div>
-        <div><span>当前 R²(CH₄%)</span><strong data-testid="n2-live-r2">{shownR2.toFixed(4)}</strong></div>
-        <div><span>当前 R²(R)</span><strong>{shownRR.toFixed(4)}</strong></div>
-        <div><span>RMSE</span><strong>{shownRmse.toFixed(3)}</strong></div>
-        <div><span>CH₄ 守恒误差</span><strong data-testid="n2-live-mb">{shownMb.toExponential(2)}</strong></div>
+      <div className="n2-kpi-grid" data-testid="n2-kpis">
+        <article className="n2-kpi-card">
+          <span>当前突破曲线 R² (CH₄%)</span>
+          <strong data-testid="n2-live-r2">{shownR2.toFixed(4)}</strong>
+          <small>RMSE {shownRmse.toFixed(3)} pp</small>
+        </article>
+        <article className="n2-kpi-card">
+          <span>当前采出率 R² (R)</span>
+          <strong>{shownRR.toFixed(4)}</strong>
+          <small>工况 {CASE_LABEL[caseId]}</small>
+        </article>
+        <article className="n2-kpi-card">
+          <span>全 8 工况达标率</span>
+          <strong>{N2_B1_HIGH_COUNT} / 8</strong>
+          <small>R² ≥ 0.99 · B1 均值 {N2_B1_MEAN_R2.toFixed(4)} · cp {cpR2.toFixed(4)}</small>
+        </article>
+        <article className="n2-kpi-card">
+          <span>CH₄ 质量守恒误差</span>
+          <strong data-testid="n2-live-mb">{shownMb.toExponential(2)}</strong>
+          <small>B1 全局 ≤ {N2_B1_MAX_MB.toExponential(1)}</small>
+        </article>
       </div>
 
       <details className="physics-panel" data-testid="n2-physics">
@@ -366,57 +389,59 @@ export function N2EcbmPanel() {
         </ol>
       </details>
 
-      <section className="compute-panel">
-        <div className="compute-toolbar">
-          <label className="compute-select">工况
-            <select data-testid="n2-case" value={caseId} onChange={(event) => { setCaseId(event.target.value as N2CaseId); setLive(null) }}>
-              {N2_CASE_IDS.map((id) => <option key={id} value={id}>{CASE_LABEL[id]}</option>)}
-            </select>
-          </label>
-          <label className="compute-select">标定
-            <select
-              data-testid="n2-track"
-              value={track}
-              onChange={(event) => {
-                const next = event.target.value as N2TrackId
-                setTrack(next)
-                setParams(paramsForTrack(next, params))
-                setLive(null)
-              }}
-            >
-              <option value="B1">Track B1（η_flow = 0.5800，全局流量核销）</option>
-              <option value="A">Track A（严格闭式 η_flow = 1.0）</option>
-              <option value="custom">自定义参数</option>
-            </select>
-          </label>
-          {([
-            ['kA', 'k_a (s⁻¹)', '颗粒内大/中孔有限交换速率', params.kA],
-            ['dMEff', 'D_m/R_m² (×10⁻⁶ s⁻¹)', '颗粒内微孔 5 壳层球对称扩散', params.dMEff * 1e6],
-            ['beta', 'beta', '微孔吸附位占总吸附位的分数', params.beta],
-            ['alphaL', 'alpha_L (m)', '粒间空隙轴向弥散度', params.alphaL],
-            ['fA', 'f_a', '颗粒内大/中孔体积占锁定空隙的分数', params.fA],
-            ['vDeadMl', 'V_dead (mL)', '出口死体积，计入锁定空隙', params.vDeadMl],
-            ['rN2', 'r_N2', '微孔中 N₂ 相对 CH₄ 的扩散比', params.rN2],
-            ['etaFlow', 'eta_flow', '注入流量系数：Track A 为 1，Track B1 为 0.5800', params.etaFlow],
-          ] as const).map(([key, label, hint, value]) => (
-            <label key={key} className="compute-select" title={hint}>
-              {label}
+      <section className="compute-panel n2-param-panel">
+        <div className="n2-param-toolbar">
+          <div className="n2-param-selects">
+            <label className="n2-field">
+              <span>实验工况</span>
+              <select data-testid="n2-case" value={caseId} onChange={(event) => { setCaseId(event.target.value as N2CaseId); setLive(null) }}>
+                {N2_CASE_IDS.map((id) => <option key={id} value={id}>{CASE_LABEL[id]}</option>)}
+              </select>
+            </label>
+            <label className="n2-field">
+              <span>标定模式</span>
+              <select
+                data-testid="n2-track"
+                value={track}
+                onChange={(event) => {
+                  const next = event.target.value as N2TrackId
+                  setTrack(next)
+                  setParams(paramsForTrack(next, params))
+                  setLive(null)
+                }}
+              >
+                <option value="B1">Track B1（η_flow = 0.5800，全局流量核销）</option>
+                <option value="A">Track A（严格闭式 η_flow = 1.0）</option>
+                <option value="custom">自定义参数</option>
+              </select>
+            </label>
+          </div>
+          <div className="n2-param-actions">
+            <button type="button" className="n2-run-btn" data-testid="n2-run" disabled={busy} onClick={() => void run()}>
+              {busy ? '正在模拟…' : '运行模拟计算'}
+            </button>
+            <button type="button" className="n2-restore-btn" data-testid="n2-restore" onClick={restore}>恢复 v3 标定最优值</button>
+          </div>
+        </div>
+        <div className="n2-param-grid">
+          {paramFields.map((field) => (
+            <label key={field.key} className="n2-param" title={field.hint}>
+              <span className="n2-param-label">
+                <span>{field.label}</span>
+                <em>{field.unit}</em>
+              </span>
               <input
-                data-testid={`n2-${key}`}
+                data-testid={`n2-${field.key}`}
                 type="number"
                 step="any"
-                value={Number(value.toPrecision(6))}
+                value={Number(field.value.toPrecision(6))}
                 onChange={(event) => {
                   const next = Number(event.target.value)
-                  setParam(key, key === 'dMEff' ? next / 1e6 : next)
+                  setParam(field.key, field.key === 'dMEff' ? next / 1e6 : next)
                 }}
               />
             </label>
           ))}
-          <button type="button" className="inspector-btn" data-testid="n2-run" disabled={busy} onClick={() => void run()}>
-            {busy ? '正在模拟…' : '运行模拟计算'}
-          </button>
-          <button type="button" className="inspector-btn" data-testid="n2-restore" onClick={restore}>恢复 v3 标定最优值</button>
         </div>
         {error && <p className="auth-error" role="alert">{error}</p>}
       </section>

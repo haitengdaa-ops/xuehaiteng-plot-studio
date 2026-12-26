@@ -561,8 +561,9 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
   padding: 0 12px; border-radius: 8px; background: var(--accent-strong); color: var(--accent-ink); font-size: 13px;
 }
 .compute-page { width: min(1180px, calc(100% - 40px)); }
-.compute-head { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 16px; }
-.compute-head h1 { margin: 0; font-size: 28px; }
+.compute-head { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 18px; }
+.compute-head h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+.compute-head .eyebrow { margin: 0 0 4px; }
 .compute-modes, .compute-toolbar, .result-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .compute-modes button, .result-tabs button, .compute-toolbar .inspector-btn, .compute-select select, .direction-head button {
   height: 30px; padding: 0 10px; font-size: 12px; border-radius: 6px;
@@ -610,11 +611,58 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 .cloud-canvas-wrap { display: grid; gap: 8px; }
 .cloud-canvas { width: 100%; height: auto; display: block; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; }
 .cloud-tooltip { margin: 0; color: var(--ink); font-size: 12px; }
+.n2-kpi-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px;
+}
+.n2-kpi-card {
+  display: grid; gap: 6px; min-width: 0; padding: 14px 16px 13px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-glass);
+}
+.n2-kpi-card span { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.n2-kpi-card strong {
+  color: var(--accent); font-family: var(--mono); font-size: 26px; font-weight: 650;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1.1;
+}
+.n2-kpi-card small { color: var(--faint); font-size: 12px; line-height: 1.4; }
+.n2-param-panel { gap: 14px; margin-top: 0; padding: 14px; }
+.n2-param-toolbar {
+  display: flex; justify-content: space-between; align-items: end; gap: 16px;
+}
+.n2-param-selects, .n2-param-actions { display: flex; align-items: end; gap: 10px; min-width: 0; }
+.n2-field { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.n2-field select, .n2-param input, .n2-run-btn, .n2-restore-btn {
+  height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--control); color: var(--ink);
+  font-size: 13px;
+}
+.n2-field select { min-width: 148px; padding: 0 10px; }
+.n2-field:last-child select { min-width: 280px; }
+.n2-param-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px;
+}
+.n2-param { display: grid; gap: 6px; min-width: 0; }
+.n2-param-label {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  color: var(--muted); font-size: 12px; line-height: 1.35;
+}
+.n2-param-label span { min-width: 0; }
+.n2-param-label em {
+  flex: none; color: var(--faint); font-style: normal; font-size: 11px;
+  padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--control);
+}
+.n2-param input {
+  width: 100%; padding: 0 10px; font-variant-numeric: tabular-nums; font-family: var(--mono);
+}
+.n2-run-btn, .n2-restore-btn { padding: 0 14px; cursor: pointer; white-space: nowrap; }
+.n2-run-btn {
+  background: var(--accent-strong); color: var(--accent-ink); border-color: var(--accent-strong); font-weight: 650;
+}
+.n2-run-btn:disabled { opacity: 0.7; cursor: wait; }
+.n2-restore-btn { background: transparent; color: var(--ink); }
 .physics-panel {
-  margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface-glass);
 }
-.physics-panel summary { cursor: pointer; font-weight: 650; color: var(--ink); }
+.physics-panel summary { cursor: pointer; font-weight: 650; color: var(--ink); font-size: 13px; }
 .physics-panel ol { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 8px; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .physics-panel code { color: var(--ink); font-family: var(--mono); font-size: 12px; }
 .physics-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; white-space: normal; }
@@ -632,6 +680,11 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 }
 .n2-good td { color: var(--accent); }
 .compute-page .compute-modes { margin-bottom: 10px; }
+@media (max-width: 980px) {
+  .n2-kpi-grid, .n2-param-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .n2-param-toolbar, .n2-param-selects, .n2-param-actions { flex-wrap: wrap; }
+  .n2-field, .n2-field select, .n2-field:last-child select { width: 100%; min-width: 0; }
+}
 @media (max-width: 860px) {
   .portal-grid, .compute-head { grid-template-columns: 1fr; display: grid; }
 }
