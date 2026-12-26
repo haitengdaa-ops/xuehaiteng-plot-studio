@@ -118,13 +118,15 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .studio {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  min-height: calc(100vh - var(--header));
+  height: calc(100vh - var(--header));
+  min-height: 0;
+  overflow: hidden;
   background: var(--bg);
 }
 .studio.side-collapsed { grid-template-columns: minmax(0, 1fr) 44px; }
-.studio-side, .studio-canvas { background: var(--surface); min-width: 0; }
+.studio-side, .studio-canvas { background: var(--surface); min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
 .studio-side { border-left: 1px solid var(--line); }
-.studio-side { display: flex; flex-direction: column; min-height: 0; }
+.studio-side { display: flex; flex-direction: column; }
 .panel-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   height: 44px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line);
@@ -135,8 +137,8 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
   border: 0; background: transparent; color: var(--muted); border-radius: 6px;
 }
 .icon-quiet:hover { background: #f1f5f9; color: var(--ink); }
-.side-scroll { overflow: auto; padding: 10px 8px 16px; }
-.studio-canvas { display: flex; flex-direction: column; min-width: 0; background: var(--bg); overflow: visible; }
+.side-scroll { flex: 1; min-height: 0; overflow: auto; padding: 10px 8px 16px; }
+.studio-canvas { display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
 .canvas-toolbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 48px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
@@ -217,9 +219,12 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .metric-strip div + div { border-left: 1px solid var(--line); }
 .metric-strip span { color: var(--faint); font-size: 12px; }
 .metric-strip strong { font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 650; }
-.canvas-stage { flex: 1; min-height: 0; padding: 16px 18px 12px; display: flex; overflow: auto; }
+.canvas-stage {
+  flex: 1; min-height: 0; padding: 16px 18px 12px;
+  display: flex; align-items: flex-start; justify-content: center; overflow: auto;
+}
 .figure-frame {
-  margin: auto; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  margin: 0 auto; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px;
 }
 .mc-bar {
   display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
@@ -323,8 +328,9 @@ td input:focus, th input:focus { border-color: var(--line); background: #fff; ou
 .rule-box ul, .spec-grid ul { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.65; font-size: 13px; }
 .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .site-footer { padding: 12px 20px 16px; color: var(--faint); font-size: 12px; border-top: 1px solid var(--line); background: #fff; }
+.app-shell.studio-mode { height: 100vh; overflow: hidden; }
 .app-shell.studio-mode .site-footer { display: none; }
-.app-shell.studio-mode main { min-height: calc(100vh - var(--header)); }
+.app-shell.studio-mode main { min-height: 0; height: calc(100vh - var(--header)); overflow: hidden; }
 
 @media (max-width: 1180px) {
   .studio { grid-template-columns: minmax(0, 1fr) 280px; }
@@ -336,7 +342,11 @@ td input:focus, th input:focus { border-color: var(--line); background: #fff; ou
   .topbar nav { grid-column: 1 / -1; justify-content: start; flex-wrap: wrap; }
   .studio, .studio.side-collapsed,
   .card-grid, .spec-grid, .card-grid.two, .steps-strip, .custom-palette { grid-template-columns: 1fr; }
-  .studio-side { border-left: 0; border-top: 1px solid var(--line); }
+  .studio, .studio.side-collapsed { height: auto; overflow: visible; }
+  .studio-canvas, .studio-side { height: auto; overflow: visible; }
+  .studio-side { border-left: 0; border-top: 1px solid var(--line); max-height: 70vh; }
+  .side-scroll { max-height: calc(70vh - 88px); }
+  .app-shell.studio-mode, .app-shell.studio-mode main { height: auto; overflow: visible; }
   .canvas-toolbar { flex-wrap: wrap; }
   .chart-type-name { white-space: normal; }
   .page { width: calc(100% - 28px); }
