@@ -111,7 +111,7 @@ export function buildPaperHeatmapOption(
 
   const extra = Math.max(0, style.fontSize - 12)
   const zoneBand = style.fontSize + 16
-  const gridTop = titleBand(style) + zoneBand + 8
+  const gridTop = titleBand(style) + zoneBand + 4
   const gridBottom = 48 + extra * 2
   const gridLeft = 78 + extra * 2
   const gridRight = 78 + extra * 2

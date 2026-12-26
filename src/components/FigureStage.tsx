@@ -18,6 +18,7 @@ import {
   clearElementStyle,
   patchElementStyle,
 } from '../charts/elementStyles'
+import { setLayoutViewport } from '../charts/layout'
 import { isPaperTemplate } from '../data/templates'
 import { defaultStyle, isCartesianTemplate } from '../theme/presets'
 import type { EvaluationResult } from '../engine/evaluate'
@@ -79,11 +80,13 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   } | null>(null)
   const [chartHost, setChartHost] = useState<HTMLDivElement | null>(null)
   const [dragPreview, setDragPreview] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const [layoutSize, setLayoutSize] = useState({ width: 1120, height: 640 })
   const activeTarget = formatSession?.templateId === templateId && formatSession.kind === 'text' ? formatSession.target ?? null : null
   const graphicOpen = formatSession?.templateId === templateId && formatSession.kind === 'graphic'
   const anchor = formatSession?.anchor ?? { x: 24, y: 24 }
 
-  const option = (): EChartsOption => {
+  const option = (size = layoutSize): EChartsOption => {
+    setLayoutViewport(size.width, size.height)
     const built =
       templateId === 'e-critic-heatmap'
         ? buildPaperHeatmapOption(evaluation, stages, style)
@@ -181,7 +184,9 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     if (!node) return
     const chart = echarts.init(node, undefined, { renderer: 'canvas' })
     chartRef.current = chart
-    chart.setOption({ ...option(), animation: false }, true)
+    const initialSize = { width: chart.getWidth(), height: chart.getHeight() }
+    setLayoutSize(initialSize)
+    chart.setOption({ ...option(initialSize), animation: false }, true)
     if (formatSession) chart.dispatchAction({ type: 'hideTip' })
     const canvas = node.querySelector('canvas')
     if (canvas) canvas.style.touchAction = 'none'
@@ -436,6 +441,9 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
 
     const observer = new ResizeObserver(() => {
       chart.resize()
+      const nextSize = { width: chart.getWidth(), height: chart.getHeight() }
+      setLayoutSize(nextSize)
+      chart.setOption({ ...option(nextSize), animation: false }, true)
       syncLegendHit()
     })
     observer.observe(node)
@@ -474,14 +482,15 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       }
       const cssW = Math.max(cmToPx(style.widthCm), 1120)
       const cssH = Math.round(cssW * (style.heightCm / style.widthCm))
+      const exportH = Math.max(cssH, 640)
       const node = document.createElement('div')
       node.style.width = `${cssW}px`
-      node.style.height = `${Math.max(cssH, 640)}px`
+      node.style.height = `${exportH}px`
       node.style.position = 'fixed'
       node.style.left = '-10000px'
       document.body.appendChild(node)
       const chart = echarts.init(node, undefined, { renderer: 'canvas' })
-      chart.setOption({ ...option(), animation: false }, true)
+      chart.setOption({ ...option({ width: cssW, height: exportH }), animation: false }, true)
       const url = chart.getDataURL({
         type: 'png',
         pixelRatio: targetW / cssW,
@@ -507,7 +516,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       node.style.left = '-10000px'
       document.body.appendChild(node)
       const chart = echarts.init(node, undefined, { renderer: 'svg' })
-      chart.setOption({ ...option(), animation: false }, true)
+      chart.setOption({ ...option({ width: cssW, height: cssH }), animation: false }, true)
       const svg = node.querySelector('svg')
       const markup = svg ? new XMLSerializer().serializeToString(svg) : ''
       chart.dispose()

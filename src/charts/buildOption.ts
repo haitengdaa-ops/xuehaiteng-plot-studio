@@ -9,7 +9,7 @@ import {
 } from '../engine/stats'
 import { DIVERGING, paletteById } from '../theme/palettes'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
-import { cartesianLayout, legendOption, legendSlot, titleBand } from './layout'
+import { cartesianLayout, legendOption, legendSlot, niceAxisMax, titleBand } from './layout'
 
 function colorsOf(style: FigureStyle): string[] {
   return paletteById(style.paletteId).colors
@@ -154,7 +154,15 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
     }),
   }
 
-  const layout = cartesianLayout(style, { legendItems: seriesNames.length, extraTop: 16 })
+  const peak = Math.max(
+    0,
+    ...categories.map((_, index) => Math.max(
+      (means[0][index] ?? 0) + (errors[0][index] ?? 0) * scale,
+      (means[1][index] ?? 0) + (errors[1][index] ?? 0) * scale,
+    )),
+  )
+  const headroom = style.showSignificance !== false ? Math.max(peak * 0.08, 1.6) : Math.max(peak * 0.04, 0.6)
+  const layout = cartesianLayout(style, { legendItems: seriesNames.length })
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
@@ -176,6 +184,7 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       nameLocation: 'middle',
       nameGap: layout.yNameGap,
       ...axisCommon(style),
+      max: niceAxisMax(peak + headroom),
     },
     series: [...barSeries, ...errorSeries, starSeries],
   } as EChartsOption
@@ -711,7 +720,7 @@ function buildSankey(sheet: Sheet, style: FigureStyle): EChartsOption {
     series: [
       {
         type: 'sankey',
-        top: titleBand(style) + 12,
+        top: titleBand(style) + 8,
         bottom: 28,
         left: 24,
         right: 96,
