@@ -10,21 +10,28 @@ import {
   N2_B1_MEAN_R2,
   N2_CASE_IDS,
   N2_CASES,
-  N2_CONTOURS_A,
-  N2_CONTOURS_B1,
   N2_METRICS,
   N2_PARAMS_B1,
   paramsForTrack,
   type N2CaseId,
-  type N2Contour,
   type N2Params,
   type N2TrackId,
 } from '../data/n2ecbmV3Data'
+import {
+  PI_CASES_1D,
+  PI_CASES_2D,
+  PI_DISPLAY_GRID,
+  PI_KPI,
+  PI_SUMMARY_1D,
+  PI_SUMMARY_2D,
+} from '../data/piMionetData'
 import { runN2Solve } from '../lib/n2ecbmClient'
 import type { N2SolveResult } from '../lib/n2ecbmSolver'
 import { useStudio } from '../state/StudioContext'
 
-type ViewTab = 'curves' | 'contour' | 'metrics'
+type ViewTab = 'curves' | 'contour' | 'metrics' | 'operator'
+type CloudField = 'y' | 'qm'
+type CloudMode = 'bdf' | 'op' | 'delta' | 'side'
 
 const CASE_LABEL: Record<N2CaseId, string> = {
   constant: 'constant',
@@ -37,7 +44,7 @@ const CASE_LABEL: Record<N2CaseId, string> = {
   ld80: 'ld80',
 }
 
-function ChartBox({ option, testId }: { option: EChartsOption; testId: string }) {
+function ChartBox({ option, testId, tall }: { option: EChartsOption; testId: string; tall?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<EChartsType | null>(null)
   useEffect(() => {
@@ -55,7 +62,7 @@ function ChartBox({ option, testId }: { option: EChartsOption; testId: string })
   useEffect(() => {
     chartRef.current?.setOption(option, true)
   }, [option])
-  return <div ref={ref} className="n2-chart" data-testid={testId} />
+  return <div ref={ref} className={tall ? 'n2-chart n2-chart-tall' : 'n2-chart'} data-testid={testId} />
 }
 
 function lineOption(title: string, t: number[], series: { name: string; data: number[]; dashed?: boolean }[]): EChartsOption {
@@ -77,32 +84,71 @@ function lineOption(title: string, t: number[], series: { name: string; data: nu
   }
 }
 
-function contourOption(contour: N2Contour): EChartsOption {
-  const data: [number, number, number][] = []
-  contour.qm_ch4.forEach((row, ti) => {
-    row.forEach((value, xi) => data.push([xi, ti, Number(value.toFixed(5))]))
-  })
+function overlayOption(
+  title: string,
+  series: { name: string; t: number[]; data: Array<number | null>; dashed?: boolean }[],
+): EChartsOption {
   return {
     backgroundColor: '#ffffff',
+    title: { text: title, left: 'center', top: 8, textStyle: { color: '#1A1A1A', fontSize: 13 } },
+    tooltip: { trigger: 'axis' },
+    legend: { top: 34, textStyle: { color: '#1A1A1A' } },
+    grid: { left: 52, right: 18, top: 86, bottom: 40 },
+    xAxis: { type: 'value', name: 't (min)', min: 0, max: 300, axisLabel: { color: '#1A1A1A' } },
+    yAxis: { type: 'value', axisLabel: { color: '#1A1A1A' }, splitLine: { lineStyle: { color: '#E5E7EB' } } },
+    series: series.map((item) => ({
+      name: item.name,
+      type: 'line',
+      showSymbol: false,
+      data: item.t.map((time, index) => [time, item.data[index]]),
+      lineStyle: { width: 2, type: item.dashed ? 'dashed' : 'solid' },
+    })),
+  }
+}
+
+function heatOption(title: string, grid: number[][], unit: string): EChartsOption {
+  const data: [number, number, number][] = []
+  grid.forEach((row, ti) => {
+    row.forEach((value, xi) => data.push([xi, ti, value]))
+  })
+  const values = data.map((item) => item[2])
+  return {
+    backgroundColor: '#ffffff',
+    title: { text: title, left: 'center', top: 8, textStyle: { color: '#1A1A1A', fontSize: 13 } },
     tooltip: {
       formatter: (params) => {
         const item = Array.isArray(params) ? params[0] : params
         const value = item && 'data' in item ? (item.data as [number, number, number]) : null
         if (!value) return ''
-        return `x/L ${contour.x_over_L[value[0]]?.toFixed(3)}<br/>t ${contour.t_min[value[1]]?.toFixed(1)} min<br/>q_CH4 ${value[2]}`
+        return `x/L ${PI_DISPLAY_GRID.xOverL[value[0]]?.toFixed(3)}<br/>t ${PI_DISPLAY_GRID.tMin[value[1]]?.toFixed(1)} min<br/>${unit} ${value[2]}`
       },
     },
-    grid: { left: 52, right: 72, top: 28, bottom: 40 },
-    xAxis: { type: 'category', name: 'x/L', data: contour.x_over_L.map((value) => value.toFixed(2)), axisLabel: { color: '#1A1A1A' } },
-    yAxis: { type: 'category', name: 't (min)', data: contour.t_min.map((value) => value.toFixed(0)), axisLabel: { color: '#1A1A1A' } },
-    visualMap: { min: Math.min(...data.map((item) => item[2])), max: Math.max(...data.map((item) => item[2])), right: 8, top: 40, textStyle: { color: '#1A1A1A' } },
+    grid: { left: 56, right: 78, top: 48, bottom: 42 },
+    xAxis: {
+      type: 'category',
+      name: 'x/L',
+      data: PI_DISPLAY_GRID.xOverL.map((value) => value.toFixed(2)),
+      axisLabel: { color: '#1A1A1A', interval: 3 },
+    },
+    yAxis: {
+      type: 'category',
+      name: 't (min)',
+      data: PI_DISPLAY_GRID.tMin.map((value) => value.toFixed(0)),
+      axisLabel: { color: '#1A1A1A', interval: 4 },
+    },
+    visualMap: {
+      min: Math.min(...values),
+      max: Math.max(...values),
+      right: 6,
+      top: 56,
+      textStyle: { color: '#1A1A1A' },
+    },
     series: [{ type: 'heatmap', data, emphasis: { itemStyle: { borderColor: '#111', borderWidth: 1 } } }],
   }
 }
 
-function baselineContour(caseId: N2CaseId, track: N2TrackId): N2Contour | null {
-  const source = track === 'A' ? N2_CONTOURS_A[caseId] : N2_CONTOURS_B1[caseId]
-  return source ?? null
+function absGrid(pred: number[][], truth: number[][]): number[][] {
+  return pred.map((row, ti) => row.map((value, xi) => Number(Math.abs(value - truth[ti][xi]).toFixed(3))))
 }
 
 export function N2EcbmPanel() {
@@ -115,6 +161,9 @@ export function N2EcbmPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [live, setLive] = useState<N2SolveResult | null>(null)
+  const [overlayOp, setOverlayOp] = useState(false)
+  const [cloudField, setCloudField] = useState<CloudField>('y')
+  const [cloudMode, setCloudMode] = useState<CloudMode>('bdf')
 
   const series = N2_CASES[caseId]
   const baselineCh4 = track === 'A' ? series.ch4A : series.ch4B1
@@ -124,38 +173,55 @@ export function N2EcbmPanel() {
   const modelR = live?.rSim ?? baselineR
   const modelQ = live?.qMix ?? baselineQ
   const metric = N2_METRICS.find((row) => row.case === caseId)
-  const liveContour: N2Contour | null = live
-    ? { t_min: live.contour.tMin, x_over_L: live.contour.xOverL, pf_ch4_mpa: live.contour.pfCh4Mpa, qm_ch4: live.contour.qmCh4 }
-    : baselineContour(caseId, track)
+  const opCase = PI_CASES_1D[caseId]
+  const stCase = PI_CASES_2D[caseId]
+  const cloud = stCase.fields
 
-  const curveOption = useMemo(
-    () =>
-      lineOption('CH₄% 突破曲线', series.tMin, [
-        { name: '实验', data: series.ch4Exp },
-        { name: '当前模拟', data: modelCh4 },
+  const curveOption = useMemo(() => {
+    if (!overlayOp) {
+      return lineOption('CH₄% 突破曲线', series.tMin, [
+        { name: '实验数据', data: series.ch4Exp },
+        { name: '机理 BDF / 实时求解', data: modelCh4 },
         { name: 'v3 基准', data: baselineCh4, dashed: true },
-      ]),
-    [baselineCh4, modelCh4, series],
-  )
-  const rOption = useMemo(
-    () =>
-      lineOption('累计采出率 R(t)', series.tMin, [
-        { name: '实验', data: series.rExp },
-        { name: '当前模拟', data: modelR },
+      ])
+    }
+    return overlayOption('CH₄% 突破曲线', [
+      { name: '实验数据', t: opCase.plot.tMin, data: opCase.plot.ch4Exp },
+      { name: '机理 BDF / 实时求解', t: series.tMin, data: modelCh4 },
+      { name: 'PI-MIONet 零样本', t: opCase.plot.tMin, data: opCase.plot.ch4Op, dashed: true },
+    ])
+  }, [baselineCh4, modelCh4, opCase, overlayOp, series])
+
+  const rOption = useMemo(() => {
+    if (!overlayOp) {
+      return lineOption('累计采出率 R(t)', series.tMin, [
+        { name: '实验数据', data: series.rExp },
+        { name: '机理 BDF / 实时求解', data: modelR },
         { name: 'v3 基准', data: baselineR, dashed: true },
-      ]),
-    [baselineR, modelR, series],
-  )
+      ])
+    }
+    return overlayOption('累计采出率 R(t)', [
+      { name: '实验数据', t: opCase.plot.tMin, data: opCase.plot.rExp },
+      { name: '机理 BDF / 实时求解', t: series.tMin, data: modelR },
+      { name: 'PI-MIONet 零样本', t: opCase.plot.tMin, data: opCase.plot.rOp, dashed: true },
+    ])
+  }, [baselineR, modelR, opCase, overlayOp, series])
+
   const qOption = useMemo(
     () =>
       lineOption('出口流量 Q_mix', series.tMin, [
-        { name: '实验', data: series.qMixExp },
-        { name: '当前模拟', data: modelQ },
+        { name: '实验数据', data: series.qMixExp },
+        { name: '机理 BDF / 实时求解', data: modelQ },
         { name: 'v3 基准', data: baselineQ, dashed: true },
       ]),
     [baselineQ, modelQ, series],
   )
-  const heatOption = useMemo(() => (liveContour ? contourOption(liveContour) : null), [liveContour])
+
+  const fieldTruth = cloud ? (cloudField === 'y' ? cloud.yBdf : cloud.qmBdf) : null
+  const fieldPred = cloud ? (cloudField === 'y' ? cloud.yOp : cloud.qmOp) : null
+  const fieldUnit = cloudField === 'y' ? 'y_CH4 (%)' : 'q̄_m/q_40 (%)'
+  const fieldTitle = cloudField === 'y' ? '气相 CH₄ 浓度 y_CH4(x/L, t)' : '微孔残余吸附率 q̄_m/q_40(x/L, t)'
+  const fieldMetric = cloudField === 'y' ? stCase.yCh4 : stCase.qmNorm
 
   const setParam = (key: keyof N2Params, value: number) => {
     setTrack('custom')
@@ -216,6 +282,21 @@ export function N2EcbmPanel() {
     navigate('/studio')
   }
 
+  const sendOperator = () => {
+    studio.loadSheetTemplate('grouped-bar-error', {
+      columns: ['注气模式', '对照组', '对照组SD', '实验组', '实验组SD', '显著性'],
+      rows: N2_CASE_IDS.map((id) => [
+        id,
+        PI_CASES_1D[id].bdfVsExp.r2_ch4.toFixed(4),
+        '0',
+        PI_CASES_1D[id].opVsExp.r2_ch4.toFixed(4),
+        '0',
+        'ns',
+      ]),
+    })
+    navigate('/studio')
+  }
+
   const exportSummary = () => {
     downloadText(
       'n2ecbm-8case-r2.csv',
@@ -233,6 +314,49 @@ export function N2EcbmPanel() {
       toSafeCsv(
         ['t_min', '实验 CH4%', '模型 CH4%', '实验 R', '模型 R', 'Q_mix'],
         series.tMin.map((time, index) => [time, series.ch4Exp[index], modelCh4[index], series.rExp[index], modelR[index], modelQ[index]]),
+      ),
+      'text/csv;charset=utf-8',
+    )
+  }
+
+  const exportOperator = () => {
+    downloadText(
+      'pi-mionet-8case-zeroshot.csv',
+      toSafeCsv(
+        [
+          '工况',
+          'v3 BDF vs Exp R²(CH4%)',
+          'PI-MIONet vs BDF R²(CH4%)',
+          'PI-MIONet vs Exp R²(CH4%)',
+          '2D y_CH4 R²',
+          '2D y_CH4 RMSE_pp',
+          '2D qm_norm R²',
+          '2D qm_norm RMSE_pp',
+          'BDF s',
+          'PI-MIONet 1Hz ms',
+          '1D 加速比',
+          'ST-PI-MIONet ms',
+          '2D 加速比',
+        ],
+        N2_CASE_IDS.map((id) => {
+          const one = PI_CASES_1D[id]
+          const two = PI_CASES_2D[id]
+          return [
+            id,
+            one.bdfVsExp.r2_ch4,
+            one.opVsBdf.r2_ch4,
+            one.opVsExp.r2_ch4,
+            two.yCh4.r2,
+            two.yCh4.rmse_pp,
+            two.qmNorm.r2,
+            two.qmNorm.rmse_pp,
+            one.timing.bdf_s,
+            one.timing.op_1hz_ms,
+            (one.timing.bdf_s * 1000) / one.timing.op_grid_ms,
+            two.timing.op_2d_ms,
+            (two.timing.bdf_s * 1000) / two.timing.op_2d_ms,
+          ]
+        }),
       ),
       'text/csv;charset=utf-8',
     )
@@ -256,6 +380,33 @@ export function N2EcbmPanel() {
         <div><span>CH₄ 守恒误差</span><strong data-testid="n2-live-mb">{shownMb.toExponential(2)}</strong></div>
       </div>
 
+      <details className="physics-panel" data-testid="n2-physics">
+        <summary>物理控制方程与科学假设</summary>
+        <ol>
+          <li>
+            体积锁定：颗粒煤填充床满足 <code>V_inter + V_a + V_dead = V_G = 253.32 mL</code>。
+            初始 CH₄ 总库存 <code>M_∞ = 3316.28 mL</code>，其中吸附态 2037.97 mL、游离态 1278.31 mL。
+            Stage 1 只描述颗粒煤填充床与颗粒内微纳双孔；应力相关的宏观通道演化留待后续阶段。
+          </li>
+          <li>
+            粒间空隙 <code>V_inter</code> 中的一维轴向对流–弥散：二阶 TVD van Leer 通量、Perkins–Johnston 弥散
+            <code>α_L</code>、Chapman–Enskog 型二元扩散，以及混合气黏度。机理源码通过 <code>mix_viscosity</code> 计算混合黏度。
+          </li>
+          <li>
+            颗粒内大/中孔与粒间气相以有限速率 <code>k_a</code> 交换；吸附平衡采用热力学一致的双位点竞争 Langmuir。
+          </li>
+          <li>
+            颗粒内微孔按 5 个等体积壳层做球对称 Fick 扩散，特征速率为 <code>D_m/R_m²</code>；
+            N₂ 相对 CH₄ 的微孔扩散比为 <code>r_N2</code>。
+          </li>
+          <li>
+            Track A 使用严格闭式原入流 <code>η_flow = 1.0</code>。Track B1 使用全局流量亏空核销
+            <code>η_flow = 0.5800</code>，只在 constant + cp 上联合标定，零逐工况调参。
+            已验证 8 工况的 CH₄ 质量守恒误差 ≤ 7.2×10⁻¹⁴。出口死体积 <code>V_dead</code> 按摩尔守恒计入库存。
+          </li>
+        </ol>
+      </details>
+
       <section className="compute-panel">
         <div className="compute-toolbar">
           <label className="compute-select">工况
@@ -274,22 +425,22 @@ export function N2EcbmPanel() {
                 setLive(null)
               }}
             >
-              <option value="B1">Track B1（全局流量校正最优）</option>
-              <option value="A">Track A（严格闭式 η=1.0）</option>
+              <option value="B1">Track B1（η_flow = 0.5800，全局流量核销）</option>
+              <option value="A">Track A（严格闭式 η_flow = 1.0）</option>
               <option value="custom">自定义参数</option>
             </select>
           </label>
           {([
-            ['kA', 'k_a (s⁻¹)', params.kA],
-            ['dMEff', 'D_m/R_m² (×10⁻⁶ s⁻¹)', params.dMEff * 1e6],
-            ['beta', 'beta', params.beta],
-            ['alphaL', 'alpha_L (m)', params.alphaL],
-            ['fA', 'f_a', params.fA],
-            ['vDeadMl', 'V_dead (mL)', params.vDeadMl],
-            ['rN2', 'r_N2', params.rN2],
-            ['etaFlow', 'eta_flow', params.etaFlow],
-          ] as const).map(([key, label, value]) => (
-            <label key={key} className="compute-select">
+            ['kA', 'k_a (s⁻¹)', '颗粒内大/中孔有限交换速率', params.kA],
+            ['dMEff', 'D_m/R_m² (×10⁻⁶ s⁻¹)', '颗粒内微孔 5 壳层球对称扩散', params.dMEff * 1e6],
+            ['beta', 'beta', '微孔吸附位占总吸附位的分数', params.beta],
+            ['alphaL', 'alpha_L (m)', '粒间空隙轴向弥散度', params.alphaL],
+            ['fA', 'f_a', '颗粒内大/中孔体积占锁定空隙的分数', params.fA],
+            ['vDeadMl', 'V_dead (mL)', '出口死体积，计入锁定空隙', params.vDeadMl],
+            ['rN2', 'r_N2', '微孔中 N₂ 相对 CH₄ 的扩散比', params.rN2],
+            ['etaFlow', 'eta_flow', '注入流量系数：Track A 为 1，Track B1 为 0.5800', params.etaFlow],
+          ] as const).map(([key, label, hint, value]) => (
+            <label key={key} className="compute-select" title={hint}>
               {label}
               <input
                 data-testid={`n2-${key}`}
@@ -313,22 +464,92 @@ export function N2EcbmPanel() {
 
       <div className="compute-toolbar result-tabs">
         <button type="button" data-testid="n2-tab-curves" className={tab === 'curves' ? 'active' : ''} onClick={() => setTab('curves')}>突破与采出曲线对比</button>
-        <button type="button" data-testid="n2-tab-contour" className={tab === 'contour' ? 'active' : ''} onClick={() => setTab('contour')}>轴向-时间云图</button>
+        <button type="button" data-testid="n2-tab-contour" className={tab === 'contour' ? 'active' : ''} onClick={() => setTab('contour')}>二维 (x/L, t) 时空云图</button>
         <button type="button" data-testid="n2-tab-metrics" className={tab === 'metrics' ? 'active' : ''} onClick={() => setTab('metrics')}>全 8 工况 R² 指标与参数表</button>
+        <button type="button" data-testid="n2-tab-operator" className={tab === 'operator' ? 'active' : ''} onClick={() => setTab('operator')}>PI-MIONet 神经算子零样本评测与加速比</button>
       </div>
 
       {tab === 'curves' && (
         <div className="n2-chart-grid">
+          <div className="compute-toolbar">
+            <label className="compute-select">
+              <input
+                type="checkbox"
+                data-testid="n2-overlay-op"
+                checked={overlayOp}
+                onChange={(event) => setOverlayOp(event.target.checked)}
+              />
+              叠加 PI-MIONet 神经算子（零样本）
+            </label>
+            {overlayOp && (
+              <span className="zero-badge" data-testid="n2-op-r2">
+                零样本 R²(CH₄%) {opCase.opVsBdf.r2_ch4.toFixed(4)} vs BDF · {opCase.opVsExp.r2_ch4.toFixed(4)} vs 实验
+              </span>
+            )}
+          </div>
           <ChartBox option={curveOption} testId="n2-chart-ch4" />
           <ChartBox option={rOption} testId="n2-chart-r" />
           <ChartBox option={qOption} testId="n2-chart-q" />
         </div>
       )}
+
       {tab === 'contour' && (
-        <section className="compute-panel">
-          {heatOption ? <ChartBox option={heatOption} testId="n2-chart-contour" /> : <p className="inspector-hint">该工况暂无基准云图，请运行模拟计算生成。</p>}
+        <section className="compute-panel" data-testid="n2-cloud-panel">
+          <div className="compute-toolbar">
+            <button type="button" data-testid="n2-field-y" className={cloudField === 'y' ? 'inspector-btn active' : 'inspector-btn'} onClick={() => setCloudField('y')}>
+              气相 CH₄ 浓度 y_CH4(x/L, t)
+            </button>
+            <button type="button" data-testid="n2-field-qm" className={cloudField === 'qm' ? 'inspector-btn active' : 'inspector-btn'} onClick={() => setCloudField('qm')}>
+              微孔残余吸附率 q̄_m/q_40(x/L, t)
+            </button>
+          </div>
+          <div className="compute-toolbar">
+            {([
+              ['bdf', '机理 BDF 真值'],
+              ['op', 'ST-PI-MIONet 零样本预测'],
+              ['delta', '绝对误差 |Δ|'],
+              ['side', '并排对比'],
+            ] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                data-testid={`n2-cloud-${mode}`}
+                className={cloudMode === mode ? 'inspector-btn active' : 'inspector-btn'}
+                onClick={() => setCloudMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="zero-badge" data-testid="n2-cloud-metric">
+              2D R² {fieldMetric.r2.toFixed(4)} · RMSE {fieldMetric.rmse_pp.toFixed(3)} pp · 101×40
+            </span>
+          </div>
+          <p className="physics-note">
+            微孔残余吸附前沿落后于气相突破前沿。云图为已保存 101×40 场的 51×20 显示抽样；R² 与 RMSE 仍按完整网格给出。
+          </p>
+          {!cloud || !fieldTruth || !fieldPred ? (
+            <p className="inspector-hint" data-testid="n2-cloud-missing">
+              该工况的零样本 2D 指标已给出，但基准结果只保存了 constant、cp、sin120、ld120 的云图场。
+            </p>
+          ) : cloudMode === 'side' ? (
+            <div className="n2-cloud-side">
+              <ChartBox tall option={heatOption(`${fieldTitle} · 机理 BDF`, fieldTruth, fieldUnit)} testId="n2-chart-contour" />
+              <ChartBox tall option={heatOption(`${fieldTitle} · ST-PI-MIONet`, fieldPred, fieldUnit)} testId="n2-chart-contour-op" />
+            </div>
+          ) : (
+            <ChartBox
+              tall
+              testId="n2-chart-contour"
+              option={heatOption(
+                cloudMode === 'bdf' ? `${fieldTitle} · 机理 BDF` : cloudMode === 'op' ? `${fieldTitle} · ST-PI-MIONet` : `${fieldTitle} · |Δ|`,
+                cloudMode === 'bdf' ? fieldTruth : cloudMode === 'op' ? fieldPred : absGrid(fieldPred, fieldTruth),
+                cloudMode === 'delta' ? '|Δ| (pp)' : fieldUnit,
+              )}
+            />
+          )}
         </section>
       )}
+
       {tab === 'metrics' && (
         <section className="compute-panel" data-testid="n2-metrics-table">
           <div className="table-scroll">
@@ -359,9 +580,72 @@ export function N2EcbmPanel() {
               </tbody>
             </table>
           </div>
-          <p className="inspector-hint">
-            Track B1 参数：k_a={N2_PARAMS_B1.kA} s⁻¹，D_m/R_m²={N2_PARAMS_B1.dMEff.toExponential(3)} s⁻¹，β={N2_PARAMS_B1.beta}，α_L={N2_PARAMS_B1.alphaL} m，f_a={N2_PARAMS_B1.fA}，V_dead={N2_PARAMS_B1.vDeadMl} mL，r_N2={N2_PARAMS_B1.rN2}，η={N2_PARAMS_B1.etaFlow}
+          <p className="physics-note">
+            Track B1 参数：k_a={N2_PARAMS_B1.kA} s⁻¹，D_m/R_m²={N2_PARAMS_B1.dMEff.toExponential(3)} s⁻¹，β={N2_PARAMS_B1.beta}，α_L={N2_PARAMS_B1.alphaL} m，f_a={N2_PARAMS_B1.fA}，V_dead={N2_PARAMS_B1.vDeadMl} mL，r_N2={N2_PARAMS_B1.rN2}，η_flow={N2_PARAMS_B1.etaFlow.toFixed(4)}
           </p>
+        </section>
+      )}
+
+      {tab === 'operator' && (
+        <section className="compute-panel" data-testid="n2-operator-panel">
+          <div className="metric-strip compute-metrics" data-testid="n2-op-kpis">
+            <div><span>1D R²(CH₄%) vs BDF</span><strong>{PI_KPI.r2Ch4VsBdf.toFixed(4)}</strong></div>
+            <div><span>1D R²(CH₄%) vs Exp</span><strong>{PI_KPI.r2Ch4VsExp.toFixed(4)}</strong></div>
+            <div><span>2D R² 气相</span><strong>{PI_KPI.r2YCh4.toFixed(4)}</strong></div>
+            <div><span>2D R² 微孔</span><strong>{PI_KPI.r2QmNorm.toFixed(4)}</strong></div>
+            <div><span>单工况加速 1D</span><strong>{PI_KPI.speedup1d}×</strong></div>
+            <div><span>2D 全场加速</span><strong>{PI_KPI.speedup2d}×</strong></div>
+            <div><span>100 工况批量</span><strong>{PI_KPI.speedupBatch100.toLocaleString('en-US')}×</strong></div>
+            <div><span>批量耗时</span><strong>{PI_KPI.batchMsPerCase.toFixed(3)} ms/case</strong></div>
+            <div><span>检查点</span><strong>{PI_KPI.checkpointMb.toFixed(1)} MB</strong></div>
+          </div>
+          <p className="zero-badge" data-testid="n2-zero-leak">8 组真实实验零样本隔离验证（零数据泄漏）</p>
+          <p className="physics-note">
+            训练 {PI_SUMMARY_1D.n_train}+{PI_SUMMARY_1D.n_val} 条合成轨迹；2D 训练 {PI_SUMMARY_2D.n_train}+{PI_SUMMARY_2D.n_val}。
+            原始均值：PI-MIONet vs BDF R²(CH₄%) = {PI_SUMMARY_1D.mean_op_vs_bdf_r2_ch4.toFixed(6)}，
+            vs 实验 = {PI_SUMMARY_1D.mean_op_vs_exp_r2_ch4.toFixed(6)}；
+            气相 R² = {PI_SUMMARY_2D.mean_y_ch4_r2.toFixed(6)}，微孔 R² = {PI_SUMMARY_2D.mean_qm_norm_r2.toFixed(6)}。
+          </p>
+          <div className="table-scroll">
+            <table className="compute-table" data-testid="n2-operator-table">
+              <thead>
+                <tr>
+                  <th>工况</th>
+                  <th>v3 BDF vs Exp</th>
+                  <th>PI-MIONet vs BDF</th>
+                  <th>PI-MIONet vs Exp</th>
+                  <th>2D y_CH4 R²</th>
+                  <th>2D qm_norm R²</th>
+                  <th>BDF s</th>
+                  <th>算子 ms</th>
+                  <th>加速比</th>
+                </tr>
+              </thead>
+              <tbody>
+                {N2_CASE_IDS.map((id) => {
+                  const one = PI_CASES_1D[id]
+                  const two = PI_CASES_2D[id]
+                  return (
+                    <tr key={id}>
+                      <td>{id}</td>
+                      <td>{one.bdfVsExp.r2_ch4.toFixed(4)}</td>
+                      <td>{one.opVsBdf.r2_ch4.toFixed(4)}</td>
+                      <td>{one.opVsExp.r2_ch4.toFixed(4)}</td>
+                      <td>{two.yCh4.r2.toFixed(4)}</td>
+                      <td>{two.qmNorm.r2.toFixed(4)}</td>
+                      <td>{one.timing.bdf_s.toFixed(3)}</td>
+                      <td>{one.timing.op_grid_ms.toFixed(2)}</td>
+                      <td>{((one.timing.bdf_s * 1000) / one.timing.op_grid_ms).toFixed(1)}×</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="compute-toolbar">
+            <button type="button" className="inspector-btn" data-testid="n2-export-operator" onClick={exportOperator}>导出神经算子 8 工况 CSV</button>
+            <button type="button" className="inspector-btn" data-testid="n2-plot-operator" onClick={sendOperator}>将神经算子 8 工况对比送去绘图</button>
+          </div>
         </section>
       )}
 

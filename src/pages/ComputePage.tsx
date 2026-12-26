@@ -185,7 +185,7 @@ export function ComputePage() {
         </div>
         <div className="compute-modes" role="tablist" aria-label="计算模块">
           <button type="button" data-testid="module-n2" className={module === 'n2' ? 'active' : ''} onClick={() => setModule('n2')}>
-            双孔扩散 N₂-ECBM 物理模型
+            颗粒煤双孔扩散 N₂-ECBM
           </button>
           <button type="button" data-testid="module-ecritic" className={module === 'ecritic' ? 'active' : ''} onClick={() => setModule('ecritic')}>
             E-CRITIC-TOPSIS 综合评价
