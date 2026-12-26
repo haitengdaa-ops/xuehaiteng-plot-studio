@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { setStorageUser } from '../storage/local'
 import {
+  activateAdmin,
   clearSession,
   findAccount,
   readSession,
@@ -15,6 +16,7 @@ type AuthApi = {
   role: AccountRole | null
   login: (username: string, password: string) => Promise<void>
   register: (username: string, password: string) => Promise<void>
+  setupAdmin: (password: string) => Promise<void>
   logout: () => void
 }
 
@@ -27,21 +29,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session
   })
 
+  const enter = (username: string) => {
+    writeSession(username)
+    setStorageUser(username)
+    setUser(username)
+  }
+
   const api = useMemo<AuthApi>(
     () => ({
       user,
       role: user ? (findAccount(user)?.role ?? 'user') : null,
       async login(username, password) {
         const account = await verifyAccount(username, password)
-        writeSession(account.username)
-        setStorageUser(account.username)
-        setUser(account.username)
+        enter(account.username)
       },
       async register(username, password) {
         const account = await registerAccount(username, password)
-        writeSession(account.username)
-        setStorageUser(account.username)
-        setUser(account.username)
+        enter(account.username)
+      },
+      async setupAdmin(password) {
+        const account = await activateAdmin(password)
+        enter(account.username)
       },
       logout() {
         clearSession()

@@ -5,8 +5,8 @@ type Props = {
   onClose: () => void
 }
 
-function formatTime(account: { builtIn?: boolean; createdAt: number }) {
-  if (account.builtIn || !account.createdAt) return '内置账号'
+function formatTime(account: { createdAt: number }) {
+  if (!account.createdAt) return '—'
   return new Date(account.createdAt).toLocaleString('zh-CN')
 }
 
