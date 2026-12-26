@@ -8,6 +8,7 @@ import {
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
 import { matplotlibFontSetup } from '../theme/fonts'
+import { isCartesianTemplate, normalizeStyle } from '../theme/presets'
 import type { FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 
 export type PythonExportContext = {
@@ -17,21 +18,37 @@ export type PythonExportContext = {
 }
 
 function header(style: FigureStyle): string {
+  const major = style.majorTick === 'none' ? 'in' : style.majorTick
   return `#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """薛海腾绘图室导出的 Matplotlib / SciencePlots 复现代码。"""
 import matplotlib.pyplot as plt
 
 plt.rcParams.update({
-    "axes.linewidth": 0.9,
-    "xtick.direction": ${JSON.stringify(style.tickDirection)},
-    "ytick.direction": ${JSON.stringify(style.tickDirection)},
+    "axes.linewidth": ${style.axisLineWidth},
+    "xtick.direction": ${JSON.stringify(major)},
+    "ytick.direction": ${JSON.stringify(major)},
     "axes.unicode_minus": False,
     "figure.dpi": 300,
     "savefig.dpi": 300,
 })
 ${matplotlibFontSetup(style)}
 `
+}
+
+function axisFrameCode(style: FigureStyle, axes: string[] = ['ax']): string {
+  const majorDirection = style.majorTick === 'none' ? 'in' : style.majorTick
+  const majorLength = style.majorTick === 'none' ? 0 : 4
+  const lines = axes.flatMap((axis) => [
+    `for side, visible in {"top": ${style.spines.top ? 'True' : 'False'}, "bottom": ${style.spines.bottom ? 'True' : 'False'}, "left": ${style.spines.left ? 'True' : 'False'}, "right": ${style.spines.right ? 'True' : 'False'}}.items():`,
+    `    ${axis}.spines[side].set_visible(visible)`,
+    `    ${axis}.spines[side].set_linewidth(${style.axisLineWidth})`,
+    `${axis}.tick_params(which="major", direction=${JSON.stringify(majorDirection)}, length=${majorLength}, top=${style.spines.top ? 'True' : 'False'}, bottom=${style.spines.bottom ? 'True' : 'False'}, left=${style.spines.left ? 'True' : 'False'}, right=${style.spines.right ? 'True' : 'False'})`,
+    style.minorTick === 'none'
+      ? `${axis}.minorticks_off()`
+      : `${axis}.minorticks_on()\n${axis}.tick_params(which="minor", direction=${JSON.stringify(style.minorTick)}, length=2.4)`,
+  ])
+  return lines.join('\n')
 }
 
 function pyList(values: Array<string | number>): string {
@@ -79,6 +96,7 @@ ax.text(0.5, 1.04, "盈利高效区 (GPR > 0)", transform=ax.get_xaxis_transform
 ax.text(2.5, 1.04, "亏损低效区 (GPR ≤ 0)", transform=ax.get_xaxis_transform(), ha="center", color="#B2182B")
 ax.text(4.0, 1.04, "全周期对照", transform=ax.get_xaxis_transform(), ha="center", color="#4D4D4D")
 fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+${axisFrameCode(style)}
 fig.tight_layout()
 fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches="tight")
 fig.savefig("e-critic-heatmap.svg", bbox_inches="tight")
@@ -108,6 +126,7 @@ ax.set_ylabel(${JSON.stringify(style.ylabel || '综合评价指数 E')})
 ax.set_title(${JSON.stringify(style.title || '阶段均值衰减与最优停注窗口')})
 ax.legend(frameon=False)
 ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'}
+${axisFrameCode(style)}
 fig.tight_layout()
 fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches="tight")
 fig.savefig("stage-mean-decay.svg", bbox_inches="tight")
@@ -148,6 +167,7 @@ ax.set_ylim(0, 100)
 ax.set_ylabel(${JSON.stringify(style.ylabel || '改进 CRITIC 客观权重 (%)')})
 ax.set_title(${JSON.stringify(style.title || '各阶段改进 CRITIC 客观权重分布')})
 ax.legend(frameon=False, ncol=5)
+${axisFrameCode(style)}
 fig.tight_layout()
 fig.savefig("critic-weights.png", dpi=300, bbox_inches="tight")
 fig.savefig("critic-weights.svg", bbox_inches="tight")
@@ -188,6 +208,7 @@ ax.set_ylim(0, 100)
 ax.set_ylabel(${JSON.stringify(style.y2label || '全局最优胜率 Popt (%)')})
 ax.set_title(${JSON.stringify(style.title || `${sampleCount.toLocaleString('zh-CN')} 次蒙特卡洛全局胜率`)})
 ax.legend(frameon=False, ncol=4)
+${axisFrameCode(style)}
 fig.tight_layout()
 fig.savefig("mc-winrate.png", dpi=300, bbox_inches="tight")
 fig.savefig("mc-winrate.svg", bbox_inches="tight")
@@ -198,10 +219,11 @@ plt.show()
 export function buildPythonCode(
   templateId: TemplateId,
   sheet: Sheet,
-  style: FigureStyle,
+  rawStyle: FigureStyle,
   stages: PaperStage[],
   context: PythonExportContext = {},
 ): string {
+  const style = normalizeStyle(rawStyle)
   const meta = templateById(templateId)
   if (isPaperTemplate(templateId)) {
     const evaluation = context.evaluation
@@ -231,6 +253,7 @@ ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'
 # 模板：${meta.name}
 # 请按列名绘制。以下给出与当前模板对应的最小可运行示例。
 ${plotBody(templateId)}
+${isCartesianTemplate(templateId) ? axisFrameCode(style, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
 
 fig.tight_layout()
 fig.savefig("${templateId}.png", dpi=300, bbox_inches="tight")

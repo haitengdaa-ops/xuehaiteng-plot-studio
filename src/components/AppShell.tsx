@@ -1,5 +1,6 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { FlaskConical } from 'lucide-react'
+import { useAuth } from '../auth/AuthContext'
 import { ThemeToggle } from './ThemeToggle'
 
 const LINKS = [
@@ -12,6 +13,8 @@ const LINKS = [
 
 export function AppShell() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const auth = useAuth()
   const studio = location.pathname.startsWith('/studio')
 
   return (
@@ -37,6 +40,18 @@ export function AppShell() {
         </nav>
         <div className="topbar-action">
           <ThemeToggle />
+          <span className="user-pill" data-testid="user-pill">{auth.user}</span>
+          <button
+            type="button"
+            className="logout-btn"
+            data-testid="logout-btn"
+            onClick={() => {
+              auth.logout()
+              navigate('/', { replace: true })
+            }}
+          >
+            退出
+          </button>
           <NavLink to="/studio">开始绘图</NavLink>
         </div>
       </header>

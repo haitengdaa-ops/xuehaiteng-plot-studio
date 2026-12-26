@@ -44,6 +44,15 @@ export type PaperStage = {
   gpr: number[]
 }
 
+export type AxisSpines = {
+  top: boolean
+  bottom: boolean
+  left: boolean
+  right: boolean
+}
+
+export type TickMode = 'in' | 'out' | 'none'
+
 export type FigureStyle = {
   preset: StylePresetId
   paletteId: PaletteId
@@ -56,6 +65,11 @@ export type FigureStyle = {
   titleSize: number
   lineWidth: number
   tickDirection: 'in' | 'out'
+  majorTick: TickMode
+  minorTick: TickMode
+  minorTickSplit: 2 | 4 | 5
+  axisLineWidth: number
+  spines: AxisSpines
   showGrid: boolean
   showLegend: boolean
   legendPosition: 'top' | 'bottom' | 'right' | 'outside' | 'inside'

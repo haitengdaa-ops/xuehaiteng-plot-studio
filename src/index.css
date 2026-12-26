@@ -95,7 +95,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   position: sticky; top: 0; z-index: 30;
   height: var(--header);
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr);
+  grid-template-columns: minmax(160px, 1fr) auto minmax(280px, 1fr);
   align-items: center;
   gap: 16px;
   padding: 0 20px;
@@ -132,6 +132,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   white-space: nowrap;
 }
 .theme-toggle:hover { background: var(--control-hover); }
+.user-pill {
+  display: inline-flex; align-items: center; max-width: 108px; height: 30px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--control);
+  color: var(--ink); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.logout-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12px;
+}
 
 main { flex: 1; min-width: 0; }
 .page { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 32px 0 48px; }
@@ -388,6 +397,18 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .font-size-row { display: flex; align-items: center; gap: 8px; }
 .font-size-row button { width: 30px; height: 30px; padding: 0; font-size: 16px; line-height: 1; border-radius: 6px; }
 .font-size-row strong { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
+.font-default-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.font-default-row button { height: 30px; padding: 0 8px; font-size: 12px; border-radius: 6px; }
+.axis-block { display: grid; gap: 6px; }
+.axis-block > span { font-size: 12px; color: var(--muted); }
+.spine-row, .segmented { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.segmented { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.spine-row button, .segmented button {
+  height: 30px; padding: 0 6px; font-size: 12px; border-radius: 6px;
+}
+.spine-row button.active, .segmented button.active {
+  border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 650; box-shadow: var(--glow);
+}
 .font-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .font-presets button { height: 30px; padding: 0 8px; font-size: 12px; border-radius: 6px; }
 .size-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -461,6 +482,35 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
   padding: 12px 20px 16px; color: var(--faint); font-size: 12px;
   border-top: 1px solid var(--line); background: var(--surface-glass); backdrop-filter: blur(12px);
 }
+.auth-screen {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px; position: relative;
+}
+.auth-theme { position: absolute; top: 16px; right: 16px; }
+.auth-card {
+  width: min(400px, 100%); display: grid; gap: 12px; padding: 22px 20px 18px;
+  background: var(--surface-glass); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); backdrop-filter: blur(12px);
+}
+.auth-brand { display: flex; align-items: center; gap: 10px; }
+.auth-brand strong { display: block; font-size: 16px; }
+.auth-brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.auth-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px;
+  background: var(--control); border: 1px solid var(--line); border-radius: 8px;
+}
+.auth-tabs button { height: 30px; border: 0; background: transparent; color: var(--muted); border-radius: 6px; font-size: 13px; }
+.auth-tabs button.active { background: var(--accent-soft); color: var(--accent); box-shadow: var(--glow); }
+.auth-card label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.auth-card input {
+  width: 100%; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px;
+  background: var(--control); color: var(--ink); font-size: 13px;
+}
+.auth-password { position: relative; display: block; }
+.auth-password input { padding-right: 36px; }
+.auth-password .icon-quiet { position: absolute; right: 4px; top: 3px; }
+.auth-error { margin: 0; color: #fb7185; font-size: 12px; }
+.auth-submit { width: 100%; height: 34px; }
+.auth-note { margin: 0; color: var(--faint); font-size: 11px; text-align: center; }
 .app-shell.studio-mode { height: 100vh; overflow: hidden; }
 .app-shell.studio-mode .site-footer { display: none; }
 .app-shell.studio-mode main { min-height: 0; height: calc(100vh - var(--header)); overflow: hidden; }

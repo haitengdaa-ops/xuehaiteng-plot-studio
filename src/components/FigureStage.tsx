@@ -8,7 +8,9 @@ import {
   buildPaperHeatmapOption,
   buildStageDecayOption,
 } from '../charts/paperOptions'
+import { applyCartesianAxes } from '../charts/axes'
 import { isPaperTemplate } from '../data/templates'
+import { isCartesianTemplate } from '../theme/presets'
 import type { EvaluationResult } from '../engine/evaluate'
 import type { FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 import { downloadDataUrl } from '../data/csv'
@@ -43,11 +45,18 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   const plotlyRef = useRef<HTMLDivElement>(null)
 
   const option = (): EChartsOption => {
-    if (templateId === 'e-critic-heatmap') return buildPaperHeatmapOption(evaluation, stages, style)
-    if (templateId === 'stage-mean-decay') return buildStageDecayOption(evaluation, stages, style)
-    if (templateId === 'critic-weights') return buildCriticWeightOption(evaluation, style)
-    if (templateId === 'mc-winrate') return buildMcWinrateOption(evaluation, winrate, style, sampleCount)
-    return buildOption(templateId, sheet, style)
+    const built =
+      templateId === 'e-critic-heatmap'
+        ? buildPaperHeatmapOption(evaluation, stages, style)
+        : templateId === 'stage-mean-decay'
+          ? buildStageDecayOption(evaluation, stages, style)
+          : templateId === 'critic-weights'
+            ? buildCriticWeightOption(evaluation, style)
+            : templateId === 'mc-winrate'
+              ? buildMcWinrateOption(evaluation, winrate, style, sampleCount)
+              : buildOption(templateId, sheet, style)
+    if (!isCartesianTemplate(templateId)) return built
+    return applyCartesianAxes(built, style, templateId === 'dual-axis')
   }
 
   useEffect(() => {

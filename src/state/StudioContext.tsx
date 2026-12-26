@@ -3,9 +3,10 @@ import { clonePaperStages, PAPER_FINGERPRINT, paperFingerprint, PRESET_WINRATE }
 import { defaultSheet, isPaperTemplate, templateById } from '../data/templates'
 import { evaluatePaper } from '../engine/evaluate'
 import { monteCarloWinrate } from '../engine/monteCarlo'
-import { clearStore, loadStore, saveStore, upsertProject } from '../storage/local'
-import { clampFontSize, titleSizeOf } from '../theme/fonts'
-import { defaultStyle } from '../theme/presets'
+import { clearStore, loadStore, saveStore, setStorageUser, upsertProject } from '../storage/local'
+import { loadFontDefault } from '../theme/fontDefault'
+import { clampFontSize, titleSizeOf, withFontSize } from '../theme/fonts'
+import { defaultStyle, normalizeStyle } from '../theme/presets'
 import type { CustomPalette, FigureStyle, PaperStage, ProjectSnapshot, Sheet, TemplateId } from '../types'
 
 type StudioState = {
@@ -50,18 +51,27 @@ function snapshotOf(state: Pick<StudioState, 'templateId' | 'sheet' | 'stages' |
   }
 }
 
-function initialState(): StudioState {
+function withUserFont(style: FigureStyle, username: string): FigureStyle {
+  const saved = loadFontDefault(username)
+  const normalized = normalizeStyle(style)
+  if (!saved) {
+    return {
+      ...normalized,
+      fontSize: clampFontSize(normalized.fontSize),
+      titleSize: titleSizeOf(normalized.fontSize),
+    }
+  }
+  return withFontSize({ ...normalized, fontFamily: saved.fontFamily }, saved.fontSize)
+}
+
+function initialState(username: string): StudioState {
   const stored = loadStore()
   if (stored.current) {
     return {
       templateId: stored.current.templateId,
       sheet: stored.current.sheet,
       stages: stored.current.paperStages?.length ? stored.current.paperStages : clonePaperStages(),
-      style: {
-        ...stored.current.style,
-        fontSize: clampFontSize(stored.current.style.fontSize),
-        titleSize: titleSizeOf(stored.current.style.fontSize),
-      },
+      style: withUserFont(stored.current.style, username),
       projects: stored.projects,
       palettes: stored.palettes,
       sampleCount: 20000,
@@ -74,7 +84,7 @@ function initialState(): StudioState {
     templateId: 'e-critic-heatmap',
     sheet: defaultSheet('grouped-bar-error'),
     stages: clonePaperStages(),
-    style: defaultStyle('e-critic-heatmap'),
+    style: withUserFont(defaultStyle('e-critic-heatmap'), username),
     projects: stored.projects,
     palettes: stored.palettes,
     sampleCount: 20000,
@@ -84,8 +94,9 @@ function initialState(): StudioState {
   }
 }
 
-export function StudioProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<StudioState>(initialState)
+export function StudioProvider({ children, username }: { children: ReactNode; username: string }) {
+  setStorageUser(username)
+  const [state, setState] = useState<StudioState>(() => initialState(username))
   const evaluation = useMemo(() => evaluatePaper(state.stages), [state.stages])
 
   const winrate = useMemo(() => {
@@ -112,7 +123,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         ...prev,
         templateId: id,
         sheet: isPaperTemplate(id) ? prev.sheet : defaultSheet(id),
-        style: defaultStyle(id),
+        style: withUserFont(defaultStyle(id), username),
         liveWinrate: null,
         usePresetWinrate: paperFingerprint(prev.stages) === PAPER_FINGERPRINT,
       }))
@@ -130,7 +141,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }))
     },
     setStyle(style) {
-      setState((prev) => ({ ...prev, style }))
+      setState((prev) => ({ ...prev, style: normalizeStyle(style) }))
     },
     setSampleCount(count) {
       setState((prev) => ({ ...prev, sampleCount: count }))
@@ -164,7 +175,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           templateId: project.templateId,
           sheet: project.sheet,
           stages: project.paperStages,
-          style: project.style,
+          style: normalizeStyle(project.style),
           liveWinrate: null,
           usePresetWinrate: paperFingerprint(project.paperStages) === PAPER_FINGERPRINT,
         }
@@ -176,7 +187,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         templateId: 'e-critic-heatmap',
         sheet: defaultSheet('grouped-bar-error'),
         stages: clonePaperStages(),
-        style: defaultStyle('e-critic-heatmap'),
+        style: withUserFont(defaultStyle('e-critic-heatmap'), username),
         projects: [],
         palettes: [],
         sampleCount: 20000,
