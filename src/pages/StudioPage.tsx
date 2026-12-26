@@ -9,7 +9,6 @@ import { downloadText } from '../data/csv'
 import { clonePaperStages } from '../data/paper'
 import { isPaperTemplate } from '../data/templates'
 import { buildPythonCode, paperStagesToCsv } from '../export/pythonCode'
-import { defaultStyle } from '../theme/presets'
 import { useStudio } from '../state/StudioContext'
 
 export function StudioPage() {
@@ -53,7 +52,7 @@ export function StudioPage() {
   const resetCurrent = () => {
     if (paper) {
       studio.setStages(clonePaperStages())
-      studio.setStyle(defaultStyle(studio.templateId))
+      studio.loadTemplate(studio.templateId)
       return
     }
     studio.loadTemplate(studio.templateId)
@@ -178,7 +177,7 @@ export function StudioPage() {
                   {dataEditor}
                 </>
               )}
-              {tab === 'style' && <StylePanel style={studio.style} onChange={studio.setStyle} />}
+              {tab === 'style' && <StylePanel style={studio.style} templateId={studio.templateId} onChange={studio.setStyle} />}
               {tab === 'export' && (
                 <div className="export-panel">
                   <button type="button" className="inspector-btn" onClick={() => void figureRef.current?.exportPng(300)}>

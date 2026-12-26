@@ -37,7 +37,7 @@ export function legendBand(style: FigureStyle, itemCount: number, slot: LegendSl
 }
 
 export function axisNameGap(style: FigureStyle): number {
-  const tickExtent = style.fontSize + (style.tickDirection === 'out' ? 14 : 10)
+  const tickExtent = style.fontSize + (style.majorTick === 'out' || style.tickDirection === 'out' ? 14 : 10)
   return Math.round(tickExtent + 12)
 }
 
@@ -59,7 +59,7 @@ export function cartesianLayout(
   const titles = titleBand(style)
   const xGap = axisNameGap(style)
   const hasXName = options?.xName !== false && Boolean(style.xlabel)
-  const tickBand = style.fontSize + (style.tickDirection === 'out' ? 14 : 10)
+  const tickBand = style.fontSize + (style.majorTick === 'out' || style.tickDirection === 'out' ? 14 : 10)
   const axisBlock = hasXName ? xGap + style.fontSize + 10 : tickBand + 12
   const bottom = axisBlock + (slot === 'bottom' ? band + 16 : 12) + (options?.extraBottom ?? 0)
   const top = titles + (slot === 'top' ? band + 14 : 10) + (options?.extraTop ?? 0)

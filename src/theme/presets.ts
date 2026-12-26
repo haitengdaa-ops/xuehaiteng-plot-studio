@@ -1,9 +1,21 @@
 import { PRESET_FONTS, titleSizeOf } from './fonts'
-import type { FigureStyle, StylePresetId, TemplateId } from '../types'
+import type { AxisSpines, FigureStyle, StylePresetId, TemplateId, TickMode } from '../types'
+
+const L_SPINES: AxisSpines = { top: false, bottom: true, left: true, right: false }
+const BOX_SPINES: AxisSpines = { top: true, bottom: true, left: true, right: true }
 
 export const STYLE_PRESETS: Record<
   StylePresetId,
-  { name: string; fontFamily: string; fontSize: number; titleSize: number; lineWidth: number; tickDirection: 'in' | 'out' }
+  {
+    name: string
+    fontFamily: string
+    fontSize: number
+    titleSize: number
+    lineWidth: number
+    tickDirection: 'in' | 'out'
+    spines: AxisSpines
+    axisLineWidth: number
+  }
 > = {
   nature: {
     name: 'Nature',
@@ -12,6 +24,8 @@ export const STYLE_PRESETS: Record<
     titleSize: titleSizeOf(PRESET_FONTS.nature.fontSize),
     lineWidth: 1.2,
     tickDirection: 'in',
+    spines: L_SPINES,
+    axisLineWidth: 1,
   },
   science: {
     name: 'Science',
@@ -20,6 +34,8 @@ export const STYLE_PRESETS: Record<
     titleSize: titleSizeOf(PRESET_FONTS.science.fontSize),
     lineWidth: 1.15,
     tickDirection: 'in',
+    spines: L_SPINES,
+    axisLineWidth: 1,
   },
   ieee: {
     name: 'IEEE',
@@ -28,6 +44,8 @@ export const STYLE_PRESETS: Record<
     titleSize: titleSizeOf(PRESET_FONTS.ieee.fontSize),
     lineWidth: 1,
     tickDirection: 'in',
+    spines: BOX_SPINES,
+    axisLineWidth: 1,
   },
   cncore: {
     name: '中文核心',
@@ -36,6 +54,8 @@ export const STYLE_PRESETS: Record<
     titleSize: titleSizeOf(PRESET_FONTS.cncore.fontSize),
     lineWidth: 1.1,
     tickDirection: 'in',
+    spines: BOX_SPINES,
+    axisLineWidth: 1.2,
   },
 }
 
@@ -58,6 +78,11 @@ const BASE_STYLE: FigureStyle = {
   titleSize: STYLE_PRESETS.nature.titleSize,
   lineWidth: 1.2,
   tickDirection: 'in',
+  majorTick: 'in',
+  minorTick: 'none',
+  minorTickSplit: 4,
+  axisLineWidth: 1,
+  spines: { ...L_SPINES },
   showGrid: true,
   showLegend: true,
   legendPosition: 'bottom',
@@ -181,9 +206,30 @@ export function defaultStyle(templateId: TemplateId): FigureStyle {
   return { ...style, ...titles[templateId] }
 }
 
+export function normalizeStyle(style: FigureStyle): FigureStyle {
+  const preset = STYLE_PRESETS[style.preset] ?? STYLE_PRESETS.nature
+  const majorTick: TickMode = style.majorTick ?? (style.tickDirection === 'out' ? 'out' : 'in')
+  const minorTick: TickMode = style.minorTick ?? 'none'
+  const split = style.minorTickSplit === 2 || style.minorTickSplit === 5 ? style.minorTickSplit : 4
+  return {
+    ...style,
+    majorTick,
+    minorTick,
+    minorTickSplit: split,
+    tickDirection: majorTick === 'out' ? 'out' : 'in',
+    axisLineWidth: Number.isFinite(style.axisLineWidth) ? style.axisLineWidth : preset.axisLineWidth,
+    spines: {
+      top: style.spines?.top ?? preset.spines.top,
+      bottom: style.spines?.bottom ?? preset.spines.bottom,
+      left: style.spines?.left ?? preset.spines.left,
+      right: style.spines?.right ?? preset.spines.right,
+    },
+  }
+}
+
 export function applyPreset(style: FigureStyle, preset: StylePresetId): FigureStyle {
   const spec = STYLE_PRESETS[preset]
-  return {
+  return normalizeStyle({
     ...style,
     preset,
     fontFamily: spec.fontFamily,
@@ -191,5 +237,12 @@ export function applyPreset(style: FigureStyle, preset: StylePresetId): FigureSt
     titleSize: spec.titleSize,
     lineWidth: spec.lineWidth,
     tickDirection: spec.tickDirection,
-  }
+    majorTick: spec.tickDirection,
+    spines: { ...spec.spines },
+    axisLineWidth: spec.axisLineWidth,
+  })
+}
+
+export function isCartesianTemplate(templateId: TemplateId): boolean {
+  return templateId !== 'radar' && templateId !== 'sankey' && templateId !== 'surface-3d'
 }

@@ -1,18 +1,32 @@
+import { useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
 import { PALETTES } from '../theme/palettes'
+import { clearFontDefault, loadFontDefault, saveFontDefault } from '../theme/fontDefault'
 import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFontSize } from '../theme/fonts'
-import { SIZE_PRESETS, STYLE_PRESETS, applyPreset } from '../theme/presets'
+import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate } from '../theme/presets'
 import { resolvedLegendPosition } from '../charts/layout'
-import type { FigureStyle, PaletteId, StylePresetId } from '../types'
+import type { FigureStyle, PaletteId, StylePresetId, TemplateId, TickMode } from '../types'
 
 type Props = {
   style: FigureStyle
+  templateId: TemplateId
   onChange: (style: FigureStyle) => void
 }
 
-export function StylePanel({ style, onChange }: Props) {
+const TICK_MODES: { id: TickMode; name: string }[] = [
+  { id: 'in', name: '向内' },
+  { id: 'out', name: '向外' },
+  { id: 'none', name: '无' },
+]
+
+export function StylePanel({ style, templateId, onChange }: Props) {
+  const auth = useAuth()
+  const [fontStatus, setFontStatus] = useState('')
+  const [hasFontDefault, setHasFontDefault] = useState(() => Boolean(auth.user && loadFontDefault(auth.user)))
   const set = <K extends keyof FigureStyle>(key: K, value: FigureStyle[K]) => {
     onChange({ ...style, [key]: value })
   }
+  const cartesian = isCartesianTemplate(templateId)
 
   return (
     <div className="style-panel">
@@ -68,6 +82,131 @@ export function StylePanel({ style, onChange }: Props) {
               ))}
             </div>
           </div>
+          <div className="font-default-row">
+            <button
+              type="button"
+              data-testid="save-font-default"
+              onClick={() => {
+                if (!auth.user) return
+                saveFontDefault(auth.user, { fontFamily: style.fontFamily, fontSize: style.fontSize })
+                setHasFontDefault(true)
+                setFontStatus('已设为默认')
+              }}
+            >
+              设为默认
+            </button>
+            <button
+              type="button"
+              data-testid="restore-font-default"
+              disabled={!hasFontDefault}
+              onClick={() => {
+                if (!auth.user) return
+                clearFontDefault(auth.user)
+                const preset = STYLE_PRESETS[style.preset]
+                onChange(withFontSize({ ...style, fontFamily: preset.fontFamily }, preset.fontSize))
+                setHasFontDefault(false)
+                setFontStatus('已恢复内置')
+              }}
+            >
+              恢复内置
+            </button>
+          </div>
+          {fontStatus && <p className="inspector-hint" data-testid="font-default-status">{fontStatus}</p>}
+        </div>
+      </details>
+
+      <details className="style-section" open>
+        <summary>坐标框线与刻度</summary>
+        <div className="section-body">
+          {cartesian ? (
+            <>
+              <div className="axis-block">
+                <span>四边框线</span>
+                <div className="spine-row">
+                  {([
+                    ['top', '上'],
+                    ['bottom', '下'],
+                    ['left', '左'],
+                    ['right', '右'],
+                  ] as const).map(([side, label]) => (
+                    <button
+                      key={side}
+                      type="button"
+                      data-testid={`spine-${side}`}
+                      className={style.spines[side] ? 'active' : ''}
+                      aria-pressed={style.spines[side]}
+                      onClick={() => set('spines', { ...style.spines, [side]: !style.spines[side] })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="axis-block">
+                <span>主刻度</span>
+                <div className="segmented">
+                  {TICK_MODES.map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      data-testid={`major-tick-${mode.id}`}
+                      className={style.majorTick === mode.id ? 'active' : ''}
+                      onClick={() => onChange({ ...style, majorTick: mode.id, tickDirection: mode.id === 'out' ? 'out' : 'in' })}
+                    >
+                      {mode.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="axis-block">
+                <span>次刻度</span>
+                <div className="segmented">
+                  {TICK_MODES.map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      data-testid={`minor-tick-${mode.id}`}
+                      className={style.minorTick === mode.id ? 'active' : ''}
+                      onClick={() => set('minorTick', mode.id)}
+                    >
+                      {mode.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {style.minorTick !== 'none' && (
+                <label>
+                  次刻度分段
+                  <select
+                    data-testid="minor-tick-split"
+                    value={style.minorTickSplit}
+                    onChange={(event) => set('minorTickSplit', Number(event.target.value) as 2 | 4 | 5)}
+                  >
+                    <option value={2}>2</option>
+                    <option value={4}>4</option>
+                    <option value={5}>5</option>
+                  </select>
+                </label>
+              )}
+              <div className="axis-block">
+                <span>框线粗细</span>
+                <div className="segmented">
+                  {[1, 1.2, 1.5].map((width) => (
+                    <button
+                      key={width}
+                      type="button"
+                      className={style.axisLineWidth === width ? 'active' : ''}
+                      onClick={() => set('axisLineWidth', width)}
+                    >
+                      {width.toFixed(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="inspector-hint">当前图型无二维直角坐标轴</p>
+          )}
         </div>
       </details>
 
@@ -85,16 +224,6 @@ export function StylePanel({ style, onChange }: Props) {
                   {preset.name}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            刻度方向
-            <select
-              value={style.tickDirection}
-              onChange={(event) => set('tickDirection', event.target.value as 'in' | 'out')}
-            >
-              <option value="in">内向</option>
-              <option value="out">外向</option>
             </select>
           </label>
         </div>
