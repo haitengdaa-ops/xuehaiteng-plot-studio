@@ -4,6 +4,7 @@ import { defaultSheet, isPaperTemplate, templateById } from '../data/templates'
 import { evaluatePaper } from '../engine/evaluate'
 import { monteCarloWinrate } from '../engine/monteCarlo'
 import { clearStore, loadStore, saveStore, upsertProject } from '../storage/local'
+import { clampFontSize, titleSizeOf } from '../theme/fonts'
 import { defaultStyle } from '../theme/presets'
 import type { CustomPalette, FigureStyle, PaperStage, ProjectSnapshot, Sheet, TemplateId } from '../types'
 
@@ -56,7 +57,11 @@ function initialState(): StudioState {
       templateId: stored.current.templateId,
       sheet: stored.current.sheet,
       stages: stored.current.paperStages?.length ? stored.current.paperStages : clonePaperStages(),
-      style: stored.current.style,
+      style: {
+        ...stored.current.style,
+        fontSize: clampFontSize(stored.current.style.fontSize),
+        titleSize: titleSizeOf(stored.current.style.fontSize),
+      },
       projects: stored.projects,
       palettes: stored.palettes,
       sampleCount: 20000,

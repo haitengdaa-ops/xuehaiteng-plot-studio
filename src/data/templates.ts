@@ -22,20 +22,38 @@ export const CATEGORIES: { id: CategoryId | 'all'; name: string }[] = [
 export const TEMPLATES: TemplateMeta[] = [
   {
     id: 'e-critic-heatmap',
-    name: 'E-CRITIC-TOPSIS 综合评价双联图',
+    name: 'E-CRITIC-TOPSIS 综合指数热力图',
     category: 'paper',
     categoryName: '论文同款',
-    summary: '图 4.15：8 模式 × 5 阶段综合指数热力图，以及阶段均值衰减与最优停注窗口。修改表格后实时重算 CRITIC、TOPSIS、Fisher-Jenks 与 GVF。',
-    paperFigure: '图 4.15',
+    summary: '图 4.15a：8 模式 × 5 阶段综合指数 E 与 Ⅰ–Ⅴ 级分级。修改表格后实时重算。',
+    paperFigure: '图 4.15a',
     engine: 'echarts',
   },
   {
-    id: 'critic-mc-weights',
-    name: '客观权重与蒙特卡洛胜率双联图',
+    id: 'stage-mean-decay',
+    name: '阶段均值衰减与最优停注窗口图',
     category: 'paper',
     categoryName: '论文同款',
-    summary: '图 4.16：各阶段改进 CRITIC 权重堆叠柱，以及 20,000 次权重扰动下的全局最优胜率。',
-    paperFigure: '图 4.16',
+    summary: '图 4.15b：阶段均值 E、最优模式 Emax、S2–S3 停注窗口与 Fisher-Jenks 阈值线。',
+    paperFigure: '图 4.15b',
+    engine: 'echarts',
+  },
+  {
+    id: 'critic-weights',
+    name: 'E-CRITIC 客观权重对比图',
+    category: 'paper',
+    categoryName: '论文同款',
+    summary: '图 4.16a：各阶段改进 CRITIC 客观权重堆叠柱，修改表格后实时重算。',
+    paperFigure: '图 4.16a',
+    engine: 'echarts',
+  },
+  {
+    id: 'mc-winrate',
+    name: '蒙特卡洛工况胜率分布图',
+    category: 'paper',
+    categoryName: '论文同款',
+    summary: '图 4.16b：T0 与 S1–S4 在 20,000 次权重扰动下的全局最优胜率。',
+    paperFigure: '图 4.16b',
     engine: 'echarts',
   },
   {
@@ -120,15 +138,26 @@ export const TEMPLATES: TemplateMeta[] = [
   },
 ]
 
+export function normalizeTemplateId(id: string): TemplateId {
+  if (id === 'critic-mc-weights') return 'critic-weights'
+  return TEMPLATES.some((template) => template.id === id) ? (id as TemplateId) : 'e-critic-heatmap'
+}
+
 export function templateById(id: string): TemplateMeta {
-  return TEMPLATES.find((template) => template.id === id) ?? TEMPLATES[0]
+  const normalized = normalizeTemplateId(id)
+  return TEMPLATES.find((template) => template.id === normalized) ?? TEMPLATES[0]
 }
 
-export function isPaperTemplate(id: TemplateId): boolean {
-  return id === 'e-critic-heatmap' || id === 'critic-mc-weights'
+export function isPaperTemplate(
+  id: TemplateId,
+): id is 'e-critic-heatmap' | 'stage-mean-decay' | 'critic-weights' | 'mc-winrate' {
+  return id === 'e-critic-heatmap' || id === 'stage-mean-decay' || id === 'critic-weights' || id === 'mc-winrate'
 }
 
-export const DEFAULT_SHEETS: Record<Exclude<TemplateId, 'e-critic-heatmap' | 'critic-mc-weights'>, Sheet> = {
+export const DEFAULT_SHEETS: Record<
+  Exclude<TemplateId, 'e-critic-heatmap' | 'stage-mean-decay' | 'critic-weights' | 'mc-winrate'>,
+  Sheet
+> = {
   'grouped-bar-error': {
     columns: ['注气模式', '对照组', '对照组SD', '实验组', '实验组SD', '显著性'],
     rows: [
@@ -251,7 +280,7 @@ export const DEFAULT_SHEETS: Record<Exclude<TemplateId, 'e-critic-heatmap' | 'cr
 }
 
 export function defaultSheet(templateId: TemplateId): Sheet {
-  if (templateId === 'e-critic-heatmap' || templateId === 'critic-mc-weights') {
+  if (isPaperTemplate(templateId)) {
     return { columns: ['阶段', '模式'], rows: [] }
   }
   return structuredClone(DEFAULT_SHEETS[templateId])

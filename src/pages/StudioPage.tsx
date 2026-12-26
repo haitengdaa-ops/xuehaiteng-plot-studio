@@ -30,8 +30,13 @@ export function StudioPage() {
   }, [studio.stages, paper])
 
   const code = useMemo(
-    () => buildPythonCode(studio.templateId, studio.sheet, studio.style, studio.stages),
-    [studio.templateId, studio.sheet, studio.style, studio.stages],
+    () =>
+      buildPythonCode(studio.templateId, studio.sheet, studio.style, studio.stages, {
+        evaluation: studio.evaluation,
+        winrate: studio.winrate,
+        sampleCount: studio.usePresetWinrate ? 20000 : studio.sampleCount,
+      }),
+    [studio.templateId, studio.sheet, studio.style, studio.stages, studio.evaluation, studio.winrate, studio.sampleCount, studio.usePresetWinrate],
   )
 
   const metrics = paper

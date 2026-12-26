@@ -1,6 +1,8 @@
 export type TemplateId =
   | 'e-critic-heatmap'
-  | 'critic-mc-weights'
+  | 'stage-mean-decay'
+  | 'critic-weights'
+  | 'mc-winrate'
   | 'grouped-bar-error'
   | 'multi-line-ci'
   | 'dual-axis'

@@ -1,6 +1,20 @@
 import { sheetToCsv } from '../data/csv'
-import { templateById } from '../data/templates'
+import {
+  HEATMAP_ROW_ORDER,
+  HEATMAP_STAGE_ORDER,
+  MC_MODE_ORDER,
+  WEIGHT_STAGE_ORDER,
+} from '../data/paper'
+import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
+import { isPaperTemplate, templateById } from '../data/templates'
+import { matplotlibFontSetup } from '../theme/fonts'
 import type { FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
+
+export type PythonExportContext = {
+  evaluation?: EvaluationResult
+  winrate?: Record<string, Record<string, number>>
+  sampleCount?: number
+}
 
 function header(style: FigureStyle): string {
   return `#!/usr/bin/env python3
@@ -9,8 +23,6 @@ function header(style: FigureStyle): string {
 import matplotlib.pyplot as plt
 
 plt.rcParams.update({
-    "font.family": ${JSON.stringify(style.preset === 'ieee' || style.preset === 'cncore' ? 'serif' : 'sans-serif')},
-    "font.size": ${style.fontSize},
     "axes.linewidth": 0.9,
     "xtick.direction": ${JSON.stringify(style.tickDirection)},
     "ytick.direction": ${JSON.stringify(style.tickDirection)},
@@ -18,6 +30,168 @@ plt.rcParams.update({
     "figure.dpi": 300,
     "savefig.dpi": 300,
 })
+${matplotlibFontSetup(style)}
+`
+}
+
+function pyList(values: Array<string | number>): string {
+  return `[${values.map((value) => (typeof value === 'number' ? String(value) : JSON.stringify(value))).join(', ')}]`
+}
+
+function paperHeatmapCode(evaluation: EvaluationResult, stages: PaperStage[], style: FigureStyle): string {
+  const stageMap = new Map(evaluation.stages.map((stage) => [stage.id, stage]))
+  const gradeMap = new Map(evaluation.stages.map((stage, index) => [stage.id, evaluation.grades[index]]))
+  const matrix = HEATMAP_ROW_ORDER.map((mode) =>
+    HEATMAP_STAGE_ORDER.map((stageId) => {
+      const stage = stageMap.get(stageId)
+      const modeIndex = stage?.modes.indexOf(mode) ?? -1
+      return Number((stage?.e[modeIndex] ?? 0).toFixed(6))
+    }),
+  )
+  const grades = HEATMAP_ROW_ORDER.map((mode) =>
+    HEATMAP_STAGE_ORDER.map((stageId) => {
+      const stage = stageMap.get(stageId)
+      const modeIndex = stage?.modes.indexOf(mode) ?? -1
+      return gradeMap.get(stageId)?.[modeIndex] ?? ''
+    }),
+  )
+  const xLabels = HEATMAP_STAGE_ORDER.map((id) => stages.find((stage) => stage.id === id)?.shortLabel.replace('\n', ' ') ?? id)
+  return `${header(style)}
+import numpy as np
+
+modes = ${pyList([...HEATMAP_ROW_ORDER])}
+stages = ${pyList(xLabels)}
+E = np.array(${JSON.stringify(matrix)})
+grades = ${JSON.stringify(grades)}
+
+fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
+im = ax.imshow(E, cmap=${JSON.stringify(style.continuousColormap === 'Viridis' ? 'viridis' : 'YlGnBu')}, vmin=0, vmax=0.75, aspect="auto")
+for i in range(E.shape[0]):
+    for j in range(E.shape[1]):
+        color = "white" if E[i, j] >= 0.44 else "#1A1A1A"
+        ax.text(j, i, f"{E[i, j]:.3f}\\n({grades[i][j]})", ha="center", va="center", color=color, fontsize=${Math.max(8, style.fontSize - 1)})
+ax.axvline(1.5, color="#D95F02", linestyle="--", linewidth=1.6)
+ax.axvline(3.5, color="#4D4D4D", linewidth=1.4)
+ax.set_xticks(range(len(stages)), stages)
+ax.set_yticks(range(len(modes)), modes)
+ax.set_title(${JSON.stringify(style.title || '跨阶段统一综合指数 E 与 Fisher-Jenks 分级')})
+ax.text(0.5, 1.04, "盈利高效区 (GPR > 0)", transform=ax.get_xaxis_transform(), ha="center", color="#1B7837")
+ax.text(2.5, 1.04, "亏损低效区 (GPR ≤ 0)", transform=ax.get_xaxis_transform(), ha="center", color="#B2182B")
+ax.text(4.0, 1.04, "全周期对照", transform=ax.get_xaxis_transform(), ha="center", color="#4D4D4D")
+fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+fig.tight_layout()
+fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches="tight")
+fig.savefig("e-critic-heatmap.svg", bbox_inches="tight")
+plt.show()
+`
+}
+
+function paperDecayCode(evaluation: EvaluationResult, stages: PaperStage[], style: FigureStyle): string {
+  const ids = ['S1', 'S2', 'S3', 'S4']
+  const xLabels = ids.map((id) => stages.find((stage) => stage.id === id)?.shortLabel.replace('\n', ' ') ?? id)
+  return `${header(style)}
+stages = ${pyList(xLabels)}
+means = ${pyList(evaluation.stageMeans.map((value) => Number(value.toFixed(6))))}
+emax = ${pyList(evaluation.stageMax.map((value) => Number(value.toFixed(6))))}
+
+fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
+ax.axvspan(0.5, 2.5, color="#FDE0C2", alpha=0.55, zorder=0)
+ax.plot(stages, emax, marker="s", linestyle="--", color="#2B8CBE", label="阶段最优模式 Emax")
+ax.plot(stages, means, marker="o", color="#084081", label="阶段均值")
+ax.axhline(${evaluation.tProfitHigh}, color="#1B7837", linestyle=":", label=${JSON.stringify(`Ⅰ/Ⅱ级 (${evaluation.tProfitHigh.toFixed(4)})`)})
+ax.axhline(${evaluation.tProfitLow}, color="#D95F02", linestyle="--", label=${JSON.stringify(`Ⅱ/Ⅲ级 (${evaluation.tProfitLow.toFixed(4)})`)})
+ax.axhline(${evaluation.tLoss}, color="#B2182B", linestyle="--", label=${JSON.stringify(`Ⅳ/Ⅴ级 (${evaluation.tLoss.toFixed(4)})`)})
+ax.axhline(${evaluation.t0Mean}, color="#636363", linestyle=":", label=${JSON.stringify(`T0 均值 (${evaluation.t0Mean.toFixed(3)})`)})
+ax.set_ylim(0, 0.9)
+ax.set_yticks([0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90])
+ax.set_ylabel(${JSON.stringify(style.ylabel || '综合评价指数 E')})
+ax.set_title(${JSON.stringify(style.title || '阶段均值衰减与最优停注窗口')})
+ax.legend(frameon=False)
+${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'}
+fig.tight_layout()
+fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches="tight")
+fig.savefig("stage-mean-decay.svg", bbox_inches="tight")
+plt.show()
+`
+}
+
+function paperWeightCode(evaluation: EvaluationResult, style: FigureStyle): string {
+  const indicators = ['CCP', 'TSC', 'CNI', 'ICP', 'INP']
+  const labels = WEIGHT_STAGE_ORDER.map((id) => {
+    const stage = evaluation.stages.find((item) => item.id === id)
+    const short = stage?.label.match(/\((.+)\)/)?.[1] ?? ''
+    return short ? `${id} ${short}` : id
+  })
+  const series = Object.fromEntries(
+    indicators.map((name) => [
+      name,
+      WEIGHT_STAGE_ORDER.map((id) => {
+        const stage = evaluation.stages.find((item) => item.id === id)
+        const aligned = stage ? alignedWeights(stage).find((item) => item.name === name) : undefined
+        return Number((((aligned?.value ?? 0) * 100)).toFixed(2))
+      }),
+    ]),
+  )
+  return `${header(style)}
+import numpy as np
+
+stages = ${pyList(labels)}
+weights = ${JSON.stringify(series)}
+colors = {"CCP": "#1F4E79", "TSC": "#2E8B57", "CNI": "#E69F00", "ICP": "#D55E00", "INP": "#7570B3"}
+
+fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
+bottom = np.zeros(len(stages))
+for name, values in weights.items():
+    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=0.62)
+    bottom += np.array(values)
+ax.set_ylim(0, 100)
+ax.set_ylabel(${JSON.stringify(style.ylabel || '改进 CRITIC 客观权重 (%)')})
+ax.set_title(${JSON.stringify(style.title || '各阶段改进 CRITIC 客观权重分布')})
+ax.legend(frameon=False, ncol=5)
+fig.tight_layout()
+fig.savefig("critic-weights.png", dpi=300, bbox_inches="tight")
+fig.savefig("critic-weights.svg", bbox_inches="tight")
+plt.show()
+`
+}
+
+function paperWinrateCode(
+  winrate: Record<string, Record<string, number>>,
+  evaluation: EvaluationResult,
+  style: FigureStyle,
+  sampleCount: number,
+): string {
+  const labels = WEIGHT_STAGE_ORDER.map((id) => {
+    const stage = evaluation.stages.find((item) => item.id === id)
+    const short = stage?.label.match(/\((.+)\)/)?.[1] ?? ''
+    return short ? `${id} ${short}` : id
+  })
+  const series = Object.fromEntries(
+    MC_MODE_ORDER.map((mode) => [mode, WEIGHT_STAGE_ORDER.map((id) => Number((winrate[id]?.[mode] ?? 0).toFixed(2)))]),
+  )
+  return `${header(style)}
+import numpy as np
+
+stages = ${pyList(labels)}
+winrate = ${JSON.stringify(series)}
+colors = {
+    "LD-100": "#08519C", "CF": "#31A354", "CP": "#E6550D", "LD-120": "#756BB1",
+    "Sin-120": "#17BECF", "LD-80": "#FD8D3C", "Sin-80": "#BDBDBD", "Sin-100": "#969696",
+}
+
+fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
+bottom = np.zeros(len(stages))
+for name, values in winrate.items():
+    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=0.62)
+    bottom += np.array(values)
+ax.set_ylim(0, 100)
+ax.set_ylabel(${JSON.stringify(style.y2label || '全局最优胜率 Popt (%)')})
+ax.set_title(${JSON.stringify(style.title || `${sampleCount.toLocaleString('zh-CN')} 次蒙特卡洛全局胜率`)})
+ax.legend(frameon=False, ncol=4)
+fig.tight_layout()
+fig.savefig("mc-winrate.png", dpi=300, bbox_inches="tight")
+fig.savefig("mc-winrate.svg", bbox_inches="tight")
+plt.show()
 `
 }
 
@@ -26,30 +200,18 @@ export function buildPythonCode(
   sheet: Sheet,
   style: FigureStyle,
   stages: PaperStage[],
+  context: PythonExportContext = {},
 ): string {
   const meta = templateById(templateId)
-  if (templateId === 'e-critic-heatmap' || templateId === 'critic-mc-weights') {
-    const stageBlocks = stages
-      .map((stage) => {
-        const rows = stage.modes
-          .map((mode, index) => {
-            const values = stage.indicators
-              .map((name, col) => `"${name}": ${stage.values[index][col]}`)
-              .join(', ')
-            return `    "${mode}": {${values}, "GPR": ${stage.gpr[index]}},`
-          })
-          .join('\n')
-        return `${stage.id} = {\n${rows}\n}`
-      })
-      .join('\n\n')
-    return `${header(style)}
-# 论文同款模板请优先下载完整计算脚本 e_critic_topsis_eval.py
-# 下方为当前工作台中的标准化数据快照，便于核对。
-${stageBlocks}
-
-print("请运行完整脚本 e_critic_topsis_eval.py 以复现图 4.15 / 图 4.16。")
-print("当前样式：${style.preset}，画布 ${style.widthCm} cm × ${style.heightCm} cm")
-`
+  if (isPaperTemplate(templateId)) {
+    const evaluation = context.evaluation
+    if (!evaluation) {
+      return `${header(style)}\nprint("缺少当前评价结果，请在工作台重新导出。")\n`
+    }
+    if (templateId === 'e-critic-heatmap') return paperHeatmapCode(evaluation, stages, style)
+    if (templateId === 'stage-mean-decay') return paperDecayCode(evaluation, stages, style)
+    if (templateId === 'critic-weights') return paperWeightCode(evaluation, style)
+    return paperWinrateCode(context.winrate ?? {}, evaluation, style, context.sampleCount ?? 20000)
   }
 
   const csv = sheetToCsv(sheet).replace(/\r/g, '')

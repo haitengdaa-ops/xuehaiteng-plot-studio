@@ -27,7 +27,7 @@ export function HomePage() {
       <section>
         <div className="section-head">
           <h2>论文同款</h2>
-          <p>图 4.15 与图 4.16，修改数据后即时重算。</p>
+          <p>图 4.15 与图 4.16 拆成四张单图，修改数据后即时重算。</p>
         </div>
         <div className="card-grid two">
           {featured.map((template) => (
@@ -57,7 +57,7 @@ export function HomePage() {
         <ol className="steps-strip">
           <li>
             <strong>选择模板</strong>
-            <span>从 12 个科研模板载入示例数据。</span>
+            <span>从 14 个科研模板载入示例数据。</span>
           </li>
           <li>
             <strong>编辑与排版</strong>

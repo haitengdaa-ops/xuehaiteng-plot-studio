@@ -1,3 +1,4 @@
+import { normalizeTemplateId } from '../data/templates'
 import type { CustomPalette, ProjectSnapshot } from '../types'
 
 const KEY = 'xuehaiteng-plot-studio-v1'
@@ -10,15 +11,20 @@ export type StudioStore = {
 
 const EMPTY: StudioStore = { projects: [], palettes: [], current: null }
 
+function migrateProject(project: ProjectSnapshot | null): ProjectSnapshot | null {
+  if (!project) return null
+  return { ...project, templateId: normalizeTemplateId(project.templateId) }
+}
+
 export function loadStore(): StudioStore {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return EMPTY
     const parsed = JSON.parse(raw) as StudioStore
     return {
-      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      projects: Array.isArray(parsed.projects) ? parsed.projects.map((project) => migrateProject(project)!).filter(Boolean) : [],
       palettes: Array.isArray(parsed.palettes) ? parsed.palettes : [],
-      current: parsed.current ?? null,
+      current: migrateProject(parsed.current ?? null),
     }
   } catch {
     return EMPTY

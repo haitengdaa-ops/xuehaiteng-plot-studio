@@ -4,7 +4,11 @@ import { useStudio } from '../state/StudioContext'
 
 export function SpecsPage() {
   const studio = useStudio()
-  const code = buildPythonCode(studio.templateId, studio.sheet, studio.style, studio.stages)
+  const code = buildPythonCode(studio.templateId, studio.sheet, studio.style, studio.stages, {
+    evaluation: studio.evaluation,
+    winrate: studio.winrate,
+    sampleCount: studio.usePresetWinrate ? 20000 : studio.sampleCount,
+  })
 
   return (
     <div className="page specs-page">
