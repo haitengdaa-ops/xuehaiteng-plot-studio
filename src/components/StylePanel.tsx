@@ -1,4 +1,5 @@
 import { PALETTES } from '../theme/palettes'
+import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFontSize } from '../theme/fonts'
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset } from '../theme/presets'
 import { resolvedLegendPosition } from '../charts/layout'
 import type { FigureStyle, PaletteId, StylePresetId } from '../types'
@@ -15,6 +16,61 @@ export function StylePanel({ style, onChange }: Props) {
 
   return (
     <div className="style-panel">
+      <details className="style-section" open>
+        <summary>字体设置</summary>
+        <div className="section-body">
+          <div className="font-family-list" role="listbox" aria-label="字体类型">
+            {FONT_FAMILIES.map((font) => (
+              <button
+                key={font.id}
+                type="button"
+                role="option"
+                aria-selected={style.fontFamily === font.value}
+                className={style.fontFamily === font.value ? 'active' : ''}
+                style={{ fontFamily: font.value }}
+                onClick={() => onChange({ ...style, fontFamily: font.value })}
+              >
+                {font.name}
+              </button>
+            ))}
+          </div>
+          <div className="font-size-block">
+            <span>字体大小</span>
+            <div className="font-size-row">
+              <button
+                type="button"
+                aria-label="减小字号"
+                disabled={style.fontSize <= FONT_SIZE_MIN}
+                onClick={() => onChange(withFontSize(style, style.fontSize - 1))}
+              >
+                −
+              </button>
+              <strong>{style.fontSize}px</strong>
+              <button
+                type="button"
+                aria-label="增大字号"
+                disabled={style.fontSize >= FONT_SIZE_MAX}
+                onClick={() => onChange(withFontSize(style, style.fontSize + 1))}
+              >
+                +
+              </button>
+            </div>
+            <div className="font-presets">
+              {FONT_SIZE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={style.fontSize === preset.size ? 'active' : ''}
+                  onClick={() => onChange(withFontSize(style, preset.size))}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </details>
+
       <details className="style-section" open>
         <summary>期刊预设</summary>
         <div className="section-body">
@@ -45,7 +101,7 @@ export function StylePanel({ style, onChange }: Props) {
       </details>
 
       <details className="style-section" open>
-        <summary>配色与字体</summary>
+        <summary>配色与线宽</summary>
         <div className="section-body">
           <label>
             配色方案
@@ -57,30 +113,17 @@ export function StylePanel({ style, onChange }: Props) {
               ))}
             </select>
           </label>
-          <div className="two-col">
-            <label>
-              字号
-              <input
-                type="number"
-                min={7}
-                max={18}
-                step={0.5}
-                value={style.fontSize}
-                onChange={(event) => set('fontSize', Number(event.target.value))}
-              />
-            </label>
-            <label>
-              线宽
-              <input
-                type="number"
-                min={0.6}
-                max={3}
-                step={0.1}
-                value={style.lineWidth}
-                onChange={(event) => set('lineWidth', Number(event.target.value))}
-              />
-            </label>
-          </div>
+          <label>
+            线宽
+            <input
+              type="number"
+              min={0.6}
+              max={3}
+              step={0.1}
+              value={style.lineWidth}
+              onChange={(event) => set('lineWidth', Number(event.target.value))}
+            />
+          </label>
           <label>
             连续色阶
             <select

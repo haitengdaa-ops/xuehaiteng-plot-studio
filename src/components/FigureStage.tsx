@@ -1,7 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import type { EChartsOption } from 'echarts'
 import { echarts, type EChartsType } from '../charts/echartsSetup'
-import { buildOption, buildPaperHeatmapOption, buildPaperWeightOption, buildSurfacePayload } from '../charts/buildOption'
+import { buildOption, buildSurfacePayload } from '../charts/buildOption'
+import {
+  buildCriticWeightOption,
+  buildMcWinrateOption,
+  buildPaperHeatmapOption,
+  buildStageDecayOption,
+} from '../charts/paperOptions'
+import { isPaperTemplate } from '../data/templates'
 import type { EvaluationResult } from '../engine/evaluate'
 import type { FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 import { downloadDataUrl } from '../data/csv'
@@ -37,7 +44,9 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
 
   const option = (): EChartsOption => {
     if (templateId === 'e-critic-heatmap') return buildPaperHeatmapOption(evaluation, stages, style)
-    if (templateId === 'critic-mc-weights') return buildPaperWeightOption(evaluation, winrate, style, sampleCount)
+    if (templateId === 'stage-mean-decay') return buildStageDecayOption(evaluation, stages, style)
+    if (templateId === 'critic-weights') return buildCriticWeightOption(evaluation, style)
+    if (templateId === 'mc-winrate') return buildMcWinrateOption(evaluation, winrate, style, sampleCount)
     return buildOption(templateId, sheet, style)
   }
 
@@ -152,12 +161,12 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     },
   }))
 
-  const paper = templateId === 'e-critic-heatmap' || templateId === 'critic-mc-weights'
+  const paper = isPaperTemplate(templateId)
   const width = '100%'
   const height = compact
     ? 220
     : paper
-      ? 640
+      ? `${Math.max(Math.round(760 * (style.heightCm / style.widthCm)), 520)}px`
       : `${Math.max(Math.round(720 * (style.heightCm / style.widthCm)), 460)}px`
 
   return (

@@ -14,7 +14,9 @@ import type { TemplateId } from '../types'
 
 export const TEMPLATE_ICONS: Record<TemplateId, typeof Activity> = {
   'e-critic-heatmap': Grid3x3,
-  'critic-mc-weights': Rows3,
+  'stage-mean-decay': LineChart,
+  'critic-weights': Rows3,
+  'mc-winrate': Sigma,
   'grouped-bar-error': Sigma,
   'multi-line-ci': LineChart,
   'dual-axis': Activity,

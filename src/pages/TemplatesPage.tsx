@@ -19,7 +19,7 @@ export function TemplatesPage() {
       <div className="section-head">
         <div>
           <h1>模板中心</h1>
-          <p>12 个可交互模板，载入后即可改数、重绘与导出。</p>
+          <p>14 个可交互模板，载入后即可改数、重绘与导出。</p>
         </div>
       </div>
       <div className="chips">

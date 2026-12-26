@@ -217,7 +217,7 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .metric-strip div + div { border-left: 1px solid var(--line); }
 .metric-strip span { color: var(--faint); font-size: 12px; }
 .metric-strip strong { font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 650; }
-.canvas-stage { flex: 1; min-height: 0; padding: 16px 18px 12px; display: flex; }
+.canvas-stage { flex: 1; min-height: 0; padding: 16px 18px 12px; display: flex; overflow: auto; }
 .figure-frame {
   margin: auto; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px;
 }
@@ -252,6 +252,20 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .style-section summary::-webkit-details-marker { display: none; }
 .style-section[open] summary { border-bottom: 1px solid var(--line); }
 .style-section .section-body { display: grid; gap: 8px; padding: 10px; }
+.font-family-list { display: grid; gap: 6px; }
+.font-family-list button {
+  text-align: left; height: 32px; padding: 0 10px; font-size: 13px;
+}
+.font-family-list button.active, .font-presets button.active {
+  border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 650;
+}
+.font-size-block { display: grid; gap: 6px; }
+.font-size-block > span { font-size: 12px; color: var(--muted); }
+.font-size-row { display: flex; align-items: center; gap: 8px; }
+.font-size-row button { width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 1; }
+.font-size-row strong { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }
+.font-presets { display: flex; gap: 6px; }
+.font-presets button { flex: 1; height: 30px; padding: 0 8px; font-size: 12px; }
 .rule-note { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.5; }
 .table-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .table-toolbar .hint { margin: 0; font-size: 12px; }

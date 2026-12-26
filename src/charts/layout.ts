@@ -63,14 +63,15 @@ export function cartesianLayout(
   const axisBlock = hasXName ? xGap + style.fontSize + 10 : tickBand + 12
   const bottom = axisBlock + (slot === 'bottom' ? band + 16 : 12) + (options?.extraBottom ?? 0)
   const top = titles + (slot === 'top' ? band + 14 : 10) + (options?.extraTop ?? 0)
+  const fontPad = Math.max(0, style.fontSize - 9)
   const left =
-    (options?.yName === false ? 48 : 58) + Math.max(0, style.fontSize - 9) * 2 + (options?.extraLeft ?? 0)
+    (options?.yName === false ? 48 : 58) + fontPad * 2.4 + (options?.extraLeft ?? 0)
   const right =
-    (options?.rightAxis ? 64 : 28) + (slot === 'right' ? 124 : 0) + (options?.extraRight ?? 0)
+    (options?.rightAxis ? 64 : 28) + fontPad * 1.2 + (slot === 'right' ? 124 + fontPad * 4 : 0) + (options?.extraRight ?? 0)
   return {
     grid: { left, right, top, bottom },
     xNameGap: xGap,
-    yNameGap: Math.round(42 + Math.max(0, style.fontSize - 9) * 1.6),
+    yNameGap: Math.round(42 + fontPad * 1.8),
     slot,
     titleBand: titles,
     legendBand: band,
