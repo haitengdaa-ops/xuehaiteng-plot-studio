@@ -61,6 +61,7 @@ export type ChartTextTarget =
   | 'yAxisTicks'
   | 'legend'
   | 'dataLabels'
+  | 'significance'
 
 export type NumberFormatKind = 'auto' | 'fixed' | 'scientific' | 'percent' | 'thousands'
 
@@ -76,8 +77,15 @@ export type ElementTextStyle = {
   rotate?: 0 | 30 | 45 | 90
 }
 
+export type ChartAnchor = {
+  leftPct: number
+  topPct: number
+}
+
 export type FigureStyle = {
   elementStyles?: Partial<Record<ChartTextTarget, ElementTextStyle>>
+  legendDrag?: ChartAnchor
+  titlePosition?: ChartAnchor
   preset: StylePresetId
   paletteId: PaletteId
   title: string
@@ -98,6 +106,18 @@ export type FigureStyle = {
   showLegend: boolean
   legendPosition: 'top' | 'bottom' | 'right' | 'outside' | 'inside'
   showLabels: boolean
+  showDataLabels?: boolean
+  showTitle?: boolean
+  showXAxisName?: boolean
+  showYAxisName?: boolean
+  showXTicks?: boolean
+  showYTicks?: boolean
+  showSignificance?: boolean
+  seriesLabels?: Record<string, string>
+  hiddenSeries?: string[]
+  seriesColors?: Record<string, string>
+  significanceLabels?: Record<string, string>
+  dataLabelOverrides?: Record<string, string>
   widthCm: number
   heightCm: number
   fontFamily: string

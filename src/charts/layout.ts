@@ -96,6 +96,16 @@ export function legendOption(style: FigureStyle, extra?: Record<string, unknown>
     textStyle: { fontSize: style.fontSize, fontFamily: style.fontFamily, color: '#1A1A1A' },
     ...extra,
   }
+  if (style.legendDrag) {
+    return {
+      ...base,
+      left: `${style.legendDrag.leftPct}%`,
+      top: `${style.legendDrag.topPct}%`,
+      right: undefined,
+      bottom: undefined,
+      orient: slot === 'right' ? ('vertical' as const) : ('horizontal' as const),
+    }
+  }
   if (slot === 'top') {
     return { ...base, top: titleBand(style) + 4, left: 'center', orient: 'horizontal' as const }
   }

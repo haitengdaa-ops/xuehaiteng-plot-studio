@@ -92,6 +92,13 @@ const BASE_STYLE: FigureStyle = {
   showLegend: true,
   legendPosition: 'bottom',
   showLabels: true,
+  showDataLabels: true,
+  showTitle: true,
+  showXAxisName: true,
+  showYAxisName: true,
+  showXTicks: true,
+  showYTicks: true,
+  showSignificance: true,
   widthCm: 14,
   heightCm: 9,
   fontFamily: STYLE_PRESETS.nature.fontFamily,
@@ -237,6 +244,29 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
     seriesOpacity: clampNumber(style.seriesOpacity, 30, 100, 95),
     barBorderWidth: clampNumber(style.barBorderWidth, 0, 3, 0),
     lineWidth: clampNumber(style.lineWidth, 1, 6, 2.2),
+    legendDrag: normalizeAnchor(style.legendDrag),
+    titlePosition: normalizeAnchor(style.titlePosition),
+    showLabels: style.showDataLabels ?? style.showLabels,
+    showDataLabels: style.showDataLabels ?? style.showLabels,
+    showTitle: style.showTitle !== false,
+    showXAxisName: style.showXAxisName !== false,
+    showYAxisName: style.showYAxisName !== false,
+    showXTicks: style.showXTicks !== false,
+    showYTicks: style.showYTicks !== false,
+    showSignificance: style.showSignificance !== false,
+    seriesLabels: style.seriesLabels ?? {},
+    hiddenSeries: Array.isArray(style.hiddenSeries) ? style.hiddenSeries.filter((item) => typeof item === 'string') : [],
+    seriesColors: style.seriesColors ?? {},
+    significanceLabels: style.significanceLabels ?? {},
+    dataLabelOverrides: style.dataLabelOverrides ?? {},
+  }
+}
+
+function normalizeAnchor(anchor: FigureStyle['legendDrag']): FigureStyle['legendDrag'] {
+  if (!anchor || !Number.isFinite(anchor.leftPct) || !Number.isFinite(anchor.topPct)) return undefined
+  return {
+    leftPct: Math.round(Math.min(92, Math.max(2, anchor.leftPct)) * 10) / 10,
+    topPct: Math.round(Math.min(92, Math.max(2, anchor.topPct)) * 10) / 10,
   }
 }
 

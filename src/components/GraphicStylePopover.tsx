@@ -6,6 +6,12 @@ type Props = {
   style: FigureStyle
   anchor: { x: number; y: number }
   chartHost?: HTMLElement | null
+  seriesKey?: string
+  seriesLabel?: string
+  canDeleteSeries?: boolean
+  onSeriesLabel?: (key: string, label: string) => void
+  onSeriesColor?: (key: string, color: string) => void
+  onDeleteSeries?: (key: string) => void
   onChange: (style: FigureStyle) => void
   onClose: () => void
 }
@@ -98,7 +104,19 @@ export function GraphicStyleControls({
   )
 }
 
-export function GraphicStylePopover({ style, anchor, chartHost, onChange, onClose }: Props) {
+export function GraphicStylePopover({
+  style,
+  anchor,
+  chartHost,
+  seriesKey,
+  seriesLabel,
+  canDeleteSeries,
+  onSeriesLabel,
+  onSeriesColor,
+  onDeleteSeries,
+  onChange,
+  onClose,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState({ left: 8, top: 8 })
 
@@ -158,7 +176,39 @@ export function GraphicStylePopover({ style, anchor, chartHost, onChange, onClos
           </button>
         </div>
       </div>
+      {seriesKey && (
+        <>
+          <label className="text-format-field">
+            编辑系列名称
+            <input
+              data-testid="graphic-series-name"
+              value={seriesLabel ?? seriesKey}
+              onChange={(event) => onSeriesLabel?.(seriesKey, event.target.value)}
+            />
+          </label>
+          <label className="text-format-field">
+            系列颜色
+            <input
+              data-testid="graphic-series-color"
+              type="color"
+              value={style.seriesColors?.[seriesKey] ?? '#1F4E79'}
+              onChange={(event) => onSeriesColor?.(seriesKey, event.target.value)}
+            />
+          </label>
+        </>
+      )}
       <GraphicStyleControls style={style} onChange={onChange} compact />
+      {seriesKey && (
+        <button
+          type="button"
+          className="text-format-danger"
+          data-testid="graphic-delete-series"
+          disabled={!canDeleteSeries}
+          onClick={() => onDeleteSeries?.(seriesKey)}
+        >
+          删除该系列
+        </button>
+      )}
     </div>
   )
 }

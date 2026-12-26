@@ -9,8 +9,9 @@ import {
   buildStageDecayOption,
 } from '../charts/paperOptions'
 import { applyCartesianAxes } from '../charts/axes'
-import { hitChartText, isGraphicNode, targetFromChartEvent } from '../charts/chartHit'
+import { dragTargetAt, hitChartText, isGraphicNode, legendRect, targetFromChartEvent, titleRect } from '../charts/chartHit'
 import { applyGraphicStyles } from '../charts/graphicStyles'
+import { applySeriesPresentation, resolveSeriesKey, visibleSeriesKeys } from '../charts/seriesPresentation'
 import {
   TEXT_TARGET_LABEL,
   applyElementStyles,
@@ -56,13 +57,18 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   const plotlyRef = useRef<HTMLDivElement>(null)
   const styleRef = useRef(style)
   const changeRef = useRef(onStyleChange)
+  const suppressClickRef = useRef(false)
   const [formatSession, setFormatSession] = useState<{
     templateId: TemplateId
     kind: 'text' | 'graphic'
     target?: ChartTextTarget
+    seriesKey?: string
+    dataIndex?: number
+    labelText?: string
     anchor: { x: number; y: number }
   } | null>(null)
   const [chartHost, setChartHost] = useState<HTMLDivElement | null>(null)
+  const [dragPreview, setDragPreview] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const activeTarget = formatSession?.templateId === templateId && formatSession.kind === 'text' ? formatSession.target ?? null : null
   const graphicOpen = formatSession?.templateId === templateId && formatSession.kind === 'graphic'
   const anchor = formatSession?.anchor ?? { x: 24, y: 24 }
@@ -81,7 +87,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     const withAxes = isCartesianTemplate(templateId)
       ? applyCartesianAxes(built, style, templateId === 'dual-axis')
       : built
-    const styled = applyGraphicStyles(applyElementStyles(withAxes, style), style)
+    const styled = applySeriesPresentation(applyGraphicStyles(applyElementStyles(withAxes, style), style), style, sheet)
     if (!formatSession) return styled
     const tooltip = styled.tooltip && typeof styled.tooltip === 'object' && !Array.isArray(styled.tooltip)
       ? styled.tooltip
@@ -136,20 +142,34 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     chart.setOption({ ...option(), animation: false }, true)
     if (formatSession) chart.dispatchAction({ type: 'hideTip' })
 
-    const openTarget = (target: ChartTextTarget | null, clientX: number, clientY: number) => {
+    const openTarget = (
+      target: ChartTextTarget | null,
+      clientX: number,
+      clientY: number,
+      extra?: { seriesKey?: string; dataIndex?: number; labelText?: string },
+    ) => {
       if (!changeRef.current) return
       if (!target) {
         setFormatSession(null)
         return
       }
-      if (target === 'dataLabels' && !styleRef.current.showLabels) return
-      setFormatSession({ templateId, kind: 'text', target, anchor: { x: clientX, y: clientY } })
+      if (target === 'dataLabels' && styleRef.current.showLabels === false) return
+      if (target === 'significance' && styleRef.current.showSignificance === false) return
+      setFormatSession({
+        templateId,
+        kind: 'text',
+        target,
+        seriesKey: extra?.seriesKey,
+        dataIndex: extra?.dataIndex,
+        labelText: extra?.labelText,
+        anchor: { x: clientX, y: clientY },
+      })
       chart.dispatchAction({ type: 'hideTip' })
     }
 
-    const openGraphic = (clientX: number, clientY: number) => {
+    const openGraphic = (clientX: number, clientY: number, seriesKey?: string) => {
       if (!changeRef.current) return
-      setFormatSession({ templateId, kind: 'graphic', anchor: { x: clientX, y: clientY } })
+      setFormatSession({ templateId, kind: 'graphic', seriesKey, anchor: { x: clientX, y: clientY } })
       chart.dispatchAction({ type: 'hideTip' })
     }
 
@@ -167,16 +187,34 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       componentType?: string
       targetType?: string
       componentIndex?: number
-      event?: { event?: unknown; target?: { type?: string; parent?: { type?: string } } }
+      seriesName?: string
+      dataIndex?: number
+      event?: { event?: unknown; offsetX?: number; offsetY?: number; target?: { type?: string; parent?: { type?: string }; style?: { text?: string } } }
     }) => {
       const native = pointerOf(params.event?.event ?? params.event)
+      const offsetX = params.event?.offsetX ?? native.offsetX
+      const offsetY = params.event?.offsetY ?? native.offsetY
+      const boxed = dragTargetAt(chart, offsetX, offsetY)
+      if (boxed) {
+        openTarget(boxed, native.clientX, native.clientY)
+        return
+      }
       const target = targetFromChartEvent(params)
       if (!target) return
-      openTarget(target, native.clientX, native.clientY)
+      openTarget(target, native.clientX, native.clientY, {
+        seriesKey: resolveSeriesKey(styleRef.current, params.seriesName),
+        dataIndex: params.dataIndex,
+        labelText: String(params.event?.target?.style?.text ?? ''),
+      })
     }
 
     const onZrClick = (event: { offsetX?: number; offsetY?: number; target?: { type?: string; parent?: { type?: string } }; event?: unknown }) => {
       const native = pointerOf(event)
+      const boxed = dragTargetAt(chart, native.offsetX, native.offsetY)
+      if (boxed) {
+        openTarget(boxed, native.clientX, native.clientY)
+        return
+      }
       const fromZr = hitChartText(chart, native.offsetX, native.offsetY, event.target, styleRef.current.showLabels)
       if (fromZr) {
         openTarget(fromZr, native.clientX, native.clientY)
@@ -191,13 +229,132 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
 
     const onZrMove = (event: { offsetX?: number; offsetY?: number; target?: { type?: string; parent?: { type?: string } } }) => {
       if (!changeRef.current) return
+      if (dragTargetAt(chart, event.offsetX ?? 0, event.offsetY ?? 0)) {
+        chart.getZr().setCursorStyle('grab')
+        return
+      }
       const target = hitChartText(chart, event.offsetX ?? 0, event.offsetY ?? 0, event.target, styleRef.current.showLabels)
       chart.getZr().setCursorStyle(target || isGraphicNode(event.target) ? 'pointer' : 'default')
     }
 
+    let dragFrame = 0
+    let drag: {
+      kind: 'legend' | 'title'
+      startX: number
+      startY: number
+      originLeft: number
+      originTop: number
+      width: number
+      height: number
+      moved: boolean
+    } | null = null
+
+    const clampPct = (value: number) => Math.min(92, Math.max(2, value))
+
+    const applyDrag = (leftPct: number, topPct: number) => {
+      if (!drag) return
+      if (drag.kind === 'legend') {
+        chart.setOption({
+          legend: { left: `${leftPct}%`, top: `${topPct}%`, right: null, bottom: null },
+        })
+      } else {
+        chart.setOption({
+          title: { left: `${leftPct}%`, top: `${topPct}%`, right: null, bottom: null, textAlign: 'left' },
+        })
+      }
+      const host = hostRef.current
+      const frame = host?.parentElement
+      if (!host || !frame) return
+      const hostBox = host.getBoundingClientRect()
+      const frameBox = frame.getBoundingClientRect()
+      setDragPreview({
+        left: hostBox.left - frameBox.left + (leftPct / 100) * chart.getWidth(),
+        top: hostBox.top - frameBox.top + (topPct / 100) * chart.getHeight(),
+        width: drag.width,
+        height: drag.height,
+      })
+    }
+
+    const onWindowMove = (event: MouseEvent) => {
+      if (!drag) return
+      const dx = event.clientX - drag.startX
+      const dy = event.clientY - drag.startY
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return
+      drag.moved = true
+      chart.getZr().setCursorStyle('grabbing')
+      node.style.cursor = 'grabbing'
+      const width = Math.max(chart.getWidth(), 1)
+      const height = Math.max(chart.getHeight(), 1)
+      const leftPct = clampPct(drag.originLeft + (dx / width) * 100)
+      const topPct = clampPct(drag.originTop + (dy / height) * 100)
+      if (dragFrame) cancelAnimationFrame(dragFrame)
+      dragFrame = requestAnimationFrame(() => applyDrag(leftPct, topPct))
+    }
+
+    const onWindowUp = (event: MouseEvent) => {
+      window.removeEventListener('mousemove', onWindowMove)
+      window.removeEventListener('mouseup', onWindowUp)
+      if (dragFrame) {
+        cancelAnimationFrame(dragFrame)
+        dragFrame = 0
+      }
+      const session = drag
+      drag = null
+      node.style.cursor = ''
+      setDragPreview(null)
+      if (!session?.moved || !changeRef.current) return
+      suppressClickRef.current = true
+      window.setTimeout(() => {
+        suppressClickRef.current = false
+      }, 80)
+      const width = Math.max(chart.getWidth(), 1)
+      const height = Math.max(chart.getHeight(), 1)
+      const leftPct = clampPct(session.originLeft + ((event.clientX - session.startX) / width) * 100)
+      const topPct = clampPct(session.originTop + ((event.clientY - session.startY) / height) * 100)
+      const next = { ...styleRef.current }
+      if (session.kind === 'legend') next.legendDrag = { leftPct, topPct }
+      else next.titlePosition = { leftPct, topPct }
+      changeRef.current(next)
+    }
+
+    const onZrDown = (event: { offsetX?: number; offsetY?: number; event?: { clientX?: number; clientY?: number } }) => {
+      if (!changeRef.current) return
+      const kind = dragTargetAt(chart, event.offsetX ?? 0, event.offsetY ?? 0)
+      if (!kind) return
+      const rect = kind === 'legend' ? legendRect(chart) : titleRect(chart)
+      if (!rect) return
+      const width = Math.max(chart.getWidth(), 1)
+      const height = Math.max(chart.getHeight(), 1)
+      drag = {
+        kind,
+        startX: event.event?.clientX ?? 0,
+        startY: event.event?.clientY ?? 0,
+        originLeft: (rect.x / width) * 100,
+        originTop: (rect.y / height) * 100,
+        width: rect.width,
+        height: rect.height,
+        moved: false,
+      }
+      window.addEventListener('mousemove', onWindowMove)
+      window.addEventListener('mouseup', onWindowUp)
+    }
+
     let chartHandled = false
     const onChartClickSafe = (params: unknown) => {
+      if (suppressClickRef.current) {
+        chartHandled = true
+        return
+      }
       const event = params as Parameters<typeof onChartClick>[0]
+      const native = pointerOf(event.event?.event ?? event.event)
+      const offsetX = event.event?.offsetX ?? native.offsetX
+      const offsetY = event.event?.offsetY ?? native.offsetY
+      const boxed = dragTargetAt(chart, offsetX, offsetY)
+      if (boxed) {
+        chartHandled = true
+        openTarget(boxed, native.clientX, native.clientY)
+        return
+      }
       const target = targetFromChartEvent(event)
       if (target) {
         chartHandled = true
@@ -206,13 +363,16 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       }
       if (event.componentType === 'series') {
         chartHandled = true
-        const native = pointerOf(event.event?.event ?? event.event)
-        openGraphic(native.clientX, native.clientY)
+        openGraphic(native.clientX, native.clientY, resolveSeriesKey(styleRef.current, event.seriesName))
       }
     }
     const onZrClickSafe = (event: unknown) => {
       const zrEvent = event as Parameters<typeof onZrClick>[0]
       queueMicrotask(() => {
+        if (suppressClickRef.current) {
+          chartHandled = false
+          return
+        }
         if (chartHandled) {
           chartHandled = false
           return
@@ -224,6 +384,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     chart.on('click', onChartClickSafe as never)
     chart.getZr().on('click', onZrClickSafe)
     chart.getZr().on('mousemove', onZrMove as never)
+    chart.getZr().on('mousedown', onZrDown as never)
 
     const observer = new ResizeObserver(() => chart.resize())
     observer.observe(node)
@@ -231,6 +392,10 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       chart.off('click', onChartClickSafe as never)
       chart.getZr().off('click', onZrClickSafe)
       chart.getZr().off('mousemove', onZrMove as never)
+      chart.getZr().off('mousedown', onZrDown as never)
+      window.removeEventListener('mousemove', onWindowMove)
+      window.removeEventListener('mouseup', onWindowUp)
+      if (dragFrame) cancelAnimationFrame(dragFrame)
       observer.disconnect()
       chart.dispose()
       chartRef.current = null
@@ -325,9 +490,18 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   const applyText = (text: string) => {
     if (!activeTarget || !onStyleChange) return
     const next = { ...style }
-    if (activeTarget === 'title') next.title = text
-    if (activeTarget === 'xAxisName') next.xlabel = text
-    if (activeTarget === 'yAxisName') next.ylabel = text
+    if (activeTarget === 'title') {
+      next.title = text
+      next.showTitle = true
+    }
+    if (activeTarget === 'xAxisName') {
+      next.xlabel = text
+      next.showXAxisName = true
+    }
+    if (activeTarget === 'yAxisName') {
+      next.ylabel = text
+      next.showYAxisName = true
+    }
     onStyleChange(patchElementStyle(next, activeTarget, { text }))
   }
 
@@ -335,9 +509,69 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     if (!activeTarget || !onStyleChange) return
     const defaults = defaultStyle(templateId)
     const next = clearElementStyle(style, activeTarget)
-    if (activeTarget === 'title') next.title = defaults.title
-    if (activeTarget === 'xAxisName') next.xlabel = defaults.xlabel
-    if (activeTarget === 'yAxisName') next.ylabel = defaults.ylabel
+    if (activeTarget === 'title') {
+      next.title = defaults.title
+      next.showTitle = true
+      delete next.titlePosition
+    }
+    if (activeTarget === 'legend') {
+      delete next.legendDrag
+      next.showLegend = defaults.showLegend
+      next.seriesLabels = {}
+    }
+    if (activeTarget === 'xAxisName') {
+      next.xlabel = defaults.xlabel
+      next.showXAxisName = true
+    }
+    if (activeTarget === 'yAxisName') {
+      next.ylabel = defaults.ylabel
+      next.showYAxisName = true
+    }
+    if (activeTarget === 'xAxisTicks') next.showXTicks = true
+    if (activeTarget === 'yAxisTicks') next.showYTicks = true
+    if (activeTarget === 'dataLabels') {
+      next.showLabels = defaults.showLabels
+      next.showDataLabels = defaults.showLabels
+      next.dataLabelOverrides = {}
+    }
+    if (activeTarget === 'significance') {
+      next.showSignificance = true
+      next.significanceLabels = {}
+    }
+    onStyleChange(next)
+  }
+
+  const deleteTarget = () => {
+    if (!activeTarget || !onStyleChange) return
+    const next = { ...style }
+    if (activeTarget === 'title') next.showTitle = false
+    if (activeTarget === 'xAxisName') next.showXAxisName = false
+    if (activeTarget === 'yAxisName') next.showYAxisName = false
+    if (activeTarget === 'legend') {
+      next.showLegend = false
+      delete next.legendDrag
+    }
+    if (activeTarget === 'dataLabels') {
+      next.showLabels = false
+      next.showDataLabels = false
+    }
+    if (activeTarget === 'significance') next.showSignificance = false
+    if (activeTarget === 'xAxisTicks') next.showXTicks = false
+    if (activeTarget === 'yAxisTicks') next.showYTicks = false
+    onStyleChange(next)
+    setFormatSession(null)
+  }
+
+  const seriesItems = visibleSeriesKeys(option(), style).map((key) => ({
+    key,
+    label: style.seriesLabels?.[key] || key,
+  }))
+
+  const resetPosition = () => {
+    if (!activeTarget || !onStyleChange) return
+    const next = { ...style }
+    if (activeTarget === 'title') delete next.titlePosition
+    if (activeTarget === 'legend') delete next.legendDrag
     onStyleChange(next)
   }
 
@@ -365,15 +599,42 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           style={{ width: '100%', height }}
         />
       )}
+      {dragPreview && (
+        <div
+          className="chart-drag-preview"
+          data-testid="chart-drag-preview"
+          style={{
+            left: dragPreview.left,
+            top: dragPreview.top,
+            width: dragPreview.width,
+            height: dragPreview.height,
+          }}
+        />
+      )}
       {activeTarget && onStyleChange && (
         <TextFormatPopover
           target={activeTarget}
           style={style}
           anchor={anchor}
           chartHost={chartHost}
+          seriesItems={seriesItems}
+          dataIndex={formatSession?.dataIndex}
+          seriesKey={formatSession?.seriesKey}
+          categoryLabel={formatSession?.dataIndex !== undefined ? sheet.rows[formatSession.dataIndex]?.[0] : undefined}
+          defaultSignificance={formatSession?.dataIndex !== undefined ? sheet.rows[formatSession.dataIndex]?.[5] : undefined}
+          defaultDataLabel={formatSession?.labelText}
           onChange={applyPatch}
           onTextChange={applyText}
+          onSeriesLabel={(key, label) => onStyleChange({ ...style, seriesLabels: { ...(style.seriesLabels ?? {}), [key]: label } })}
+          onSignificanceLabel={(index, label) => onStyleChange({ ...style, significanceLabels: { ...(style.significanceLabels ?? {}), [String(index)]: label } })}
+          onDataLabel={(key, label) => onStyleChange({ ...style, dataLabelOverrides: { ...(style.dataLabelOverrides ?? {}), [key]: label } })}
+          onDelete={deleteTarget}
           onReset={resetTarget}
+          onResetPosition={activeTarget === 'title' || activeTarget === 'legend' ? resetPosition : undefined}
+          canResetPosition={
+            (activeTarget === 'title' && Boolean(style.titlePosition)) ||
+            (activeTarget === 'legend' && Boolean(style.legendDrag))
+          }
           onClose={() => setFormatSession(null)}
         />
       )}
@@ -382,6 +643,16 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           style={style}
           anchor={anchor}
           chartHost={chartHost}
+          seriesKey={formatSession?.seriesKey}
+          seriesLabel={formatSession?.seriesKey ? (style.seriesLabels?.[formatSession.seriesKey] || formatSession.seriesKey) : ''}
+          canDeleteSeries={Boolean(formatSession?.seriesKey) && seriesItems.length > 1}
+          onSeriesLabel={(key, label) => onStyleChange({ ...style, seriesLabels: { ...(style.seriesLabels ?? {}), [key]: label } })}
+          onSeriesColor={(key, color) => onStyleChange({ ...style, seriesColors: { ...(style.seriesColors ?? {}), [key]: color } })}
+          onDeleteSeries={(key) => {
+            if (seriesItems.length <= 1) return
+            onStyleChange({ ...style, hiddenSeries: [...new Set([...(style.hiddenSeries ?? []), key])] })
+            setFormatSession(null)
+          }}
           onChange={onStyleChange}
           onClose={() => setFormatSession(null)}
         />

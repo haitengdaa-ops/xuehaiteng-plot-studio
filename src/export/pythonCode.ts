@@ -129,11 +129,31 @@ function yAxisIsNumeric(templateId: TemplateId): boolean {
   return templateId !== 'e-critic-heatmap' && templateId !== 'corr-heatmap' && templateId !== 'radar' && templateId !== 'sankey'
 }
 
+function placementCode(style: FigureStyle, axis = 'ax'): string {
+  const lines: string[] = []
+  if (style.titlePosition) {
+    const x = (style.titlePosition.leftPct / 100).toFixed(3)
+    const y = (1 - style.titlePosition.topPct / 100).toFixed(3)
+    lines.push(`${axis}.title.set_transform(fig.transFigure)`)
+    lines.push(`${axis}.title.set_ha("left")`)
+    lines.push(`${axis}.title.set_va("top")`)
+    lines.push(`${axis}.title.set_position((${x}, ${y}))`)
+  }
+  if (style.legendDrag && style.showLegend) {
+    const x = (style.legendDrag.leftPct / 100).toFixed(3)
+    const y = (1 - style.legendDrag.topPct / 100).toFixed(3)
+    lines.push(`_handles, _labels = ${axis}.get_legend_handles_labels()`)
+    lines.push('if _handles:')
+    lines.push(`    ${axis}.legend(_handles, _labels, frameon=False, loc="upper left", bbox_to_anchor=(${x}, ${y}), bbox_transform=fig.transFigure)`)
+  }
+  return lines.join('\n')
+}
+
 function elementStyleCode(style: FigureStyle, templateId: TemplateId, axes: string[] = ['ax']): string {
   const axis = axes[0] ?? 'ax'
-  const title = targetText(style, 'title', style.title)
-  const xlabel = targetText(style, 'xAxisName', style.xlabel)
-  const ylabel = targetText(style, 'yAxisName', style.ylabel)
+  const title = style.showTitle === false ? '' : targetText(style, 'title', style.title)
+  const xlabel = style.showXAxisName === false ? '' : targetText(style, 'xAxisName', style.xlabel)
+  const ylabel = style.showYAxisName === false ? '' : targetText(style, 'yAxisName', style.ylabel)
   const xTicks = elementStyle(style, 'xAxisTicks')
   const yTicks = elementStyle(style, 'yAxisTicks')
   const legend = elementStyle(style, 'legend')
@@ -146,6 +166,8 @@ function elementStyleCode(style: FigureStyle, templateId: TemplateId, axes: stri
     lines.push(`${axis}.set_ylabel(${JSON.stringify(ylabel)}, ${textProps(style, 'yAxisName', style.fontSize + 1)})`)
     lines.push(tickLabelCode(axis, 'x', style, 'xAxisTicks'))
     lines.push(tickLabelCode(axis, 'y', style, 'yAxisTicks'))
+    if (style.showXTicks === false) lines.push(`${axis}.tick_params(axis="x", labelbottom=False, bottom=False)`)
+    if (style.showYTicks === false) lines.push(`${axis}.tick_params(axis="y", labelleft=False, left=False)`)
     if (xAxisIsNumeric(templateId)) {
       const formatter = numberFormatterCode('_xfmt', xTicks)
       if (formatter) lines.push(formatter, `${axis}.xaxis.set_major_formatter(_xfmt)`)
@@ -162,7 +184,18 @@ function elementStyleCode(style: FigureStyle, templateId: TemplateId, axes: stri
       if (formatter) lines.push(formatter, `${axes[1]}.yaxis.set_major_formatter(_y2fmt)`)
     }
   }
-  if (style.showLegend && templateId !== 'e-critic-heatmap') {
+  if (!style.showLegend) {
+    lines.push(`_legend = ${axis}.get_legend()`)
+    lines.push('if _legend is not None:')
+    lines.push('    _legend.remove()')
+  } else if (templateId !== 'e-critic-heatmap') {
+    const rename = style.seriesLabels ?? {}
+    if (Object.keys(rename).length) {
+      lines.push(`_handles, _labels = ${axis}.get_legend_handles_labels()`)
+      lines.push(`_rename = ${JSON.stringify(rename)}`)
+      lines.push('if _handles:')
+      lines.push(`    ${axis}.legend(_handles, [_rename.get(_label, _label) for _label in _labels], frameon=False)`)
+    }
     lines.push(`_legend = ${axis}.get_legend()`)
     lines.push('if _legend is not None:')
     lines.push(`    for _text in _legend.get_texts():`)
@@ -229,6 +262,7 @@ fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'e-critic-heatmap')}
 fig.tight_layout()
+${placementCode(style)}
 fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches="tight")
 fig.savefig("e-critic-heatmap.svg", bbox_inches="tight")
 plt.show()
@@ -261,6 +295,7 @@ ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'stage-mean-decay')}
 fig.tight_layout()
+${placementCode(style)}
 fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches="tight")
 fig.savefig("stage-mean-decay.svg", bbox_inches="tight")
 plt.show()
@@ -304,6 +339,7 @@ ax.legend(frameon=False, ncol=5)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'critic-weights')}
 fig.tight_layout()
+${placementCode(style)}
 fig.savefig("critic-weights.png", dpi=300, bbox_inches="tight")
 fig.savefig("critic-weights.svg", bbox_inches="tight")
 plt.show()
@@ -347,6 +383,7 @@ ax.legend(frameon=False, ncol=4)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'mc-winrate')}
 fig.tight_layout()
+${placementCode(style)}
 fig.savefig("mc-winrate.png", dpi=300, bbox_inches="tight")
 fig.savefig("mc-winrate.svg", bbox_inches="tight")
 plt.show()
@@ -390,41 +427,114 @@ ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'
 
 # 模板：${meta.name}
 # 请按列名绘制。以下给出与当前模板对应的最小可运行示例。
-${plotBody(templateId)}
+${plotBody(templateId, style)}
 ${isCartesianTemplate(templateId) ? axisFrameCode(style, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
 ${elementStyleCode(style, templateId, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax'])}
 
 fig.tight_layout()
+${placementCode(style)}
 fig.savefig("${templateId}.png", dpi=300, bbox_inches="tight")
 fig.savefig("${templateId}.svg", bbox_inches="tight")
 plt.show()
 `
 }
 
-function plotBody(templateId: TemplateId): string {
+function groupedBarPython(style: FigureStyle): string {
+  const hidden = new Set(style.hiddenSeries ?? [])
+  const control = style.seriesLabels?.['对照组'] || '对照组'
+  const treatment = style.seriesLabels?.['实验组'] || '实验组'
+  const controlColor = style.seriesColors?.['对照组']
+  const treatmentColor = style.seriesColors?.['实验组']
+  const lines = ['import numpy as np', 'x = np.arange(len(df))', 'w = bar_width / 2']
+  if (!hidden.has('对照组')) {
+    lines.push(`ax.bar(x - w/2, df.iloc[:, 1], w, yerr=df.iloc[:, 2], capsize=3, label=${JSON.stringify(control)}, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A"${controlColor ? `, color=${JSON.stringify(controlColor)}` : ''})`)
+  }
+  if (!hidden.has('实验组')) {
+    lines.push(`ax.bar(x + w/2, df.iloc[:, 3], w, yerr=df.iloc[:, 4], capsize=3, label=${JSON.stringify(treatment)}, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A"${treatmentColor ? `, color=${JSON.stringify(treatmentColor)}` : ''})`)
+  }
+  if (style.showSignificance !== false) {
+    lines.push('for i, mark in enumerate(df.iloc[:, 5]):')
+    const tops: string[] = []
+    if (!hidden.has('对照组')) tops.push('df.iloc[i, 1] + df.iloc[i, 2]')
+    if (!hidden.has('实验组')) tops.push('df.iloc[i, 3] + df.iloc[i, 4]')
+    lines.push(`    top = max(${tops.join(', ') || '0'})`)
+    const labels = style.significanceLabels ?? {}
+    if (Object.keys(labels).length) {
+      lines.push(`    mark = ${JSON.stringify(labels)}.get(str(i), mark)`)
+    }
+    lines.push('    ax.text(i, top + 0.8, str(mark), ha="center")')
+  }
+  lines.push('ax.set_xticks(x, df.iloc[:, 0])')
+  if (style.showLegend && (!hidden.has('对照组') || !hidden.has('实验组'))) lines.push('ax.legend(frameon=False)')
+  return lines.join('\n')
+}
+
+function multiLinePython(style: FigureStyle): string {
+  const hidden = new Set(style.hiddenSeries ?? [])
+  const rename = style.seriesLabels ?? {}
+  const colors = style.seriesColors ?? {}
+  const overrides = style.dataLabelOverrides ?? {}
+  const lines = [
+    `hidden = ${JSON.stringify([...hidden])}`,
+    `rename = ${JSON.stringify(rename)}`,
+    `colors = ${JSON.stringify(colors)}`,
+    `overrides = ${JSON.stringify(overrides)}`,
+    'for i in range(1, df.shape[1], 3):',
+    '    name = str(df.columns[i])',
+    '    if name in hidden:',
+    '        continue',
+    '    label = rename.get(name, name)',
+    '    color = colors.get(name)',
+    '    plot_kw = {"marker": "o", "linewidth": line_width, "markersize": marker_size, "alpha": series_alpha, "label": label}',
+    '    if color:',
+    '        plot_kw["color"] = color',
+    '    ax.plot(df.iloc[:, 0], df.iloc[:, i], **plot_kw)',
+    '    fill_kw = {"alpha": 0.16 * series_alpha}',
+    '    if color:',
+    '        fill_kw["color"] = color',
+    '    ax.fill_between(df.iloc[:, 0], df.iloc[:, i+1], df.iloc[:, i+2], **fill_kw)',
+  ]
+  if (style.showLabels !== false && style.showDataLabels !== false) {
+    lines.push('    for idx, value in enumerate(df.iloc[:, i]):')
+    lines.push('        text = overrides.get(f"{name}:{idx}", f"{float(value):.1f}")')
+    lines.push('        ax.annotate(str(text), (df.iloc[idx, 0], value), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=9)')
+  }
+  lines.push('if ax.get_legend_handles_labels()[0]:')
+  lines.push('    ax.legend(frameon=False)')
+  return lines.join('\n')
+}
+
+function dualAxisPython(style: FigureStyle): string {
+  const hidden = new Set(style.hiddenSeries ?? [])
+  const rename = style.seriesLabels ?? {}
+  const colors = style.seriesColors ?? {}
+  const lines = [
+    'ax2 = ax.twinx()',
+    'left_name = str(df.columns[1])',
+    'right_name = str(df.columns[2])',
+    `hidden = ${JSON.stringify([...hidden])}`,
+    `rename = ${JSON.stringify(rename)}`,
+    `colors = ${JSON.stringify(colors)}`,
+    'if left_name not in hidden:',
+    '    left_label = rename.get(left_name, left_name)',
+    '    ax.plot(df.iloc[:, 0], df.iloc[:, 1], color=colors.get(left_name, "#1F4E79"), linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=left_label)',
+    '    ax.set_ylabel(left_label)',
+    'if right_name not in hidden:',
+    '    right_label = rename.get(right_name, right_name)',
+    '    ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color=colors.get(right_name, "#D55E00"), linestyle="--", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=right_label)',
+    '    ax2.set_ylabel(right_label)',
+  ]
+  return lines.join('\n')
+}
+
+function plotBody(templateId: TemplateId, style: FigureStyle): string {
   switch (templateId) {
     case 'grouped-bar-error':
-      return `import numpy as np
-x = np.arange(len(df))
-w = bar_width / 2
-ax.bar(x - w/2, df.iloc[:, 1], w, yerr=df.iloc[:, 2], capsize=3, label=df.columns[1], alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
-ax.bar(x + w/2, df.iloc[:, 3], w, yerr=df.iloc[:, 4], capsize=3, label=df.columns[3], alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
-for i, mark in enumerate(df.iloc[:, 5]):
-    top = max(df.iloc[i, 1] + df.iloc[i, 2], df.iloc[i, 3] + df.iloc[i, 4])
-    ax.text(i, top + 0.8, str(mark), ha="center")
-ax.set_xticks(x, df.iloc[:, 0])
-ax.legend(frameon=False)`
+      return groupedBarPython(style)
     case 'multi-line-ci':
-      return `for i in range(1, df.shape[1], 3):
-    name = df.columns[i]
-    ax.plot(df.iloc[:, 0], df.iloc[:, i], marker="o", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=name)
-    ax.fill_between(df.iloc[:, 0], df.iloc[:, i+1], df.iloc[:, i+2], alpha=0.16 * series_alpha)
-ax.legend(frameon=False)`
+      return multiLinePython(style)
     case 'dual-axis':
-      return `ax2 = ax.twinx()
-ax.plot(df.iloc[:, 0], df.iloc[:, 1], color="#1F4E79", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=df.columns[1])
-ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color="#D55E00", linestyle="--", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=df.columns[2])
-ax.set_ylabel(df.columns[1]); ax2.set_ylabel(df.columns[2])`
+      return dualAxisPython(style)
     case 'box-scatter':
       return `import numpy as np
 groups = [g[df.columns[1]].to_numpy() for _, g in df.groupby(df.columns[0], sort=False)]

@@ -9,6 +9,7 @@ export const TEXT_TARGET_LABEL: Record<ChartTextTarget, string> = {
   yAxisTicks: 'Y 轴刻度数字',
   legend: '图例文字',
   dataLabels: '数据数值标签',
+  significance: '显著性标注',
 }
 
 export const ELEMENT_FONT_CHOICES = [
@@ -92,15 +93,23 @@ function decorateAxis(
     (axisLabel as AxisLike).formatter = (value: string | number) => formatChartNumber(value, ownTicks)
   }
   const fallbackName = String(axis.name ?? '')
-  const name = !nameTarget || fallbackName === ''
-    ? fallbackName
-    : targetText(style, nameTarget, fallbackName)
+  const nameHidden = nameTarget === 'xAxisName' ? style.showXAxisName === false : nameTarget === 'yAxisName' ? style.showYAxisName === false : false
+  const name = nameHidden
+    ? ''
+    : !nameTarget || fallbackName === ''
+      ? fallbackName
+      : targetText(style, nameTarget, fallbackName)
+  const ticksHidden = tickTarget === 'xAxisTicks' ? style.showXTicks === false : style.showYTicks === false
+  if (ticksHidden) (axisLabel as AxisLike).show = false
+  const axisTick = { ...((axis.axisTick as object) ?? {}) } as AxisLike
+  if (ticksHidden) axisTick.show = false
   return {
     ...axis,
     triggerEvent: true,
     name,
     nameTextStyle: { ...((axis.nameTextStyle as object) ?? {}), ...namePaint },
     axisLabel,
+    axisTick,
   }
 }
 
@@ -126,7 +135,7 @@ function decorateSeries(series: unknown, style: FigureStyle): unknown {
 export function applyElementStyles(option: EChartsOption, style: FigureStyle): EChartsOption {
   const titlePaint = textPaint(style, 'title', style.titleSize)
   const titleText = targetText(style, 'title', style.title)
-  const title = option.title
+  const rawTitle = option.title
     ? {
         ...(Array.isArray(option.title) ? option.title[0] : option.title),
         triggerEvent: true,
@@ -141,12 +150,27 @@ export function applyElementStyles(option: EChartsOption, style: FigureStyle): E
     : titleText
       ? { text: titleText, left: 'center', top: 6, triggerEvent: true, textStyle: titlePaint }
       : option.title
+  const positionedTitle = rawTitle && style.titlePosition
+    ? {
+        ...(Array.isArray(rawTitle) ? rawTitle[0] : rawTitle),
+        left: `${style.titlePosition.leftPct}%`,
+        top: `${style.titlePosition.topPct}%`,
+        right: undefined,
+        bottom: undefined,
+        textAlign: 'left' as const,
+      }
+    : rawTitle
+  const resolvedTitle = positionedTitle && typeof positionedTitle === 'object' && !Array.isArray(positionedTitle)
+    ? positionedTitle as AxisLike
+    : null
+  const titleVisible = style.showTitle !== false && Boolean(titleText || resolvedTitle?.text || resolvedTitle?.subtext)
+  const title = titleVisible ? positionedTitle : { show: false }
 
   const xAxes = asList(option.xAxis).map((axis, index) => decorateAxis(axis, style, index === 0 ? 'xAxisName' : null, 'xAxisTicks'))
   const yAxes = asList(option.yAxis).map((axis, index) => decorateAxis(axis, style, index === 0 ? 'yAxisName' : null, 'yAxisTicks'))
 
   const legendPaint = textPaint(style, 'legend', style.fontSize)
-  const legend = option.legend
+  const legendBase = option.legend
     ? {
         ...(Array.isArray(option.legend) ? option.legend[0] : option.legend),
         selectedMode: false,
@@ -157,6 +181,15 @@ export function applyElementStyles(option: EChartsOption, style: FigureStyle): E
         },
       }
     : option.legend
+  const legend = legendBase && style.legendDrag && (legendBase as AxisLike).show !== false
+    ? {
+        ...(legendBase as AxisLike),
+        left: `${style.legendDrag.leftPct}%`,
+        top: `${style.legendDrag.topPct}%`,
+        right: undefined,
+        bottom: undefined,
+      }
+    : legendBase
 
   return {
     ...option,

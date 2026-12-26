@@ -55,7 +55,7 @@ function gridRect(chart: EChartsType): { x: number; y: number; width: number; he
   }
 }
 
-function legendRect(chart: EChartsType): { x: number; y: number; width: number; height: number } | null {
+export function legendRect(chart: EChartsType): { x: number; y: number; width: number; height: number } | null {
   try {
     const api = access(chart)
     const legend = api.getModel().getComponent('legend', 0)
@@ -70,6 +70,33 @@ function legendRect(chart: EChartsType): { x: number; y: number; width: number; 
   }
 }
 
+export function titleRect(chart: EChartsType): { x: number; y: number; width: number; height: number } | null {
+  try {
+    const api = access(chart)
+    const title = api.getModel().getComponent('title', 0)
+    if (!title) return null
+    const view = api.getViewOfComponentModel(title)
+    const rect = view?.group?.getBoundingRect()
+    if (!rect || !view?.group) return null
+    const point = view.group.transformCoordToGlobal ? view.group.transformCoordToGlobal(rect.x, rect.y) : [rect.x, rect.y]
+    return { x: point[0], y: point[1], width: Math.max(rect.width, 24), height: Math.max(rect.height, 16) }
+  } catch {
+    return null
+  }
+}
+
+export function dragTargetAt(
+  chart: EChartsType,
+  offsetX: number,
+  offsetY: number,
+): 'legend' | 'title' | null {
+  const legend = legendRect(chart)
+  if (legend && inside(legend, offsetX, offsetY, 8)) return 'legend'
+  const title = titleRect(chart)
+  if (title && inside(title, offsetX, offsetY, 8)) return 'title'
+  return null
+}
+
 function inside(rect: { x: number; y: number; width: number; height: number }, x: number, y: number, pad = 4): boolean {
   return x >= rect.x - pad && x <= rect.x + rect.width + pad && y >= rect.y - pad && y <= rect.y + rect.height + pad
 }
@@ -78,13 +105,19 @@ export function targetFromChartEvent(params: {
   componentType?: string
   targetType?: string
   componentIndex?: number
+  seriesName?: string
   event?: { target?: ZrTarget }
 }): ChartTextTarget | null {
   if (params.componentType === 'title') return 'title'
   if (params.componentType === 'legend') return 'legend'
   if (params.componentType === 'xAxis') return params.targetType === 'axisName' ? 'xAxisName' : 'xAxisTicks'
   if (params.componentType === 'yAxis') return params.targetType === 'axisName' ? 'yAxisName' : 'yAxisTicks'
-  if (params.componentType === 'series' && isTextNode(params.event?.target)) return 'dataLabels'
+  if (params.componentType === 'series' && (params as { seriesName?: string }).seriesName === '显著性') return 'significance'
+  if (params.componentType === 'series' && isTextNode(params.event?.target)) {
+    const text = String(params.event?.target?.style?.text ?? '')
+    if (text === '*' || text === '**' || text === '***' || text === 'ns') return 'significance'
+    return 'dataLabels'
+  }
   return null
 }
 
@@ -96,7 +129,11 @@ export function hitChartText(
   showLabels = true,
 ): ChartTextTarget | null {
   const legend = legendRect(chart)
-  if (legend && inside(legend, offsetX, offsetY, 6)) return 'legend'
+  if (legend && inside(legend, offsetX, offsetY, 8)) return 'legend'
+  const title = titleRect(chart)
+  if (title && inside(title, offsetX, offsetY, 8)) return 'title'
+  const mark = String(zrTarget?.style?.text ?? '')
+  if (mark === '*' || mark === '**' || mark === '***' || mark === 'ns') return 'significance'
 
   const grid = gridRect(chart)
   const textHit = isTextNode(zrTarget)
