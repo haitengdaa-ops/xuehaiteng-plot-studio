@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { applyAppearance, readAppearance } from './theme/appearance'
+
+applyAppearance(readAppearance())
 
 const redirected = sessionStorage.getItem('spa-redirect')
 if (redirected) {

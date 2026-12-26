@@ -170,7 +170,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       : `${Math.max(Math.round(720 * (style.heightCm / style.widthCm)), 460)}px`
 
   return (
-    <div className="figure-frame" style={{ width, maxWidth: '100%' }}>
+    <div className="figure-frame chart-card" style={{ width, maxWidth: '100%' }}>
       {templateId === 'surface-3d' ? (
         <div ref={plotlyRef} style={{ width: '100%', height }} />
       ) : (
