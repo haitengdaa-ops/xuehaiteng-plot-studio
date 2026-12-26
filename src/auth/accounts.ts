@@ -1,5 +1,6 @@
 const ACCOUNTS_KEY = 'sci-plot-accounts'
 const SESSION_KEY = 'sci-plot-session'
+const SESSIONS_KEY = 'sci-plot-sessions'
 const ITERATIONS = 120000
 const STORE_PREFIX = 'xuehaiteng-plot-studio-v1:'
 const FONT_PREFIX = 'sci-plot-font-default:'
@@ -162,22 +163,69 @@ export function deleteAccount(username: string) {
   writeAccounts(readAccounts().filter((item) => item.username.toLowerCase() !== account.username.toLowerCase()))
   localStorage.removeItem(`${STORE_PREFIX}${account.username}`)
   localStorage.removeItem(`${FONT_PREFIX}${account.username}`)
+  dropSessionsFor(account.username)
 }
 
-export function readSession(): string | null {
+type SessionRecord = {
+  token: string
+  username: string
+}
+
+function readSessions(): SessionRecord[] {
   try {
-    const username = localStorage.getItem(SESSION_KEY)
-    if (!username) return null
-    return findAccount(username)?.username ?? null
+    const raw = localStorage.getItem(SESSIONS_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as SessionRecord[]
+    return Array.isArray(parsed) ? parsed.filter((item) => item?.token && item?.username) : []
+  } catch {
+    return []
+  }
+}
+
+function writeSessions(sessions: SessionRecord[]) {
+  localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions.slice(-20)))
+}
+
+function dropSessionsFor(username: string) {
+  const needle = username.toLowerCase()
+  writeSessions(readSessions().filter((item) => item.username.toLowerCase() !== needle))
+  const current = readCurrentSession()
+  if (current?.username.toLowerCase() === needle) localStorage.removeItem(SESSION_KEY)
+}
+
+function readCurrentSession(): SessionRecord | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as SessionRecord
+    if (!parsed?.token || !parsed?.username) return null
+    return parsed
   } catch {
     return null
   }
 }
 
+export function readSession(): string | null {
+  const current = readCurrentSession()
+  if (!current) return null
+  const issued = readSessions().some(
+    (item) => item.token === current.token && item.username.toLowerCase() === current.username.toLowerCase(),
+  )
+  if (!issued) return null
+  return findAccount(current.username)?.username ?? null
+}
+
 export function writeSession(username: string) {
-  localStorage.setItem(SESSION_KEY, username)
+  const account = findAccount(username)
+  if (!account) return
+  const token = bytesToBase64(crypto.getRandomValues(new Uint8Array(24)))
+  const record = { token, username: account.username }
+  writeSessions([...readSessions().filter((item) => item.username.toLowerCase() !== account.username.toLowerCase()), record])
+  localStorage.setItem(SESSION_KEY, JSON.stringify(record))
 }
 
 export function clearSession() {
+  const current = readCurrentSession()
+  if (current) writeSessions(readSessions().filter((item) => item.token !== current.token))
   localStorage.removeItem(SESSION_KEY)
 }

@@ -241,7 +241,7 @@ export function buildPythonCode(
 import io
 import pandas as pd
 
-DATA = """${csv}"""
+DATA = ${JSON.stringify(csv)}
 df = pd.read_csv(io.StringIO(DATA))
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
