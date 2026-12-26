@@ -8,7 +8,7 @@ import {
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
 import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
-import { legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition } from '../charts/layout'
+import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport } from '../charts/layout'
 import { matplotlibFontSetup } from '../theme/fonts'
 import { isCartesianTemplate, normalizeStyle } from '../theme/presets'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
@@ -128,6 +128,18 @@ function xAxisIsNumeric(templateId: TemplateId): boolean {
 
 function yAxisIsNumeric(templateId: TemplateId): boolean {
   return templateId !== 'e-critic-heatmap' && templateId !== 'corr-heatmap' && templateId !== 'radar' && templateId !== 'sankey'
+}
+
+function marginCode(style: FigureStyle, legendItems = 3, rightAxis = false): string {
+  const width = 1120
+  const height = Math.max(640, Math.round(width * (style.heightCm / Math.max(style.widthCm, 0.1))))
+  setLayoutViewport(width, height)
+  const layout = cartesianLayout(style, { legendItems, rightAxis })
+  const left = (layout.grid.left / width).toFixed(3)
+  const right = (1 - layout.grid.right / width).toFixed(3)
+  const top = (1 - layout.grid.top / height).toFixed(3)
+  const bottom = (layout.grid.bottom / height).toFixed(3)
+  return `fig.subplots_adjust(left=${left}, right=${right}, top=${top}, bottom=${bottom})`
 }
 
 function placementCode(style: FigureStyle, axis = 'ax'): string {
@@ -338,6 +350,7 @@ ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'stage-mean-decay')}
 fig.tight_layout()
+${marginCode(style, 2)}
 ${placementCode(style)}
 fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches="tight")
 fig.savefig("stage-mean-decay.svg", bbox_inches="tight")
@@ -382,6 +395,7 @@ ax.legend(frameon=False, ncol=5)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'critic-weights')}
 fig.tight_layout()
+${marginCode(style, 5)}
 ${placementCode(style)}
 fig.savefig("critic-weights.png", dpi=300, bbox_inches="tight")
 fig.savefig("critic-weights.svg", bbox_inches="tight")
@@ -426,6 +440,7 @@ ax.legend(frameon=False, ncol=4)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'mc-winrate')}
 fig.tight_layout()
+${marginCode(style, 8)}
 ${placementCode(style)}
 fig.savefig("mc-winrate.png", dpi=300, bbox_inches="tight")
 fig.savefig("mc-winrate.svg", bbox_inches="tight")
@@ -475,6 +490,7 @@ ${isCartesianTemplate(templateId) ? axisFrameCode(style, templateId === 'dual-ax
 ${elementStyleCode(style, templateId, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax'])}
 
 fig.tight_layout()
+${isCartesianTemplate(templateId) ? marginCode(style, templateId === 'grouped-bar-error' ? 2 : 4, templateId === 'dual-axis') : ''}
 ${placementCode(style)}
 fig.savefig("${templateId}.png", dpi=300, bbox_inches="tight")
 fig.savefig("${templateId}.svg", bbox_inches="tight")
