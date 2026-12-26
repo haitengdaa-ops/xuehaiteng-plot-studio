@@ -58,6 +58,16 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   const styleRef = useRef(style)
   const changeRef = useRef(onStyleChange)
   const suppressClickRef = useRef(false)
+  const legendDragRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    originLeft: number
+    originTop: number
+    moved: boolean
+  } | null>(null)
+  const [legendHit, setLegendHit] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const [legendDragging, setLegendDragging] = useState(false)
   const [formatSession, setFormatSession] = useState<{
     templateId: TemplateId
     kind: 'text' | 'graphic'
@@ -103,6 +113,38 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     changeRef.current = onStyleChange
   }, [style, onStyleChange])
 
+  const syncLegendHit = () => {
+    const chart = chartRef.current
+    const host = hostRef.current
+    const frame = host?.closest('.figure-frame') as HTMLElement | null
+    if (!chart || !host || !frame || styleRef.current.showLegend === false) {
+      setLegendHit(null)
+      return
+    }
+    const rect = legendRect(chart)
+    if (!rect) {
+      setLegendHit(null)
+      return
+    }
+    const hostBox = host.getBoundingClientRect()
+    const frameBox = frame.getBoundingClientRect()
+    const scaleX = hostBox.width / Math.max(chart.getWidth(), 1)
+    const scaleY = hostBox.height / Math.max(chart.getHeight(), 1)
+    const pad = 8
+    const width = (rect.width + pad * 2) * scaleX
+    const height = (rect.height + pad * 2) * scaleY
+    const rawLeft = hostBox.left - frameBox.left + (rect.x - pad) * scaleX
+    const rawTop = hostBox.top - frameBox.top + (rect.y - pad) * scaleY
+    const minLeft = hostBox.left - frameBox.left
+    const minTop = hostBox.top - frameBox.top
+    setLegendHit({
+      left: Math.min(Math.max(rawLeft, minLeft), minLeft + hostBox.width - width),
+      top: Math.min(Math.max(rawTop, minTop), minTop + hostBox.height - height),
+      width,
+      height,
+    })
+  }
+
   useEffect(() => {
     const chart = chartRef.current
     if (!chart) return
@@ -141,6 +183,12 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     chartRef.current = chart
     chart.setOption({ ...option(), animation: false }, true)
     if (formatSession) chart.dispatchAction({ type: 'hideTip' })
+    const canvas = node.querySelector('canvas')
+    if (canvas) canvas.style.touchAction = 'none'
+    node.style.touchAction = 'none'
+    const syncHit = () => syncLegendHit()
+    chart.on('finished', syncHit)
+    requestAnimationFrame(syncHit)
 
     const openTarget = (
       target: ChartTextTarget | null,
@@ -279,7 +327,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       if (!drag) return
       const dx = event.clientX - drag.startX
       const dy = event.clientY - drag.startY
-      if (!drag.moved && Math.hypot(dx, dy) < 5) return
+      if (!drag.moved && Math.hypot(dx, dy) <= 4) return
       drag.moved = true
       chart.getZr().setCursorStyle('grabbing')
       node.style.cursor = 'grabbing'
@@ -386,10 +434,14 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     chart.getZr().on('mousemove', onZrMove as never)
     chart.getZr().on('mousedown', onZrDown as never)
 
-    const observer = new ResizeObserver(() => chart.resize())
+    const observer = new ResizeObserver(() => {
+      chart.resize()
+      syncLegendHit()
+    })
     observer.observe(node)
     return () => {
       chart.off('click', onChartClickSafe as never)
+      chart.off('finished', syncHit)
       chart.getZr().off('click', onZrClickSafe)
       chart.getZr().off('mousemove', onZrMove as never)
       chart.getZr().off('mousedown', onZrDown as never)
@@ -399,6 +451,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       observer.disconnect()
       chart.dispose()
       chartRef.current = null
+      setLegendHit(null)
     }
     // option is rebuilt from the listed inputs
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -516,7 +569,12 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     }
     if (activeTarget === 'legend') {
       delete next.legendDrag
+      delete next.legendOrient
       next.showLegend = defaults.showLegend
+      next.legendPosition = defaults.legendPosition
+      next.legendItemGap = 14
+      next.legendItemSize = 12
+      next.legendBox = false
       next.seriesLabels = {}
     }
     if (activeTarget === 'xAxisName') {
@@ -593,10 +651,89 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
         <div
           ref={(node) => {
             hostRef.current = node
-            if (node) setChartHost(node)
+            if (node) setChartHost((node.closest('.figure-frame') as HTMLDivElement | null) ?? node)
           }}
           className="chart-canvas-host"
           style={{ width: '100%', height }}
+        />
+      )}
+      {legendHit && templateId !== 'surface-3d' && onStyleChange && (
+        <div
+          className={`legend-hit-overlay${legendDragging ? ' is-dragging' : ''}`}
+          data-testid="legend-hit-overlay"
+          style={{
+            left: legendHit.left,
+            top: legendHit.top,
+            width: legendHit.width,
+            height: legendHit.height,
+          }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return
+            const chart = chartRef.current
+            const rect = chart ? legendRect(chart) : null
+            if (!chart || !rect) return
+            event.preventDefault()
+            event.stopPropagation()
+            event.currentTarget.setPointerCapture(event.pointerId)
+            const width = Math.max(chart.getWidth(), 1)
+            const height = Math.max(chart.getHeight(), 1)
+            legendDragRef.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startY: event.clientY,
+              originLeft: (rect.x / width) * 100,
+              originTop: (rect.y / height) * 100,
+              moved: false,
+            }
+            const onMove = (moveEvent: PointerEvent) => {
+              const drag = legendDragRef.current
+              const live = chartRef.current
+              if (!drag || !live || moveEvent.pointerId !== drag.pointerId) return
+              const dx = moveEvent.clientX - drag.startX
+              const dy = moveEvent.clientY - drag.startY
+              if (!drag.moved && Math.hypot(dx, dy) <= 4) return
+              drag.moved = true
+              setLegendDragging(true)
+              const leftPct = Math.min(92, Math.max(2, drag.originLeft + (dx / Math.max(live.getWidth(), 1)) * 100))
+              const topPct = Math.min(92, Math.max(2, drag.originTop + (dy / Math.max(live.getHeight(), 1)) * 100))
+              live.setOption({
+                legend: { left: `${leftPct}%`, top: `${topPct}%`, right: null, bottom: null },
+              })
+              syncLegendHit()
+            }
+            const onUp = (upEvent: PointerEvent) => {
+              if (legendDragRef.current && upEvent.pointerId !== legendDragRef.current.pointerId) return
+              window.removeEventListener('pointermove', onMove)
+              window.removeEventListener('pointerup', onUp)
+              window.removeEventListener('pointercancel', onUp)
+              const drag = legendDragRef.current
+              legendDragRef.current = null
+              setLegendDragging(false)
+              if (!drag) return
+              if (!drag.moved) {
+                setFormatSession({
+                  templateId,
+                  kind: 'text',
+                  target: 'legend',
+                  anchor: { x: upEvent.clientX, y: upEvent.clientY },
+                })
+                chartRef.current?.dispatchAction({ type: 'hideTip' })
+                return
+              }
+              suppressClickRef.current = true
+              window.setTimeout(() => {
+                suppressClickRef.current = false
+              }, 80)
+              const live = chartRef.current
+              if (!live || !changeRef.current) return
+              const leftPct = Math.min(92, Math.max(2, drag.originLeft + ((upEvent.clientX - drag.startX) / Math.max(live.getWidth(), 1)) * 100))
+              const topPct = Math.min(92, Math.max(2, drag.originTop + ((upEvent.clientY - drag.startY) / Math.max(live.getHeight(), 1)) * 100))
+              changeRef.current({ ...styleRef.current, legendDrag: { leftPct, topPct } })
+            }
+            window.addEventListener('pointermove', onMove)
+            window.addEventListener('pointerup', onUp)
+            window.addEventListener('pointercancel', onUp)
+          }}
         />
       )}
       {dragPreview && (
@@ -635,6 +772,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
             (activeTarget === 'title' && Boolean(style.titlePosition)) ||
             (activeTarget === 'legend' && Boolean(style.legendDrag))
           }
+          onStyleChange={onStyleChange}
           onClose={() => setFormatSession(null)}
         />
       )}

@@ -392,7 +392,38 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
   border: 1px solid var(--paper-border); border-radius: 10px;
   box-shadow: var(--paper-shadow);
 }
-.chart-canvas-host { cursor: default; }
+.chart-canvas-host { cursor: default; touch-action: none; }
+.legend-hit-overlay {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  border: 1px dashed transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.legend-hit-overlay:hover,
+.legend-hit-overlay.is-dragging {
+  border-color: rgba(56, 189, 248, 0.9);
+  background: rgba(56, 189, 248, 0.06);
+}
+.legend-hit-overlay.is-dragging { cursor: grabbing; }
+.legend-style-section { display: grid; gap: 8px; }
+.legend-style-section > strong { font-size: 12px; color: var(--muted); font-weight: 650; }
+.legend-layout-controls { display: grid; gap: 8px; }
+.legend-layout-controls.is-compact { gap: 6px; }
+.legend-layout-block { display: grid; gap: 4px; }
+.legend-layout-block > span { font-size: 12px; color: var(--muted); }
+.legend-orient-toggle, .legend-box-toggle { grid-template-columns: 1fr 1fr; }
+.legend-preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.legend-preset-grid button, .legend-layout-controls > .legend-layout-block + button, .legend-layout-block button {
+  height: 28px; padding: 0 6px; font-size: 11px; border-radius: 6px;
+}
+.legend-preset-grid button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.legend-layout-controls input[type="range"] { width: 100%; }
+.text-format-popover.is-legend { width: 320px; }
 .chart-drag-preview {
   position: absolute;
   border: 1px dashed #38bdf8;

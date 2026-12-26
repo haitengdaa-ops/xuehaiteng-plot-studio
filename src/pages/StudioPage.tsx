@@ -111,7 +111,7 @@ export function StudioPage() {
         <div className="canvas-stage">
           <div className="canvas-stage-stack">
             <p className="chart-format-hint" data-testid="chart-format-hint">
-              提示：点击文字/数字/图形可调格式，按住图例或标题可自由拖拽位置
+              提示：点击文字/数字/图形可调格式，按住图例或标题可自由拖拽位置，图例可横排或竖排
             </p>
             <FigureStage
               ref={figureRef}

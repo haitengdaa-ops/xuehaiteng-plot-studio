@@ -1,7 +1,21 @@
 import type { FigureStyle } from '../types'
 import { targetFontSize } from './elementStyles'
 
-export type LegendSlot = 'top' | 'bottom' | 'right' | 'none'
+export type LegendSlot = 'top' | 'bottom' | 'right' | 'inside' | 'none'
+
+export function resolvedLegendOrient(style: FigureStyle): 'horizontal' | 'vertical' {
+  if (style.legendOrient === 'horizontal' || style.legendOrient === 'vertical') return style.legendOrient
+  return style.legendPosition === 'right' ? 'vertical' : 'horizontal'
+}
+
+export function legendItemMetrics(style: FigureStyle): { itemWidth: number; itemHeight: number; itemGap: number } {
+  const itemWidth = style.legendItemSize ?? 12
+  return {
+    itemWidth,
+    itemHeight: Math.max(6, Math.round(itemWidth * 0.67)),
+    itemGap: style.legendItemGap ?? 14,
+  }
+}
 
 export type CartesianLayout = {
   grid: { left: number; right: number; top: number; bottom: number }
@@ -16,12 +30,14 @@ export function legendSlot(style: FigureStyle): LegendSlot {
   if (!style.showLegend) return 'none'
   if (style.legendPosition === 'top' || style.legendPosition === 'outside') return 'top'
   if (style.legendPosition === 'right') return 'right'
+  if (style.legendPosition === 'topRight' || style.legendPosition === 'topLeft' || style.legendPosition === 'inside') return 'inside'
   return 'bottom'
 }
 
-export function resolvedLegendPosition(style: FigureStyle): 'top' | 'bottom' | 'right' {
-  const slot = legendSlot({ ...style, showLegend: true })
-  return slot === 'none' ? 'bottom' : slot
+export function resolvedLegendPosition(style: FigureStyle): FigureStyle['legendPosition'] {
+  if (style.legendPosition === 'outside') return 'top'
+  if (style.legendPosition === 'inside') return 'topRight'
+  return style.legendPosition || 'bottom'
 }
 
 export function titleBand(style: FigureStyle): number {
@@ -33,9 +49,16 @@ export function titleBand(style: FigureStyle): number {
 }
 
 export function legendBand(style: FigureStyle, itemCount: number, slot: LegendSlot = legendSlot(style)): number {
-  if (slot === 'none' || slot === 'right' || itemCount <= 0) return 0
+  if (slot === 'none' || slot === 'right' || slot === 'inside' || itemCount <= 0) return 0
+  const font = targetFontSize(style, 'legend', style.fontSize)
+  const metrics = legendItemMetrics(style)
+  const row = Math.max(font, metrics.itemHeight) + 8
+  const box = style.legendBox ? 12 : 0
+  if (resolvedLegendOrient(style) === 'vertical') {
+    return itemCount * row + Math.max(0, itemCount - 1) * Math.max(4, metrics.itemGap - 6) + box + 16
+  }
   const rows = itemCount >= 5 ? 2 : 1
-  return rows * (targetFontSize(style, 'legend', style.fontSize) + 12) + 6
+  return rows * row + box + 6
 }
 
 export function axisNameGap(style: FigureStyle): number {
@@ -73,8 +96,11 @@ export function cartesianLayout(
   const formatPad = yFormat === 'scientific' || yFormat === 'thousands' || yFormat === 'percent' ? 22 : 0
   const left =
     (options?.yName === false ? 48 : 58) + fontPad * 2.4 + formatPad + (options?.extraLeft ?? 0)
+  const rightLegend = slot === 'right'
+    ? (resolvedLegendOrient(style) === 'horizontal' ? 196 : 136) + fontPad * 4
+    : 0
   const right =
-    (options?.rightAxis ? 64 : 28) + fontPad * 1.2 + (slot === 'right' ? 124 + fontPad * 4 : 0) + (options?.extraRight ?? 0)
+    (options?.rightAxis ? 64 : 28) + fontPad * 1.2 + rightLegend + (options?.extraRight ?? 0)
   return {
     grid: { left, right, top, bottom },
     xNameGap: xGap,
@@ -86,15 +112,27 @@ export function cartesianLayout(
 }
 
 export function legendOption(style: FigureStyle, extra?: Record<string, unknown>) {
+  if (!style.showLegend) return { show: false, ...extra }
   const slot = legendSlot(style)
-  if (slot === 'none') return { show: false, ...extra }
+  const metrics = legendItemMetrics(style)
+  const orient = resolvedLegendOrient(style)
+  const layout = cartesianLayout(style, {
+    legendItems: Array.isArray(extra?.data) ? extra.data.length : 3,
+  })
   const base = {
-    show: true,
-    itemWidth: 12,
-    itemHeight: 8,
-    itemGap: 14,
-    textStyle: { fontSize: style.fontSize, fontFamily: style.fontFamily, color: '#1A1A1A' },
     ...extra,
+    show: true,
+    selectedMode: false,
+    triggerEvent: true,
+    itemWidth: metrics.itemWidth,
+    itemHeight: metrics.itemHeight,
+    itemGap: metrics.itemGap,
+    orient,
+    textStyle: { fontSize: style.fontSize, fontFamily: style.fontFamily, color: '#1A1A1A' },
+    backgroundColor: style.legendBox ? '#ffffff' : 'transparent',
+    borderColor: style.legendBox ? '#333333' : 'transparent',
+    borderWidth: style.legendBox ? 1 : 0,
+    padding: style.legendBox ? [6, 10] : 5,
   }
   if (style.legendDrag) {
     return {
@@ -103,14 +141,20 @@ export function legendOption(style: FigureStyle, extra?: Record<string, unknown>
       top: `${style.legendDrag.topPct}%`,
       right: undefined,
       bottom: undefined,
-      orient: slot === 'right' ? ('vertical' as const) : ('horizontal' as const),
+      orient,
     }
   }
   if (slot === 'top') {
-    return { ...base, top: titleBand(style) + 4, left: 'center', orient: 'horizontal' as const }
+    return { ...base, top: titleBand(style) + 4, left: 'center', right: undefined, bottom: undefined }
   }
   if (slot === 'right') {
-    return { ...base, right: 10, top: 'middle', orient: 'vertical' as const }
+    return { ...base, right: 10, top: 'middle', left: undefined, bottom: undefined }
   }
-  return { ...base, bottom: 10, left: 'center', orient: 'horizontal' as const }
+  if (style.legendPosition === 'topLeft' || style.legendPosition === 'inside') {
+    return { ...base, left: layout.grid.left + 8, top: layout.grid.top + 8, right: undefined, bottom: undefined }
+  }
+  if (style.legendPosition === 'topRight') {
+    return { ...base, right: layout.grid.right + 8, top: layout.grid.top + 8, left: undefined, bottom: undefined }
+  }
+  return { ...base, bottom: 14, left: 'center', right: undefined, top: undefined }
 }

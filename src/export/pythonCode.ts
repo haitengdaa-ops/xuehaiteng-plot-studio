@@ -8,6 +8,7 @@ import {
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
 import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
+import { legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition } from '../charts/layout'
 import { matplotlibFontSetup } from '../theme/fonts'
 import { isCartesianTemplate, normalizeStyle } from '../theme/presets'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
@@ -139,12 +140,54 @@ function placementCode(style: FigureStyle, axis = 'ax'): string {
     lines.push(`${axis}.title.set_va("top")`)
     lines.push(`${axis}.title.set_position((${x}, ${y}))`)
   }
-  if (style.legendDrag && style.showLegend) {
-    const x = (style.legendDrag.leftPct / 100).toFixed(3)
-    const y = (1 - style.legendDrag.topPct / 100).toFixed(3)
+  if (style.showLegend) {
+    const orient = resolvedLegendOrient(style)
+    const metrics = legendItemMetrics(style)
+    const position = resolvedLegendPosition(style)
+    const rename = style.seriesLabels ?? {}
+    const legend = elementStyle(style, 'legend')
+    const handle = Math.max(0.8, metrics.itemWidth / 8)
+    const gap = Math.max(0.4, metrics.itemGap / 10)
     lines.push(`_handles, _labels = ${axis}.get_legend_handles_labels()`)
+    lines.push('try:')
+    lines.push('    _handles2, _labels2 = ax2.get_legend_handles_labels()')
+    lines.push('    _handles = list(_handles) + list(_handles2)')
+    lines.push('    _labels = list(_labels) + list(_labels2)')
+    lines.push('except NameError:')
+    lines.push('    pass')
+    if (Object.keys(rename).length) {
+      lines.push(`_rename = ${JSON.stringify(rename)}`)
+      lines.push('_labels = [_rename.get(_label, _label) for _label in _labels]')
+    }
     lines.push('if _handles:')
-    lines.push(`    ${axis}.legend(_handles, _labels, frameon=False, loc="upper left", bbox_to_anchor=(${x}, ${y}), bbox_transform=fig.transFigure)`)
+    lines.push(`    _legend_kw = dict(frameon=${style.legendBox ? 'True' : 'False'}, ncol=${orient === 'vertical' ? '1' : 'max(1, len(_handles))'}, handlelength=${handle.toFixed(2)}, handleheight=${Math.max(0.6, metrics.itemHeight / 8).toFixed(2)}, columnspacing=${gap.toFixed(2)}, labelspacing=${gap.toFixed(2)}, borderpad=${style.legendBox ? '0.6' : '0.4'})`)
+    if (style.legendBox) {
+      lines.push('    _legend_kw.update(fancybox=False, edgecolor="#333333", facecolor="#ffffff", framealpha=1.0)')
+    }
+    if (style.legendDrag) {
+      const x = (style.legendDrag.leftPct / 100).toFixed(3)
+      const y = (1 - style.legendDrag.topPct / 100).toFixed(3)
+      lines.push(`    ${axis}.legend(_handles, _labels, loc="upper left", bbox_to_anchor=(${x}, ${y}), bbox_transform=fig.transFigure, **_legend_kw)`)
+    } else if (position === 'top') {
+      lines.push(`    ${axis}.legend(_handles, _labels, loc="lower center", bbox_to_anchor=(0.5, 1.02), bbox_transform=${axis}.transAxes, **_legend_kw)`)
+    } else if (position === 'right') {
+      lines.push(`    ${axis}.legend(_handles, _labels, loc="center left", bbox_to_anchor=(1.02, 0.5), bbox_transform=${axis}.transAxes, **_legend_kw)`)
+    } else if (position === 'topRight') {
+      lines.push(`    ${axis}.legend(_handles, _labels, loc="upper right", **_legend_kw)`)
+    } else if (position === 'topLeft') {
+      lines.push(`    ${axis}.legend(_handles, _labels, loc="upper left", **_legend_kw)`)
+    } else {
+      lines.push(`    ${axis}.legend(_handles, _labels, loc="upper center", bbox_to_anchor=(0.5, -0.18), bbox_transform=${axis}.transAxes, **_legend_kw)`)
+    }
+    lines.push(`    _legend = ${axis}.get_legend()`)
+    lines.push('    if _legend is not None:')
+    lines.push('        for _text in _legend.get_texts():')
+    lines.push(`            _text.set_fontsize(${targetFontSize(style, 'legend', style.fontSize)})`)
+    if (legend.fontWeight) lines.push(`            _text.set_fontweight(${JSON.stringify(legend.fontWeight)})`)
+    if (legend.fontStyle) lines.push(`            _text.set_fontstyle(${JSON.stringify(legend.fontStyle)})`)
+    if (legend.color) lines.push(`            _text.set_color(${JSON.stringify(legend.color)})`)
+    const family = mplFontName(legend.fontFamily)
+    if (family) lines.push(`            _text.set_fontfamily(${JSON.stringify(family)})`)
   }
   return lines.join('\n')
 }

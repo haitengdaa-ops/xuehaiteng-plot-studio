@@ -5,6 +5,7 @@ import {
   TEXT_TARGET_LABEL,
   elementStyle,
 } from '../charts/elementStyles'
+import { LegendLayoutControls } from './LegendLayoutControls'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle } from '../types'
 
 type Props = {
@@ -27,6 +28,7 @@ type Props = {
   onReset: () => void
   onResetPosition?: () => void
   canResetPosition?: boolean
+  onStyleChange?: (style: FigureStyle) => void
   onClose: () => void
 }
 
@@ -68,6 +70,7 @@ export function TextFormatPopover({
   onReset,
   onResetPosition,
   canResetPosition,
+  onStyleChange,
   onClose,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null)
@@ -112,7 +115,7 @@ export function TextFormatPopover({
   return (
     <div
       ref={ref}
-      className="text-format-popover"
+      className={`text-format-popover${target === 'legend' ? ' is-legend' : ''}`}
       data-testid="text-format-popover"
       style={{ left: position.left, top: position.top }}
       onMouseDown={(event) => event.stopPropagation()}
@@ -152,6 +155,10 @@ export function TextFormatPopover({
             </label>
           ))}
         </div>
+      )}
+
+      {target === 'legend' && onStyleChange && (
+        <LegendLayoutControls style={style} onChange={onStyleChange} compact />
       )}
 
       {target === 'significance' && dataIndex !== undefined && (

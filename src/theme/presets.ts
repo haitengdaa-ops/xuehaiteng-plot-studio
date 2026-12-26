@@ -246,6 +246,11 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
     lineWidth: clampNumber(style.lineWidth, 1, 6, 2.2),
     legendDrag: normalizeAnchor(style.legendDrag),
     titlePosition: normalizeAnchor(style.titlePosition),
+    legendOrient: style.legendOrient === 'vertical' || style.legendOrient === 'horizontal' ? style.legendOrient : undefined,
+    legendItemGap: clampNumber(style.legendItemGap, 4, 40, 14),
+    legendItemSize: clampNumber(style.legendItemSize, 8, 24, 12),
+    legendBox: style.legendBox === true,
+    legendPosition: LEGEND_POSITIONS.has(style.legendPosition) ? style.legendPosition : 'bottom',
     showLabels: style.showDataLabels ?? style.showLabels,
     showDataLabels: style.showDataLabels ?? style.showLabels,
     showTitle: style.showTitle !== false,
@@ -261,6 +266,8 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
     dataLabelOverrides: style.dataLabelOverrides ?? {},
   }
 }
+
+const LEGEND_POSITIONS = new Set<FigureStyle['legendPosition']>(['top', 'bottom', 'right', 'outside', 'inside', 'topRight', 'topLeft'])
 
 function normalizeAnchor(anchor: FigureStyle['legendDrag']): FigureStyle['legendDrag'] {
   if (!anchor || !Number.isFinite(anchor.leftPct) || !Number.isFinite(anchor.topPct)) return undefined
