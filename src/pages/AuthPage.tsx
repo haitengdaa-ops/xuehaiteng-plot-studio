@@ -54,7 +54,7 @@ export function AuthPage() {
       else if (adminSetup) await auth.setupAdmin(password)
       else if (mode === 'admin') await auth.login(ADMIN_USERNAME, password)
       else await auth.login(username, password)
-      navigate('/studio', { replace: true })
+      navigate('/', { replace: true })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '操作失败')
     } finally {

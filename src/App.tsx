@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext'
 import { AppShell } from './components/AppShell'
 import { ColorPage } from './pages/ColorPage'
 import { AuthPage } from './pages/AuthPage'
+import { ComputePage } from './pages/ComputePage'
 import { HomePage } from './pages/HomePage'
 import { SpecsPage } from './pages/SpecsPage'
 import { StudioPage } from './pages/StudioPage'
@@ -25,6 +26,7 @@ function AppRoutes() {
           <Route path="/" element={<HomePage />} />
           <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/studio" element={<StudioPage />} />
+          <Route path="/compute" element={<ComputePage />} />
           <Route path="/colors" element={<ColorPage />} />
           <Route path="/specs" element={<SpecsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

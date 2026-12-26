@@ -35,6 +35,10 @@ type StudioApi = StudioState & {
   openProject: (id: string) => void
   resetAll: () => void
   addPalette: (palette: CustomPalette) => void
+  applyComputedPlot: (
+    templateId: TemplateId,
+    options?: { sampleCount?: number; winrate?: Record<string, Record<string, number>> | null },
+  ) => void
 }
 
 const StudioContext = createContext<StudioApi | null>(null)
@@ -198,6 +202,21 @@ export function StudioProvider({ children, username }: { children: ReactNode; us
     },
     addPalette(palette) {
       setState((prev) => ({ ...prev, palettes: [palette, ...prev.palettes.filter((item) => item.id !== palette.id)] }))
+    },
+    applyComputedPlot(templateId, options) {
+      setState((prev) => {
+        const sampleCount = options?.sampleCount ?? prev.sampleCount
+        const same = paperFingerprint(prev.stages) === PAPER_FINGERPRINT
+        const usePreset = same && sampleCount === 20000 && !options?.winrate
+        return {
+          ...prev,
+          templateId,
+          style: withUserFont(defaultStyle(templateId), username),
+          sampleCount,
+          liveWinrate: usePreset ? null : (options?.winrate ?? prev.liveWinrate),
+          usePresetWinrate: usePreset,
+        }
+      })
     },
   }
 

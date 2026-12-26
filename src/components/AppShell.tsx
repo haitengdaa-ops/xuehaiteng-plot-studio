@@ -6,11 +6,12 @@ import { ThemeToggle } from './ThemeToggle'
 import { UserAdminModal } from './UserAdminModal'
 
 const LINKS = [
-  { to: '/', label: '首页', end: true },
-  { to: '/templates', label: '模板中心' },
-  { to: '/studio', label: '绘图工作台' },
-  { to: '/colors', label: '配色实验室' },
-  { to: '/specs', label: '导出与规范' },
+  { to: '/', label: '首页', end: true, primary: false },
+  { to: '/studio', label: '绘图', end: false, primary: true },
+  { to: '/compute', label: '计算', end: false, primary: true },
+  { to: '/templates', label: '模板库', end: false, primary: false },
+  { to: '/colors', label: '配色', end: false, primary: false },
+  { to: '/specs', label: '规范', end: false, primary: false },
 ]
 
 export function AppShell() {
@@ -35,7 +36,8 @@ export function AppShell() {
               key={link.to}
               to={link.to}
               end={link.end}
-              className={({ isActive }) => (isActive ? 'active' : '')}
+              data-testid={link.to === '/studio' ? 'nav-plot' : link.to === '/compute' ? 'nav-compute' : undefined}
+              className={({ isActive }) => `${link.primary ? 'workspace-link' : ''}${isActive ? ' active' : ''}`.trim()}
             >
               {link.label}
             </NavLink>
@@ -63,7 +65,6 @@ export function AppShell() {
           >
             退出
           </button>
-          <NavLink to="/studio">开始绘图</NavLink>
         </div>
       </header>
       <main>
