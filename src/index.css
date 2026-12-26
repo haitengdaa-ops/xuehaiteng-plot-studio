@@ -95,7 +95,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   position: sticky; top: 0; z-index: 30;
   height: var(--header);
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) auto minmax(280px, 1fr);
+  grid-template-columns: minmax(150px, 1fr) auto minmax(360px, 1.2fr);
   align-items: center;
   gap: 16px;
   padding: 0 20px;
@@ -137,10 +137,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   border: 1px solid var(--line); border-radius: 999px; background: var(--control);
   color: var(--ink); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.logout-btn {
+.logout-btn, .admin-manage-btn {
   display: inline-flex; align-items: center; justify-content: center;
   height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12px;
 }
+.admin-pill, .role-badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px;
+  border-radius: 999px; font-size: 11px; font-weight: 650;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.role-badge { height: 22px; }
+.admin-modal { width: min(720px, 100%); }
+.admin-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.admin-table { width: 100%; }
+.admin-table th, .admin-table td { padding: 8px 10px; text-align: left; background: var(--control); }
+.admin-table button { height: 28px; padding: 0 8px; font-size: 12px; }
+.admin-locked { color: var(--faint); font-size: 12px; }
 
 main { flex: 1; min-width: 0; }
 .page { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 32px 0 48px; }

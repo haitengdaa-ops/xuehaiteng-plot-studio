@@ -1,12 +1,29 @@
 const ACCOUNTS_KEY = 'sci-plot-accounts'
 const SESSION_KEY = 'sci-plot-session'
 const ITERATIONS = 120000
+const STORE_PREFIX = 'xuehaiteng-plot-studio-v1:'
+const FONT_PREFIX = 'sci-plot-font-default:'
+
+export type AccountRole = 'admin' | 'user'
 
 export type AccountRecord = {
   username: string
   salt: string
   hash: string
   iterations: number
+  role: AccountRole
+  createdAt: number
+  builtIn?: boolean
+}
+
+const BUILTIN_ADMIN: AccountRecord = {
+  username: 'xht1204',
+  salt: 'j5X+heVu0cP93bEG5ziXfg==',
+  hash: 'btSnQ0yWNUMrdFaPRvlmVii0vzkVD1jAH7EPNjDYdoU=',
+  iterations: ITERATIONS,
+  role: 'admin',
+  createdAt: 0,
+  builtIn: true,
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -24,12 +41,27 @@ function base64ToBytes(value: string): Uint8Array {
   return bytes
 }
 
+function isReservedUsername(username: string): boolean {
+  return normalizeUsername(username).toLowerCase() === BUILTIN_ADMIN.username
+}
+
+function normalizeRecord(account: AccountRecord): AccountRecord {
+  return {
+    ...account,
+    role: account.role === 'admin' ? 'admin' : 'user',
+    createdAt: Number.isFinite(account.createdAt) ? account.createdAt : 0,
+  }
+}
+
 function readAccounts(): AccountRecord[] {
   try {
     const raw = localStorage.getItem(ACCOUNTS_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as AccountRecord[]
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((account) => account?.username && !isReservedUsername(account.username))
+      .map((account) => normalizeRecord({ ...account, role: 'user' }))
   } catch {
     return []
   }
@@ -76,7 +108,23 @@ export function validatePassword(password: string): string | null {
 
 export function findAccount(username: string): AccountRecord | undefined {
   const needle = normalizeUsername(username).toLowerCase()
+  if (needle === BUILTIN_ADMIN.username) return BUILTIN_ADMIN
   return readAccounts().find((account) => account.username.toLowerCase() === needle)
+}
+
+export function listAccounts(): AccountRecord[] {
+  return [BUILTIN_ADMIN, ...readAccounts()]
+}
+
+export function projectCountFor(username: string): number {
+  try {
+    const raw = localStorage.getItem(`${STORE_PREFIX}${username}`)
+    if (!raw) return 0
+    const parsed = JSON.parse(raw) as { projects?: unknown[] }
+    return Array.isArray(parsed.projects) ? parsed.projects.length : 0
+  } catch {
+    return 0
+  }
 }
 
 export async function registerAccount(username: string, password: string): Promise<AccountRecord> {
@@ -84,6 +132,7 @@ export async function registerAccount(username: string, password: string): Promi
   if (nameError) throw new Error(nameError)
   const passwordError = validatePassword(password)
   if (passwordError) throw new Error(passwordError)
+  if (isReservedUsername(username)) throw new Error('该账号已保留，不能注册')
   if (findAccount(username)) throw new Error('该账号已存在')
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const record: AccountRecord = {
@@ -91,6 +140,8 @@ export async function registerAccount(username: string, password: string): Promi
     salt: bytesToBase64(salt),
     hash: await hashPassword(password, salt, ITERATIONS),
     iterations: ITERATIONS,
+    role: 'user',
+    createdAt: Date.now(),
   }
   writeAccounts([...readAccounts(), record])
   return record
@@ -102,6 +153,15 @@ export async function verifyAccount(username: string, password: string): Promise
   const hash = await hashPassword(password, base64ToBytes(account.salt), account.iterations || ITERATIONS)
   if (!safeEqual(hash, account.hash)) throw new Error('密码不正确')
   return account
+}
+
+export function deleteAccount(username: string) {
+  const account = findAccount(username)
+  if (!account) throw new Error('账号不存在')
+  if (account.builtIn || account.role === 'admin') throw new Error('不能删除管理员账号')
+  writeAccounts(readAccounts().filter((item) => item.username.toLowerCase() !== account.username.toLowerCase()))
+  localStorage.removeItem(`${STORE_PREFIX}${account.username}`)
+  localStorage.removeItem(`${FONT_PREFIX}${account.username}`)
 }
 
 export function readSession(): string | null {
