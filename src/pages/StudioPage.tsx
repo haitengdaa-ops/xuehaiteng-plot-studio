@@ -151,7 +151,7 @@ export function StudioPage() {
         )}
       </section>
 
-      <aside className="studio-side">
+      <aside className="studio-side inspector">
         {sideOpen ? (
           <>
             <div className="panel-head">

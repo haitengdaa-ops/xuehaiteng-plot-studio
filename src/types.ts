@@ -104,6 +104,11 @@ export type FigureStyle = {
   continuousColormap: 'YlGnBu' | 'Viridis' | 'RdBu' | 'PuOr'
   highlightCollinear: boolean
   errorType: 'SD' | 'SE'
+  barWidthPct: number
+  barBorderRadius: number
+  symbolSize: number
+  seriesOpacity: number
+  barBorderWidth: number
 }
 
 export type ProjectSnapshot = {

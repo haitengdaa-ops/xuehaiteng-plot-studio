@@ -56,6 +56,17 @@ function pyList(values: Array<string | number>): string {
   return `[${values.map((value) => (typeof value === 'number' ? String(value) : JSON.stringify(value))).join(', ')}]`
 }
 
+function graphicDefaults(style: FigureStyle): string {
+  const width = (style.barWidthPct / 100).toFixed(2)
+  const alpha = (style.seriesOpacity / 100).toFixed(2)
+  return `bar_width = ${width}
+line_width = ${style.lineWidth}
+marker_size = ${style.symbolSize}
+series_alpha = ${alpha}
+bar_edge = ${style.barBorderWidth}
+bar_radius = ${style.barBorderRadius}`
+}
+
 function mplFontName(fontFamily?: string): string | null {
   if (!fontFamily) return null
   if (fontFamily.includes('Times')) return 'Times New Roman'
@@ -200,7 +211,8 @@ E = np.array(${JSON.stringify(matrix)})
 grades = ${JSON.stringify(grades)}
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
-im = ax.imshow(E, cmap=${JSON.stringify(style.continuousColormap === 'Viridis' ? 'viridis' : 'YlGnBu')}, vmin=0, vmax=0.75, aspect="auto")
+${graphicDefaults(style)}
+im = ax.imshow(E, cmap=${JSON.stringify(style.continuousColormap === 'Viridis' ? 'viridis' : 'YlGnBu')}, vmin=0, vmax=0.75, aspect="auto", alpha=series_alpha)
 for i in range(E.shape[0]):
     for j in range(E.shape[1]):
         color = "white" if E[i, j] >= 0.44 else "#1A1A1A"
@@ -233,8 +245,9 @@ emax = ${pyList(evaluation.stageMax.map((value) => Number(value.toFixed(6))))}
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
 ax.axvspan(0.5, 2.5, color="#FDE0C2", alpha=0.55, zorder=0)
-ax.plot(stages, emax, marker="s", linestyle="--", color="#2B8CBE", label="阶段最优模式 Emax")
-ax.plot(stages, means, marker="o", color="#084081", label="阶段均值")
+${graphicDefaults(style)}
+ax.plot(stages, emax, marker="s", linestyle="--", color="#2B8CBE", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段最优模式 Emax")
+ax.plot(stages, means, marker="o", color="#084081", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段均值")
 ax.axhline(${evaluation.tProfitHigh}, color="#1B7837", linestyle=":", label=${JSON.stringify(`Ⅰ/Ⅱ级 (${evaluation.tProfitHigh.toFixed(4)})`)})
 ax.axhline(${evaluation.tProfitLow}, color="#D95F02", linestyle="--", label=${JSON.stringify(`Ⅱ/Ⅲ级 (${evaluation.tProfitLow.toFixed(4)})`)})
 ax.axhline(${evaluation.tLoss}, color="#B2182B", linestyle="--", label=${JSON.stringify(`Ⅳ/Ⅴ级 (${evaluation.tLoss.toFixed(4)})`)})
@@ -279,9 +292,10 @@ weights = ${JSON.stringify(series)}
 colors = {"CCP": "#1F4E79", "TSC": "#2E8B57", "CNI": "#E69F00", "ICP": "#D55E00", "INP": "#7570B3"}
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
+${graphicDefaults(style)}
 bottom = np.zeros(len(stages))
 for name, values in weights.items():
-    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=0.62)
+    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=bar_width, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
     bottom += np.array(values)
 ax.set_ylim(0, 100)
 ax.set_ylabel(${JSON.stringify(style.ylabel || '改进 CRITIC 客观权重 (%)')})
@@ -321,9 +335,10 @@ colors = {
 }
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
+${graphicDefaults(style)}
 bottom = np.zeros(len(stages))
 for name, values in winrate.items():
-    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=0.62)
+    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=bar_width, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
     bottom += np.array(values)
 ax.set_ylim(0, 100)
 ax.set_ylabel(${JSON.stringify(style.y2label || '全局最优胜率 Popt (%)')})
@@ -365,6 +380,7 @@ import pandas as pd
 
 DATA = ${JSON.stringify(csv)}
 df = pd.read_csv(io.StringIO(DATA))
+${graphicDefaults(style)}
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
 ax.set_title(${JSON.stringify(style.title || meta.name)})
@@ -390,9 +406,9 @@ function plotBody(templateId: TemplateId): string {
     case 'grouped-bar-error':
       return `import numpy as np
 x = np.arange(len(df))
-w = 0.36
-ax.bar(x - w/2, df.iloc[:, 1], w, yerr=df.iloc[:, 2], capsize=3, label=df.columns[1])
-ax.bar(x + w/2, df.iloc[:, 3], w, yerr=df.iloc[:, 4], capsize=3, label=df.columns[3])
+w = bar_width / 2
+ax.bar(x - w/2, df.iloc[:, 1], w, yerr=df.iloc[:, 2], capsize=3, label=df.columns[1], alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
+ax.bar(x + w/2, df.iloc[:, 3], w, yerr=df.iloc[:, 4], capsize=3, label=df.columns[3], alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
 for i, mark in enumerate(df.iloc[:, 5]):
     top = max(df.iloc[i, 1] + df.iloc[i, 2], df.iloc[i, 3] + df.iloc[i, 4])
     ax.text(i, top + 0.8, str(mark), ha="center")
@@ -401,13 +417,13 @@ ax.legend(frameon=False)`
     case 'multi-line-ci':
       return `for i in range(1, df.shape[1], 3):
     name = df.columns[i]
-    ax.plot(df.iloc[:, 0], df.iloc[:, i], marker="o", label=name)
-    ax.fill_between(df.iloc[:, 0], df.iloc[:, i+1], df.iloc[:, i+2], alpha=0.16)
+    ax.plot(df.iloc[:, 0], df.iloc[:, i], marker="o", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=name)
+    ax.fill_between(df.iloc[:, 0], df.iloc[:, i+1], df.iloc[:, i+2], alpha=0.16 * series_alpha)
 ax.legend(frameon=False)`
     case 'dual-axis':
       return `ax2 = ax.twinx()
-ax.plot(df.iloc[:, 0], df.iloc[:, 1], color="#1F4E79", label=df.columns[1])
-ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color="#D55E00", linestyle="--", label=df.columns[2])
+ax.plot(df.iloc[:, 0], df.iloc[:, 1], color="#1F4E79", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=df.columns[1])
+ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color="#D55E00", linestyle="--", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=df.columns[2])
 ax.set_ylabel(df.columns[1]); ax2.set_ylabel(df.columns[2])`
     case 'box-scatter':
       return `import numpy as np
@@ -415,19 +431,19 @@ groups = [g[df.columns[1]].to_numpy() for _, g in df.groupby(df.columns[0], sort
 labels = list(dict.fromkeys(df.iloc[:, 0]))
 ax.boxplot(groups, tick_labels=labels, showmeans=True)
 for i, values in enumerate(groups, start=1):
-    ax.scatter(np.full_like(values, i, dtype=float), values, s=16, alpha=0.7)`
+    ax.scatter(np.full_like(values, i, dtype=float), values, s=marker_size ** 2, alpha=series_alpha)`
     case 'kde-hist':
       return `from scipy.stats import gaussian_kde
 import numpy as np
 for name, group in df.groupby(df.columns[0], sort=False):
     values = group.iloc[:, 1].to_numpy()
-    ax.hist(values, bins=10, density=True, alpha=0.28, label=f"{name} 直方图")
+    ax.hist(values, bins=10, density=True, alpha=0.28 * series_alpha, linewidth=bar_edge, label=f"{name} 直方图")
     grid = np.linspace(values.min(), values.max(), 120)
-    ax.plot(grid, gaussian_kde(values)(grid), label=f"{name} 核密度")
+    ax.plot(grid, gaussian_kde(values)(grid), linewidth=line_width, alpha=series_alpha, label=f"{name} 核密度")
 ax.legend(frameon=False)`
     case 'corr-heatmap':
       return `mat = df.set_index(df.columns[0])
-im = ax.imshow(mat, cmap="RdBu_r", vmin=-1, vmax=1)
+im = ax.imshow(mat, cmap="RdBu_r", vmin=-1, vmax=1, alpha=series_alpha)
 for i in range(mat.shape[0]):
     for j in range(mat.shape[1]):
         ax.text(j, i, f"{mat.iloc[i, j]:.2f}", ha="center", va="center")
@@ -437,10 +453,10 @@ fig.colorbar(im, ax=ax, fraction=0.046)`
     case 'bubble-regression':
       return `import numpy as np
 x, y, s = df.iloc[:, 1], df.iloc[:, 2], df.iloc[:, 3]
-ax.scatter(x, y, s=s * 18, alpha=0.75)
+ax.scatter(x, y, s=s * (marker_size ** 2) / 3, alpha=series_alpha)
 coef = np.polyfit(x, y, 1)
 xx = np.linspace(x.min(), x.max(), 50)
-ax.plot(xx, np.polyval(coef, xx))
+ax.plot(xx, np.polyval(coef, xx), linewidth=line_width, alpha=series_alpha)
 r2 = np.corrcoef(x, y)[0, 1] ** 2
 ax.text(0.98, 0.05, f"R² = {r2:.3f}", transform=ax.transAxes, ha="right")`
     case 'radar':
@@ -451,8 +467,8 @@ angles += angles[:1]
 ax = plt.subplot(111, polar=True)
 for col in df.columns[1:]:
     values = df[col].tolist(); values += values[:1]
-    ax.plot(angles, values, label=col)
-    ax.fill(angles, values, alpha=0.08)
+    ax.plot(angles, values, linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=col)
+    ax.fill(angles, values, alpha=0.08 * series_alpha)
 ax.set_xticks(angles[:-1], labels)
 ax.legend(frameon=False, loc="upper right")`
     case 'sankey':
