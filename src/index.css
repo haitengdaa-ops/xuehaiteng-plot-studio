@@ -95,7 +95,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   position: sticky; top: 0; z-index: 30;
   height: var(--header);
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) auto minmax(360px, 1.2fr);
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(0, 1.2fr);
   align-items: center;
   gap: 16px;
   padding: 0 20px;
@@ -103,6 +103,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
 }
+.topbar-lead { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12px;
+  background: var(--control); color: var(--ink); border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.back-btn:hover { background: var(--control-hover); border-color: var(--accent); color: var(--accent); }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .brand strong { font-size: 15px; font-weight: 650; letter-spacing: 0.01em; white-space: nowrap; }
 .brand-mark {
@@ -570,7 +578,11 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 .compute-select select {
   border: 1px solid var(--line); background: var(--control); color: var(--ink);
 }
-.compute-metrics { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; }
+.compute-metrics {
+  margin: 12px 0; border: 1px solid var(--line); border-radius: 10px;
+  flex-wrap: wrap; overflow-x: auto; overflow-y: hidden;
+}
+.compute-metrics div { white-space: nowrap; min-width: max-content; }
 .compute-table { width: 100%; border-collapse: collapse; }
 .compute-table th, .compute-table td {
   padding: 7px 8px; border-bottom: 1px solid var(--table-line); text-align: left;
@@ -592,7 +604,7 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 .grade-Ⅴ级 { background: rgba(251, 113, 133, 0.16); color: #fb7185; }
 .winrate-cell { white-space: normal; line-height: 1.5; color: var(--muted); }
 .n2-chart-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 12px 0; }
-.n2-chart { width: 100%; height: 280px; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; }
+.n2-chart { width: 100%; height: 312px; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; }
 .n2-panel .compute-select input {
   width: 92px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px;
   background: var(--control); color: var(--ink); font-size: 12px;
@@ -614,6 +626,10 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 @media (max-width: 860px) {
   .topbar { grid-template-columns: 1fr auto; height: auto; padding: 8px 12px; }
   .topbar nav { grid-column: 1 / -1; justify-content: start; flex-wrap: wrap; }
+  .topbar-lead { flex-wrap: nowrap; max-width: 100%; }
+  .back-btn { padding: 0 8px; }
+  .compute-metrics { flex-wrap: wrap; overflow-x: auto; }
+  .compute-metrics div { flex: 1 1 auto; }
   .studio, .studio.side-collapsed,
   .card-grid, .spec-grid, .card-grid.two, .steps-strip, .custom-palette { grid-template-columns: 1fr; }
   .studio, .studio.side-collapsed { height: auto; overflow: visible; }
