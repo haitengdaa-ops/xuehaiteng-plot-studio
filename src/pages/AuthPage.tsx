@@ -3,39 +3,56 @@ import { Eye, EyeOff, FlaskConical } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../auth/AuthContext'
-import { validatePassword, validateUsername } from '../auth/accounts'
+import { ADMIN_USERNAME, isAdminReady, validatePassword, validateUsername } from '../auth/accounts'
+
+type AuthMode = 'login' | 'register' | 'admin'
 
 export function AuthPage() {
   const auth = useAuth()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [mode, setMode] = useState<AuthMode>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const adminReady = isAdminReady()
+  const adminSetup = mode === 'admin' && !adminReady
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next)
+    setError('')
+    setPassword('')
+    setConfirm('')
+    if (next === 'admin') setUsername(ADMIN_USERNAME)
+    else if (username === ADMIN_USERNAME) setUsername('')
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError('')
-    const nameError = validateUsername(username)
-    if (nameError) {
-      setError(nameError)
-      return
+    if (mode !== 'admin') {
+      const nameError = validateUsername(username)
+      if (nameError) {
+        setError(nameError)
+        return
+      }
     }
     const passwordError = validatePassword(password)
     if (passwordError) {
       setError(passwordError)
       return
     }
-    if (mode === 'register' && password !== confirm) {
+    if ((mode === 'register' || adminSetup) && password !== confirm) {
       setError('两次输入的密码不一致')
       return
     }
     setBusy(true)
     try {
       if (mode === 'register') await auth.register(username, password)
+      else if (adminSetup) await auth.setupAdmin(password)
+      else if (mode === 'admin') await auth.login(ADMIN_USERNAME, password)
       else await auth.login(username, password)
       navigate('/studio', { replace: true })
     } catch (reason) {
@@ -44,6 +61,16 @@ export function AuthPage() {
       setBusy(false)
     }
   }
+
+  const submitLabel = busy
+    ? '请稍候…'
+    : mode === 'register'
+      ? '注册并进入'
+      : adminSetup
+        ? '激活并进入管理员工作台'
+        : mode === 'admin'
+          ? '管理员登录'
+          : '登录'
 
   return (
     <div className="auth-screen">
@@ -60,30 +87,34 @@ export function AuthPage() {
             <p>科研绘图工作台</p>
           </div>
         </div>
-        <div className="auth-tabs" role="tablist" aria-label="登录或注册">
-          <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError('') }}>
-            登录
+        <div className="auth-tabs" role="tablist" aria-label="登录、注册或管理员登录">
+          <button type="button" data-testid="auth-tab-login" className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>
+            用户登录
           </button>
-          <button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError('') }}>
+          <button type="button" data-testid="auth-tab-register" className={mode === 'register' ? 'active' : ''} onClick={() => switchMode('register')}>
             注册
+          </button>
+          <button type="button" data-testid="auth-tab-admin" className={mode === 'admin' ? 'active' : ''} onClick={() => switchMode('admin')}>
+            管理员登录
           </button>
         </div>
         <label>
           账号
           <input
-            value={username}
+            value={mode === 'admin' ? ADMIN_USERNAME : username}
             autoComplete="username"
+            readOnly={mode === 'admin'}
             data-testid="auth-username"
             onChange={(event) => setUsername(event.target.value)}
           />
         </label>
         <label>
-          密码
+          {adminSetup ? '设置管理员密码' : '密码'}
           <span className="auth-password">
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
-              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              autoComplete={mode === 'register' || adminSetup ? 'new-password' : 'current-password'}
               data-testid="auth-password"
               onChange={(event) => setPassword(event.target.value)}
             />
@@ -92,7 +123,7 @@ export function AuthPage() {
             </button>
           </span>
         </label>
-        {mode === 'register' && (
+        {(mode === 'register' || adminSetup) && (
           <label>
             确认密码
             <input
@@ -106,7 +137,7 @@ export function AuthPage() {
         )}
         {error && <p className="auth-error" role="alert">{error}</p>}
         <button type="submit" className="primary auth-submit" disabled={busy} data-testid="auth-submit">
-          {busy ? '请稍候…' : mode === 'register' ? '注册并进入' : '登录'}
+          {submitLabel}
         </button>
         <p className="auth-note">账号数据加密保存在当前浏览器本地</p>
       </form>
