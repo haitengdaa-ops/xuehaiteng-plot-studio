@@ -132,9 +132,20 @@ export function findAccount(username: string): AccountRecord | undefined {
   return readAccounts().find((account) => account.username.toLowerCase() === needle)
 }
 
-export function listAccounts(): AccountRecord[] {
+export type AccountSummary = {
+  username: string
+  role: AccountRole
+  createdAt: number
+}
+
+export function listAccounts(): AccountSummary[] {
   const admin = readAdmin()
-  return admin ? [admin, ...readAccounts()] : readAccounts()
+  const records = admin ? [admin, ...readAccounts()] : readAccounts()
+  return records.map((account) => ({
+    username: account.username,
+    role: account.role,
+    createdAt: account.createdAt,
+  }))
 }
 
 export function projectCountFor(username: string): number {
@@ -194,6 +205,9 @@ export async function verifyAccount(username: string, password: string): Promise
 }
 
 export function deleteAccount(username: string) {
+  const actorName = readSession()
+  const actor = actorName ? findAccount(actorName) : undefined
+  if (!actor || actor.role !== 'admin') throw new Error('只有管理员可以删除账号')
   const account = findAccount(username)
   if (!account) throw new Error('账号不存在')
   if (account.role === 'admin' || isReservedUsername(account.username)) throw new Error('不能删除管理员账号')
