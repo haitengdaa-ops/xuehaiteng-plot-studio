@@ -56,7 +56,7 @@ export type FigureStyle = {
   tickDirection: 'in' | 'out'
   showGrid: boolean
   showLegend: boolean
-  legendPosition: 'outside' | 'inside'
+  legendPosition: 'top' | 'bottom' | 'right' | 'outside' | 'inside'
   showLabels: boolean
   widthCm: number
   heightCm: number

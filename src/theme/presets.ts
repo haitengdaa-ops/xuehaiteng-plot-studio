@@ -59,7 +59,7 @@ const BASE_STYLE: FigureStyle = {
   tickDirection: 'in',
   showGrid: true,
   showLegend: true,
-  legendPosition: 'inside',
+  legendPosition: 'bottom',
   showLabels: true,
   widthCm: 17.5,
   heightCm: 8.2,
@@ -79,6 +79,7 @@ export function defaultStyle(templateId: TemplateId): FigureStyle {
       heightCm: 10.6,
       paletteId: 'ylgnbu',
       continuousColormap: 'YlGnBu',
+      legendPosition: 'bottom',
     },
     'critic-mc-weights': {
       title: '改进 CRITIC 客观权重与蒙特卡洛全局胜率',
@@ -87,6 +88,7 @@ export function defaultStyle(templateId: TemplateId): FigureStyle {
       widthCm: 18.2,
       heightCm: 10.2,
       paletteId: 'science',
+      legendPosition: 'top',
     },
     'grouped-bar-error': {
       title: '不同注气模式下的甲烷增产率',

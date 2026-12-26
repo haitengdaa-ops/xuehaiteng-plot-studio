@@ -158,7 +158,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     ? 220
     : paper
       ? 640
-      : `${Math.max(Math.round(720 * (style.heightCm / style.widthCm)), 420)}px`
+      : `${Math.max(Math.round(720 * (style.heightCm / style.widthCm)), 460)}px`
 
   return (
     <div className="figure-frame" style={{ width, maxWidth: '100%' }}>
