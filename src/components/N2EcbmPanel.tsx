@@ -61,10 +61,10 @@ function ChartBox({ option, testId }: { option: EChartsOption; testId: string })
 function lineOption(title: string, t: number[], series: { name: string; data: number[]; dashed?: boolean }[]): EChartsOption {
   return {
     backgroundColor: '#ffffff',
-    title: { text: title, left: 'center', textStyle: { color: '#1A1A1A', fontSize: 13 } },
+    title: { text: title, left: 'center', top: 8, textStyle: { color: '#1A1A1A', fontSize: 13 } },
     tooltip: { trigger: 'axis' },
-    legend: { top: 22, textStyle: { color: '#1A1A1A' } },
-    grid: { left: 48, right: 18, top: 56, bottom: 36 },
+    legend: { top: 34, textStyle: { color: '#1A1A1A' } },
+    grid: { left: 48, right: 18, top: 78, bottom: 36 },
     xAxis: { type: 'category', name: 't (min)', data: t.map((value) => String(value)), axisLabel: { color: '#1A1A1A' } },
     yAxis: { type: 'value', axisLabel: { color: '#1A1A1A' }, splitLine: { lineStyle: { color: '#E5E7EB' } } },
     series: series.map((item) => ({

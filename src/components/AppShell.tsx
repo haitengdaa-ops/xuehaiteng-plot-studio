@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { FlaskConical } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
@@ -19,17 +19,45 @@ export function AppShell() {
   const navigate = useNavigate()
   const auth = useAuth()
   const studio = location.pathname.startsWith('/studio')
+  const workspace = studio || location.pathname.startsWith('/compute')
   const [adminOpen, setAdminOpen] = useState(false)
+  const stackRef = useRef<string[]>([])
+  const skipPushRef = useRef(false)
+
+  useEffect(() => {
+    const path = location.pathname
+    if (skipPushRef.current) {
+      skipPushRef.current = false
+      return
+    }
+    const stack = stackRef.current
+    if (stack[stack.length - 1] !== path) stackRef.current = [...stack, path]
+  }, [location.pathname])
+
+  const goBack = () => {
+    const stack = stackRef.current
+    const previous = stack.length >= 2 ? stack[stack.length - 2] : '/'
+    stackRef.current = stack.slice(0, -1)
+    skipPushRef.current = true
+    navigate(previous || '/', { replace: true })
+  }
 
   return (
     <div className={studio ? 'app-shell studio-mode' : 'app-shell'}>
       <header className="topbar">
-        <NavLink to="/" className="brand">
-          <span className="brand-mark">
-            <FlaskConical size={15} />
-          </span>
-          <strong>薛海腾绘图室</strong>
-        </NavLink>
+        <div className="topbar-lead">
+          {workspace && (
+            <button type="button" className="back-btn" data-testid="back-btn" onClick={goBack}>
+              ← 返回上一级
+            </button>
+          )}
+          <NavLink to="/" className="brand" data-testid="brand-home">
+            <span className="brand-mark">
+              <FlaskConical size={15} />
+            </span>
+            <strong>薛海腾绘图室</strong>
+          </NavLink>
+        </div>
         <nav>
           {LINKS.map((link) => (
             <NavLink
