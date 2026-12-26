@@ -1,44 +1,47 @@
-import { NavLink, Outlet } from 'react-router-dom'
-import { BookOpen, FlaskConical, LayoutTemplate, Palette, PenLine } from 'lucide-react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { FlaskConical } from 'lucide-react'
 
 const LINKS = [
-  { to: '/templates', label: '模板中心', icon: LayoutTemplate },
-  { to: '/studio', label: '绘图工作台', icon: PenLine },
-  { to: '/colors', label: '科研配色实验室', icon: Palette },
-  { to: '/specs', label: '技术规范与 Python 导出', icon: BookOpen },
+  { to: '/', label: '首页', end: true },
+  { to: '/templates', label: '模板中心' },
+  { to: '/studio', label: '绘图工作台' },
+  { to: '/colors', label: '配色实验室' },
+  { to: '/specs', label: '导出与规范' },
 ]
 
 export function AppShell() {
+  const location = useLocation()
+  const studio = location.pathname.startsWith('/studio')
+
   return (
-    <div className="app-shell">
+    <div className={studio ? 'app-shell studio-mode' : 'app-shell'}>
       <header className="topbar">
         <NavLink to="/" className="brand">
           <span className="brand-mark">
-            <FlaskConical size={18} />
+            <FlaskConical size={15} />
           </span>
-          <span>
-            <strong>薛海腾绘图室</strong>
-            <small>面向学术论文与工程评价的在线科研绘图工作台</small>
-          </span>
+          <strong>薛海腾绘图室</strong>
         </NavLink>
         <nav>
-          {LINKS.map((link) => {
-            const Icon = link.icon
-            return (
-              <NavLink key={link.to} to={link.to} className={({ isActive }) => (isActive ? 'active' : '')}>
-                <Icon size={15} />
-                {link.label}
-              </NavLink>
-            )
-          })}
+          {LINKS.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.end}
+              className={({ isActive }) => (isActive ? 'active' : '')}
+            >
+              {link.label}
+            </NavLink>
+          ))}
         </nav>
+        <div className="topbar-action">
+          <NavLink to="/studio">开始绘图</NavLink>
+        </div>
       </header>
       <main>
         <Outlet />
       </main>
-      <footer className="site-footer">
-        纯浏览器运行 · 数据保存在本机 · 适用于 SCI 与中文核心期刊投稿排版
-      </footer>
+      <footer className="site-footer">纯浏览器运行 · 数据保存在本机 · 适用于 SCI 与中文核心期刊投稿排版</footer>
     </div>
   )
 }

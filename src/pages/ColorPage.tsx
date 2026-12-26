@@ -17,8 +17,10 @@ export function ColorPage() {
   return (
     <div className="page">
       <div className="section-head">
-        <h1>科研配色实验室</h1>
-        <p>按期刊习惯整理分类色、连续色阶与灰度印刷方案。点击色块即可复制色码。</p>
+        <div>
+          <h1>配色实验室</h1>
+          <p>点击色块复制色码，或把方案应用到当前图。</p>
+        </div>
       </div>
 
       <div className="rule-box">

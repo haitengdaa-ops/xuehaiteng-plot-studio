@@ -10,13 +10,10 @@ export function HomePage() {
   return (
     <div className="page home-page">
       <section className="hero">
-        <p className="eyebrow">Academic figure studio</p>
+        <p className="eyebrow">科研绘图工作台</p>
         <h1>薛海腾绘图室</h1>
         <p className="lead">面向学术论文与工程评价的在线科研绘图工作台</p>
-        <p className="hero-copy">
-          在浏览器中完成数据编辑、科研配色、出版级导出与 Python 复现。内置论文第 4.4 节
-          E-CRITIC-TOPSIS 真实实验数据，修改表格后即时重算综合指数、Fisher-Jenks 阈值与 GVF。
-        </p>
+        <p className="hero-copy">在浏览器中编辑数据、套用期刊样式，并导出出版级图件与 Python 复现代码。</p>
         <div className="hero-actions">
           <Link className="primary" to="/studio">
             进入绘图工作台
@@ -29,8 +26,8 @@ export function HomePage() {
 
       <section>
         <div className="section-head">
-          <h2>论文同款专区</h2>
-          <p>对应《周期变流注氮驱替含瓦斯煤体实验研究》图 4.15 与图 4.16。</p>
+          <h2>论文同款</h2>
+          <p>图 4.15 与图 4.16，修改数据后即时重算。</p>
         </div>
         <div className="card-grid two">
           {featured.map((template) => (
@@ -40,6 +37,7 @@ export function HomePage() {
               <p>{template.summary}</p>
               <button
                 type="button"
+                className="card-action"
                 onClick={() => {
                   studio.loadTemplate(template.id)
                   navigate('/studio')
@@ -54,33 +52,40 @@ export function HomePage() {
 
       <section>
         <div className="section-head">
-          <h2>工作流程</h2>
+          <h2>三步出图</h2>
         </div>
-        <ol className="steps">
-          <li>从模板中心选择图表类型并一键载入示例数据。</li>
-          <li>在可编辑表格中改数、增删行列，或从 Excel 粘贴 CSV/TSV。</li>
-          <li>按 Nature / Science / IEEE / 中文核心预设调整字体、刻度与栏宽。</li>
-          <li>导出 300/600 dpi PNG、SVG，并复制对应 Matplotlib 代码。</li>
+        <ol className="steps-strip">
+          <li>
+            <strong>选择模板</strong>
+            <span>从 12 个科研模板载入示例数据。</span>
+          </li>
+          <li>
+            <strong>编辑与排版</strong>
+            <span>改表格、套用期刊预设与配色。</span>
+          </li>
+          <li>
+            <strong>导出复现</strong>
+            <span>导出 PNG、SVG，并复制 Matplotlib 代码。</span>
+          </li>
         </ol>
       </section>
 
-      <section>
-        <div className="section-head">
-          <h2>最近项目</h2>
-          <button type="button" className="text-btn" onClick={() => studio.resetAll()}>
-            清空本地记录
-          </button>
-        </div>
-        {studio.projects.length === 0 ? (
-          <p className="muted">尚无保存的项目。在工作台中点击“保存项目”后会出现在这里。</p>
-        ) : (
+      {studio.projects.length > 0 && (
+        <section>
+          <div className="section-head">
+            <h2>最近项目</h2>
+            <button type="button" className="text-btn" onClick={() => studio.resetAll()}>
+              清空本地记录
+            </button>
+          </div>
           <div className="card-grid">
             {studio.projects.map((project) => (
-              <article key={project.id} className="card compact">
+              <article key={project.id} className="card">
                 <h3>{project.name}</h3>
                 <p>{new Date(project.updatedAt).toLocaleString('zh-CN')}</p>
                 <button
                   type="button"
+                  className="card-action"
                   onClick={() => {
                     studio.openProject(project.id)
                     navigate('/studio')
@@ -91,8 +96,8 @@ export function HomePage() {
               </article>
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   )
 }

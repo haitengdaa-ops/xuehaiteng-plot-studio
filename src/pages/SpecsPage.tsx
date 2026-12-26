@@ -9,8 +9,10 @@ export function SpecsPage() {
   return (
     <div className="page specs-page">
       <div className="section-head">
-        <h1>技术规范与 Python 导出</h1>
-        <p>面向投稿排版的栏宽、分辨率、字体与可复现要求。</p>
+        <div>
+          <h1>导出与规范</h1>
+          <p>栏宽、分辨率、字体与可复现要求。</p>
+        </div>
       </div>
 
       <div className="spec-grid">
@@ -51,7 +53,9 @@ export function SpecsPage() {
 
       <section className="card">
         <div className="section-head">
-          <h2>当前模板的 Python 复现代码</h2>
+          <div>
+            <h2>当前模板的 Python 复现代码</h2>
+          </div>
           <div className="hero-actions">
             <button type="button" onClick={() => void navigator.clipboard.writeText(code)}>
               复制代码
