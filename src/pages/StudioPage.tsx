@@ -1,26 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, PanelLeft, PanelRight, RotateCcw, Save } from 'lucide-react'
+import { Copy, Download, PanelRight, RotateCcw, Save } from 'lucide-react'
+import { ChartTypeSelect } from '../components/ChartTypeSelect'
 import { DataTable } from '../components/DataTable'
 import { FigureStage, type FigureHandle } from '../components/FigureStage'
 import { PaperTable } from '../components/PaperTable'
 import { StylePanel } from '../components/StylePanel'
 import { downloadText } from '../data/csv'
 import { clonePaperStages } from '../data/paper'
-import { CATEGORIES, isPaperTemplate, TEMPLATES, templateById } from '../data/templates'
+import { isPaperTemplate } from '../data/templates'
 import { buildPythonCode, paperStagesToCsv } from '../export/pythonCode'
 import { defaultStyle } from '../theme/presets'
 import { useStudio } from '../state/StudioContext'
-import type { TemplateId } from '../types'
 
 export function StudioPage() {
   const studio = useStudio()
   const figureRef = useRef<FigureHandle>(null)
   const [tab, setTab] = useState<'data' | 'style' | 'export'>('data')
   const [copied, setCopied] = useState(false)
-  const [railOpen, setRailOpen] = useState(true)
   const [sideOpen, setSideOpen] = useState(true)
   const [tableOpen, setTableOpen] = useState(false)
-  const meta = templateById(studio.templateId)
   const paper = isPaperTemplate(studio.templateId)
 
   useEffect(() => {
@@ -72,47 +70,10 @@ export function StudioPage() {
   )
 
   return (
-    <div className={`studio${railOpen ? '' : ' rail-collapsed'}${sideOpen ? '' : ' side-collapsed'}`}>
-      <aside className="studio-rail">
-        {railOpen ? (
-          <>
-            <div className="panel-head">
-              <span>模板</span>
-              <button type="button" className="icon-quiet" onClick={() => setRailOpen(false)} aria-label="收起模板栏">
-                <PanelLeft size={15} />
-              </button>
-            </div>
-            <div className="rail-scroll">
-              {CATEGORIES.filter((category) => category.id !== 'all').map((category) => (
-                <div key={category.id} className="rail-group">
-                  <h2>{category.name}</h2>
-                  {TEMPLATES.filter((template) => template.category === category.id).map((template) => (
-                    <button
-                      key={template.id}
-                      type="button"
-                      className={template.id === studio.templateId ? 'template-item active' : 'template-item'}
-                      onClick={() => studio.loadTemplate(template.id as TemplateId)}
-                      title={template.name}
-                    >
-                      {template.name}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="collapsed-rail">
-            <button type="button" className="icon-quiet" onClick={() => setRailOpen(true)} aria-label="展开模板栏">
-              <PanelLeft size={15} />
-            </button>
-          </div>
-        )}
-      </aside>
-
+    <div className={`studio${sideOpen ? '' : ' side-collapsed'}`}>
       <section className="studio-canvas">
         <div className="canvas-toolbar">
-          <h1>{meta.name}</h1>
+          <ChartTypeSelect value={studio.templateId} onChange={studio.loadTemplate} />
           <div className="canvas-actions">
             <button type="button" onClick={() => studio.saveProject()}>
               <Save size={13} /> 保存

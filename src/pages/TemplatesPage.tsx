@@ -1,35 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Activity,
-  Box,
-  ChartScatter,
-  GitBranch,
-  Grid3x3,
-  Hexagon,
-  LineChart,
-  Radar,
-  Rows3,
-  Sigma,
-} from 'lucide-react'
 import { CATEGORIES, TEMPLATES } from '../data/templates'
+import { TEMPLATE_ICONS } from '../data/templateIcons'
 import { useStudio } from '../state/StudioContext'
-import type { CategoryId, TemplateId } from '../types'
-
-const ICONS: Record<TemplateId, typeof Activity> = {
-  'e-critic-heatmap': Grid3x3,
-  'critic-mc-weights': Rows3,
-  'grouped-bar-error': Sigma,
-  'multi-line-ci': LineChart,
-  'dual-axis': Activity,
-  'box-scatter': Box,
-  'kde-hist': ChartScatter,
-  'corr-heatmap': Grid3x3,
-  'bubble-regression': ChartScatter,
-  radar: Radar,
-  sankey: GitBranch,
-  'surface-3d': Hexagon,
-}
+import type { CategoryId } from '../types'
 
 export function TemplatesPage() {
   const [category, setCategory] = useState<CategoryId | 'all'>('all')
@@ -62,7 +36,7 @@ export function TemplatesPage() {
       </div>
       <div className="card-grid" style={{ marginTop: 16 }}>
         {list.map((template) => {
-          const Icon = ICONS[template.id]
+          const Icon = TEMPLATE_ICONS[template.id]
           return (
             <article key={template.id} className="card">
               <div className="preview-mark">
