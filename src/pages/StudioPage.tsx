@@ -109,16 +109,22 @@ export function StudioPage() {
           </div>
         )}
         <div className="canvas-stage">
-          <FigureStage
-            ref={figureRef}
-            templateId={studio.templateId}
-            sheet={studio.sheet}
-            stages={studio.stages}
-            style={studio.style}
-            evaluation={studio.evaluation}
-            winrate={studio.winrate}
-            sampleCount={studio.usePresetWinrate ? 20000 : studio.sampleCount}
-          />
+          <div className="canvas-stage-stack">
+            <p className="chart-format-hint" data-testid="chart-format-hint">
+              提示：直接点击图表中的标题、坐标轴文字、刻度数字或图例可单独调整格式
+            </p>
+            <FigureStage
+              ref={figureRef}
+              templateId={studio.templateId}
+              sheet={studio.sheet}
+              stages={studio.stages}
+              style={studio.style}
+              evaluation={studio.evaluation}
+              winrate={studio.winrate}
+              sampleCount={studio.usePresetWinrate ? 20000 : studio.sampleCount}
+              onStyleChange={studio.setStyle}
+            />
+          </div>
         </div>
         {paper && (
           <div className="mc-bar">

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { EChartsOption } from 'echarts'
 import { echarts, type EChartsType } from '../charts/echartsSetup'
 import { buildOption, buildSurfacePayload } from '../charts/buildOption'
@@ -9,11 +9,19 @@ import {
   buildStageDecayOption,
 } from '../charts/paperOptions'
 import { applyCartesianAxes } from '../charts/axes'
+import { hitChartText, targetFromChartEvent } from '../charts/chartHit'
+import {
+  TEXT_TARGET_LABEL,
+  applyElementStyles,
+  clearElementStyle,
+  patchElementStyle,
+} from '../charts/elementStyles'
 import { isPaperTemplate } from '../data/templates'
-import { isCartesianTemplate } from '../theme/presets'
+import { defaultStyle, isCartesianTemplate } from '../theme/presets'
 import type { EvaluationResult } from '../engine/evaluate'
-import type { FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
+import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 import { downloadDataUrl } from '../data/csv'
+import { TextFormatPopover } from './TextFormatPopover'
 
 export type FigureHandle = {
   exportPng: (dpi: 300 | 600) => Promise<void>
@@ -30,6 +38,7 @@ type Props = {
   winrate: Record<string, Record<string, number>>
   sampleCount: number
   compact?: boolean
+  onStyleChange?: (style: FigureStyle) => void
 }
 
 function cmToPx(cm: number): number {
@@ -37,12 +46,18 @@ function cmToPx(cm: number): number {
 }
 
 export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
-  { templateId, sheet, stages, style, evaluation, winrate, sampleCount, compact },
+  { templateId, sheet, stages, style, evaluation, winrate, sampleCount, compact, onStyleChange },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<EChartsType | null>(null)
   const plotlyRef = useRef<HTMLDivElement>(null)
+  const styleRef = useRef(style)
+  const changeRef = useRef(onStyleChange)
+  const [formatSession, setFormatSession] = useState<{ templateId: TemplateId; target: ChartTextTarget; anchor: { x: number; y: number } } | null>(null)
+  const [chartHost, setChartHost] = useState<HTMLDivElement | null>(null)
+  const activeTarget = formatSession?.templateId === templateId ? formatSession.target : null
+  const anchor = formatSession?.anchor ?? { x: 24, y: 24 }
 
   const option = (): EChartsOption => {
     const built =
@@ -55,9 +70,16 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
             : templateId === 'mc-winrate'
               ? buildMcWinrateOption(evaluation, winrate, style, sampleCount)
               : buildOption(templateId, sheet, style)
-    if (!isCartesianTemplate(templateId)) return built
-    return applyCartesianAxes(built, style, templateId === 'dual-axis')
+    const withAxes = isCartesianTemplate(templateId)
+      ? applyCartesianAxes(built, style, templateId === 'dual-axis')
+      : built
+    return applyElementStyles(withAxes, style)
   }
+
+  useEffect(() => {
+    styleRef.current = style
+    changeRef.current = onStyleChange
+  }, [style, onStyleChange])
 
   useEffect(() => {
     if (templateId === 'surface-3d') {
@@ -89,9 +111,80 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     const chart = echarts.init(node, undefined, { renderer: 'canvas' })
     chartRef.current = chart
     chart.setOption({ ...option(), animation: false }, true)
+
+    const openTarget = (target: ChartTextTarget | null, clientX: number, clientY: number) => {
+      if (!changeRef.current) return
+      if (!target) {
+        setFormatSession(null)
+        return
+      }
+      if (target === 'dataLabels' && !styleRef.current.showLabels) return
+      setFormatSession({ templateId, target, anchor: { x: clientX, y: clientY } })
+    }
+
+    const pointerOf = (raw: unknown): { clientX: number; clientY: number; offsetX: number; offsetY: number } => {
+      const event = raw as { clientX?: number; clientY?: number; offsetX?: number; offsetY?: number; event?: { clientX?: number; clientY?: number } }
+      return {
+        clientX: event.clientX ?? event.event?.clientX ?? 24,
+        clientY: event.clientY ?? event.event?.clientY ?? 24,
+        offsetX: event.offsetX ?? 0,
+        offsetY: event.offsetY ?? 0,
+      }
+    }
+
+    const onChartClick = (params: {
+      componentType?: string
+      targetType?: string
+      componentIndex?: number
+      event?: { event?: unknown; target?: { type?: string; parent?: { type?: string } } }
+    }) => {
+      const native = pointerOf(params.event?.event ?? params.event)
+      const target = targetFromChartEvent(params)
+      if (!target) return
+      openTarget(target, native.clientX, native.clientY)
+    }
+
+    const onZrClick = (event: { offsetX?: number; offsetY?: number; target?: { type?: string; parent?: { type?: string } }; event?: unknown }) => {
+      const native = pointerOf(event)
+      const fromZr = hitChartText(chart, native.offsetX, native.offsetY, event.target, styleRef.current.showLabels)
+      openTarget(fromZr, native.clientX, native.clientY)
+    }
+
+    const onZrMove = (event: { offsetX?: number; offsetY?: number; target?: { type?: string; parent?: { type?: string } } }) => {
+      if (!changeRef.current) return
+      const target = hitChartText(chart, event.offsetX ?? 0, event.offsetY ?? 0, event.target, styleRef.current.showLabels)
+      chart.getZr().setCursorStyle(target ? 'pointer' : 'default')
+    }
+
+    let chartHandled = false
+    const onChartClickSafe = (params: unknown) => {
+      const event = params as Parameters<typeof onChartClick>[0]
+      const target = targetFromChartEvent(event)
+      if (!target) return
+      chartHandled = true
+      onChartClick(event)
+    }
+    const onZrClickSafe = (event: unknown) => {
+      const zrEvent = event as Parameters<typeof onZrClick>[0]
+      queueMicrotask(() => {
+        if (chartHandled) {
+          chartHandled = false
+          return
+        }
+        onZrClick(zrEvent)
+      })
+    }
+
+    chart.on('click', onChartClickSafe as never)
+    chart.getZr().on('click', onZrClickSafe)
+    chart.getZr().on('mousemove', onZrMove as never)
+
     const observer = new ResizeObserver(() => chart.resize())
     observer.observe(node)
     return () => {
+      chart.off('click', onChartClickSafe as never)
+      chart.getZr().off('click', onZrClickSafe)
+      chart.getZr().off('mousemove', onZrMove as never)
       observer.disconnect()
       chart.dispose()
       chartRef.current = null
@@ -178,12 +271,60 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       ? `${Math.max(Math.round(760 * (style.heightCm / style.widthCm)), 520)}px`
       : `${Math.max(Math.round(720 * (style.heightCm / style.widthCm)), 460)}px`
 
+  const applyPatch = (patch: ElementTextStyle) => {
+    if (!activeTarget || !onStyleChange) return
+    onStyleChange(patchElementStyle(style, activeTarget, patch))
+  }
+
+  const applyText = (text: string) => {
+    if (!activeTarget || !onStyleChange) return
+    const next = { ...style }
+    if (activeTarget === 'title') next.title = text
+    if (activeTarget === 'xAxisName') next.xlabel = text
+    if (activeTarget === 'yAxisName') next.ylabel = text
+    onStyleChange(patchElementStyle(next, activeTarget, { text }))
+  }
+
+  const resetTarget = () => {
+    if (!activeTarget || !onStyleChange) return
+    const defaults = defaultStyle(templateId)
+    const next = clearElementStyle(style, activeTarget)
+    if (activeTarget === 'title') next.title = defaults.title
+    if (activeTarget === 'xAxisName') next.xlabel = defaults.xlabel
+    if (activeTarget === 'yAxisName') next.ylabel = defaults.ylabel
+    onStyleChange(next)
+  }
+
   return (
-    <div className="figure-frame chart-card" style={{ width, maxWidth: '100%' }}>
+    <div className="figure-frame chart-card" style={{ width, maxWidth: '100%' }} data-chart-host="true">
+      {activeTarget && (
+        <div className="chart-target-badge" data-testid="chart-target-badge">
+          正在调整：{TEXT_TARGET_LABEL[activeTarget]}
+        </div>
+      )}
       {templateId === 'surface-3d' ? (
         <div ref={plotlyRef} style={{ width: '100%', height }} />
       ) : (
-        <div ref={hostRef} style={{ width: '100%', height }} />
+        <div
+          ref={(node) => {
+            hostRef.current = node
+            if (node) setChartHost(node)
+          }}
+          className="chart-canvas-host"
+          style={{ width: '100%', height }}
+        />
+      )}
+      {activeTarget && onStyleChange && (
+        <TextFormatPopover
+          target={activeTarget}
+          style={style}
+          anchor={anchor}
+          chartHost={chartHost}
+          onChange={applyPatch}
+          onTextChange={applyText}
+          onReset={resetTarget}
+          onClose={() => setFormatSession(null)}
+        />
       )}
     </div>
   )

@@ -33,13 +33,14 @@ const VIRIDIS = ['#440154', '#3B528B', '#21918C', '#5EC962', '#FDE725']
 
 function axisCommon(style: FigureStyle) {
   return {
+    triggerEvent: true,
     axisLine: { lineStyle: { color: '#2B2B2B', width: 0.9 } },
     axisTick: {
       show: true,
       inside: style.tickDirection === 'in',
       lineStyle: { color: '#2B2B2B' },
     },
-    axisLabel: { color: '#1A1A1A', fontSize: style.fontSize, fontFamily: style.fontFamily },
+    axisLabel: { color: '#1A1A1A', fontSize: style.fontSize, fontFamily: style.fontFamily, triggerEvent: true },
     nameTextStyle: { color: '#1A1A1A', fontSize: style.fontSize + 1, fontFamily: style.fontFamily },
     splitLine: {
       show: style.showGrid,
@@ -52,6 +53,7 @@ function titleBlock(style: FigureStyle, fallback: string): EChartsOption['title'
   return {
     text: style.title || fallback,
     subtext: style.subtitle,
+    triggerEvent: true,
     left: 'center',
     top: 6,
     textStyle: {
@@ -122,17 +124,19 @@ export function buildPaperHeatmapOption(
     grid: { left: gridLeft, right: gridRight, top: gridTop, bottom: gridBottom },
     xAxis: {
       type: 'category',
+      triggerEvent: true,
       data: HEATMAP_STAGE_ORDER.map((id) => stages.find((stage) => stage.id === id)?.shortLabel.replace('\n', ' ') ?? id),
       axisTick: { show: false },
-      axisLabel: { fontSize: style.fontSize, fontFamily: style.fontFamily, interval: 0, color: '#1A1A1A' },
+      axisLabel: { fontSize: style.fontSize, fontFamily: style.fontFamily, interval: 0, color: '#1A1A1A', triggerEvent: true },
       splitArea: { show: false },
     },
     yAxis: {
       type: 'category',
+      triggerEvent: true,
       data: HEATMAP_ROW_ORDER,
       inverse: true,
       axisTick: { show: false },
-      axisLabel: { fontSize: style.fontSize, fontFamily: style.fontFamily, fontWeight: 650, color: '#1A1A1A' },
+      axisLabel: { fontSize: style.fontSize, fontFamily: style.fontFamily, fontWeight: 650, color: '#1A1A1A', triggerEvent: true },
     },
     visualMap: {
       min: 0,

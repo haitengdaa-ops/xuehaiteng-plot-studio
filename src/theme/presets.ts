@@ -93,6 +93,7 @@ const BASE_STYLE: FigureStyle = {
   continuousColormap: 'YlGnBu',
   highlightCollinear: true,
   errorType: 'SD',
+  elementStyles: {},
 }
 
 export function defaultStyle(templateId: TemplateId): FigureStyle {
@@ -224,6 +225,7 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
       left: style.spines?.left ?? preset.spines.left,
       right: style.spines?.right ?? preset.spines.right,
     },
+    elementStyles: style.elementStyles ?? {},
   }
 }
 

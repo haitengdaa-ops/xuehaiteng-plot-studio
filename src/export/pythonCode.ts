@@ -7,9 +7,10 @@ import {
 } from '../data/paper'
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
+import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
 import { matplotlibFontSetup } from '../theme/fonts'
 import { isCartesianTemplate, normalizeStyle } from '../theme/presets'
-import type { FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
+import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 
 export type PythonExportContext = {
   evaluation?: EvaluationResult
@@ -55,6 +56,123 @@ function pyList(values: Array<string | number>): string {
   return `[${values.map((value) => (typeof value === 'number' ? String(value) : JSON.stringify(value))).join(', ')}]`
 }
 
+function mplFontName(fontFamily?: string): string | null {
+  if (!fontFamily) return null
+  if (fontFamily.includes('Times')) return 'Times New Roman'
+  if (fontFamily.includes('Helvetica')) return 'Helvetica'
+  if (fontFamily.includes('Arial')) return 'Arial'
+  if (fontFamily.includes('Songti') || fontFamily.includes('SimSun')) return 'SimSun'
+  if (fontFamily.includes('SimHei') || fontFamily.includes('Heiti')) return 'SimHei'
+  if (fontFamily.includes('YaHei') || fontFamily.includes('Microsoft')) return 'Microsoft YaHei'
+  return null
+}
+
+function textProps(style: FigureStyle, target: ChartTextTarget, fallbackSize: number): string {
+  const own = elementStyle(style, target)
+  const parts = [`fontsize=${targetFontSize(style, target, fallbackSize)}`]
+  if (own.fontWeight) parts.push(`fontweight=${JSON.stringify(own.fontWeight)}`)
+  if (own.fontStyle) parts.push(`fontstyle=${JSON.stringify(own.fontStyle)}`)
+  if (own.color) parts.push(`color=${JSON.stringify(own.color)}`)
+  const family = mplFontName(own.fontFamily)
+  if (family) parts.push(`fontfamily=${JSON.stringify(family)}`)
+  return parts.join(', ')
+}
+
+function numberFormatterCode(name: string, own: ElementTextStyle): string {
+  const kind = own.numberFormat ?? 'auto'
+  const digits = own.decimals === undefined || own.decimals === 'auto' ? undefined : own.decimals
+  if (kind === 'auto' && digits === undefined) return ''
+  if (kind === 'fixed' || (kind === 'auto' && digits !== undefined)) {
+    return `${name} = FormatStrFormatter("%.${digits ?? 2}f")`
+  }
+  const precision = digits ?? (kind === 'scientific' || kind === 'percent' ? 1 : 2)
+  if (kind === 'scientific') {
+    return `${name} = FuncFormatter(lambda value, _pos: f"{value:.${precision}e}".replace("e+0", "e+").replace("e-0", "e-").replace("e+", "e+"))`
+  }
+  if (kind === 'percent') {
+    return `${name} = FuncFormatter(lambda value, _pos: f"{value:.${precision}f}%")`
+  }
+  return `${name} = FuncFormatter(lambda value, _pos: f"{value:,.${digits ?? 2}f}")`
+}
+
+function tickLabelCode(axis: string, which: 'x' | 'y', style: FigureStyle, target: 'xAxisTicks' | 'yAxisTicks'): string {
+  const own = elementStyle(style, target)
+  const lines = [
+    `for _label in ${axis}.get_${which}ticklabels():`,
+    `    _label.set_fontsize(${targetFontSize(style, target, style.fontSize)})`,
+  ]
+  if (own.fontWeight) lines.push(`    _label.set_fontweight(${JSON.stringify(own.fontWeight)})`)
+  if (own.fontStyle) lines.push(`    _label.set_fontstyle(${JSON.stringify(own.fontStyle)})`)
+  if (own.color) lines.push(`    _label.set_color(${JSON.stringify(own.color)})`)
+  const family = mplFontName(own.fontFamily)
+  if (family) lines.push(`    _label.set_fontfamily(${JSON.stringify(family)})`)
+  if (own.rotate !== undefined) lines.push(`    _label.set_rotation(${own.rotate})`)
+  return lines.join('\n')
+}
+
+function xAxisIsNumeric(templateId: TemplateId): boolean {
+  return templateId === 'multi-line-ci' || templateId === 'dual-axis' || templateId === 'kde-hist' || templateId === 'bubble-regression' || templateId === 'surface-3d'
+}
+
+function yAxisIsNumeric(templateId: TemplateId): boolean {
+  return templateId !== 'e-critic-heatmap' && templateId !== 'corr-heatmap' && templateId !== 'radar' && templateId !== 'sankey'
+}
+
+function elementStyleCode(style: FigureStyle, templateId: TemplateId, axes: string[] = ['ax']): string {
+  const axis = axes[0] ?? 'ax'
+  const title = targetText(style, 'title', style.title)
+  const xlabel = targetText(style, 'xAxisName', style.xlabel)
+  const ylabel = targetText(style, 'yAxisName', style.ylabel)
+  const xTicks = elementStyle(style, 'xAxisTicks')
+  const yTicks = elementStyle(style, 'yAxisTicks')
+  const legend = elementStyle(style, 'legend')
+  const lines = [
+    'from matplotlib.ticker import FormatStrFormatter, FuncFormatter',
+    `${axis}.set_title(${JSON.stringify(title)}, ${textProps(style, 'title', style.titleSize)})`,
+  ]
+  if (isCartesianTemplate(templateId) || templateId === 'surface-3d') {
+    lines.push(`${axis}.set_xlabel(${JSON.stringify(xlabel)}, ${textProps(style, 'xAxisName', style.fontSize + 1)})`)
+    lines.push(`${axis}.set_ylabel(${JSON.stringify(ylabel)}, ${textProps(style, 'yAxisName', style.fontSize + 1)})`)
+    lines.push(tickLabelCode(axis, 'x', style, 'xAxisTicks'))
+    lines.push(tickLabelCode(axis, 'y', style, 'yAxisTicks'))
+    if (xAxisIsNumeric(templateId)) {
+      const formatter = numberFormatterCode('_xfmt', xTicks)
+      if (formatter) lines.push(formatter, `${axis}.xaxis.set_major_formatter(_xfmt)`)
+    }
+    if (yAxisIsNumeric(templateId)) {
+      const formatter = numberFormatterCode('_yfmt', yTicks)
+      if (formatter) lines.push(formatter, `${axis}.yaxis.set_major_formatter(_yfmt)`)
+    }
+  }
+  if (axes[1]) {
+    lines.push(tickLabelCode(axes[1], 'y', style, 'yAxisTicks'))
+    if (yAxisIsNumeric(templateId)) {
+      const formatter = numberFormatterCode('_y2fmt', yTicks)
+      if (formatter) lines.push(formatter, `${axes[1]}.yaxis.set_major_formatter(_y2fmt)`)
+    }
+  }
+  if (style.showLegend && templateId !== 'e-critic-heatmap') {
+    lines.push(`_legend = ${axis}.get_legend()`)
+    lines.push('if _legend is not None:')
+    lines.push(`    for _text in _legend.get_texts():`)
+    lines.push(`        _text.set_fontsize(${targetFontSize(style, 'legend', style.fontSize)})`)
+    if (legend.fontWeight) lines.push(`        _text.set_fontweight(${JSON.stringify(legend.fontWeight)})`)
+    if (legend.fontStyle) lines.push(`        _text.set_fontstyle(${JSON.stringify(legend.fontStyle)})`)
+    if (legend.color) lines.push(`        _text.set_color(${JSON.stringify(legend.color)})`)
+    const family = mplFontName(legend.fontFamily)
+    if (family) lines.push(`        _text.set_fontfamily(${JSON.stringify(family)})`)
+  }
+  const dataLabels = elementStyle(style, 'dataLabels')
+  if (style.showLabels && (dataLabels.fontSize || dataLabels.color || dataLabels.fontWeight || dataLabels.fontStyle || dataLabels.fontFamily)) {
+    lines.push(`for _text in ${axis}.texts:`)
+    lines.push(`    _text.set_fontsize(${targetFontSize(style, 'dataLabels', style.fontSize)})`)
+    if (dataLabels.color) lines.push(`    _text.set_color(${JSON.stringify(dataLabels.color)})`)
+    if (dataLabels.fontWeight) lines.push(`    _text.set_fontweight(${JSON.stringify(dataLabels.fontWeight)})`)
+    if (dataLabels.fontStyle) lines.push(`    _text.set_fontstyle(${JSON.stringify(dataLabels.fontStyle)})`)
+  }
+  return lines.join('\n')
+}
+
 function paperHeatmapCode(evaluation: EvaluationResult, stages: PaperStage[], style: FigureStyle): string {
   const stageMap = new Map(evaluation.stages.map((stage) => [stage.id, stage]))
   const gradeMap = new Map(evaluation.stages.map((stage, index) => [stage.id, evaluation.grades[index]]))
@@ -97,6 +215,7 @@ ax.text(2.5, 1.04, "亏损低效区 (GPR ≤ 0)", transform=ax.get_xaxis_transfo
 ax.text(4.0, 1.04, "全周期对照", transform=ax.get_xaxis_transform(), ha="center", color="#4D4D4D")
 fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 ${axisFrameCode(style)}
+${elementStyleCode(style, 'e-critic-heatmap')}
 fig.tight_layout()
 fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches="tight")
 fig.savefig("e-critic-heatmap.svg", bbox_inches="tight")
@@ -127,6 +246,7 @@ ax.set_title(${JSON.stringify(style.title || '阶段均值衰减与最优停注�
 ax.legend(frameon=False)
 ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'}
 ${axisFrameCode(style)}
+${elementStyleCode(style, 'stage-mean-decay')}
 fig.tight_layout()
 fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches="tight")
 fig.savefig("stage-mean-decay.svg", bbox_inches="tight")
@@ -168,6 +288,7 @@ ax.set_ylabel(${JSON.stringify(style.ylabel || '改进 CRITIC 客观权重 (%)')
 ax.set_title(${JSON.stringify(style.title || '各阶段改进 CRITIC 客观权重分布')})
 ax.legend(frameon=False, ncol=5)
 ${axisFrameCode(style)}
+${elementStyleCode(style, 'critic-weights')}
 fig.tight_layout()
 fig.savefig("critic-weights.png", dpi=300, bbox_inches="tight")
 fig.savefig("critic-weights.svg", bbox_inches="tight")
@@ -209,6 +330,7 @@ ax.set_ylabel(${JSON.stringify(style.y2label || '全局最优胜率 Popt (%)')})
 ax.set_title(${JSON.stringify(style.title || `${sampleCount.toLocaleString('zh-CN')} 次蒙特卡洛全局胜率`)})
 ax.legend(frameon=False, ncol=4)
 ${axisFrameCode(style)}
+${elementStyleCode(style, 'mc-winrate')}
 fig.tight_layout()
 fig.savefig("mc-winrate.png", dpi=300, bbox_inches="tight")
 fig.savefig("mc-winrate.svg", bbox_inches="tight")
@@ -254,6 +376,7 @@ ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'
 # 请按列名绘制。以下给出与当前模板对应的最小可运行示例。
 ${plotBody(templateId)}
 ${isCartesianTemplate(templateId) ? axisFrameCode(style, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
+${elementStyleCode(style, templateId, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax'])}
 
 fig.tight_layout()
 fig.savefig("${templateId}.png", dpi=300, bbox_inches="tight")
