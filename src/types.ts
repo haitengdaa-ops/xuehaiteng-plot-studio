@@ -53,7 +53,31 @@ export type AxisSpines = {
 
 export type TickMode = 'in' | 'out' | 'none'
 
+export type ChartTextTarget =
+  | 'title'
+  | 'xAxisName'
+  | 'yAxisName'
+  | 'xAxisTicks'
+  | 'yAxisTicks'
+  | 'legend'
+  | 'dataLabels'
+
+export type NumberFormatKind = 'auto' | 'fixed' | 'scientific' | 'percent' | 'thousands'
+
+export type ElementTextStyle = {
+  text?: string
+  fontFamily?: string
+  fontSize?: number
+  fontWeight?: 'normal' | 'bold'
+  fontStyle?: 'normal' | 'italic'
+  color?: string
+  numberFormat?: NumberFormatKind
+  decimals?: 'auto' | 0 | 1 | 2 | 3 | 4
+  rotate?: 0 | 30 | 45 | 90
+}
+
 export type FigureStyle = {
+  elementStyles?: Partial<Record<ChartTextTarget, ElementTextStyle>>
   preset: StylePresetId
   paletteId: PaletteId
   title: string
