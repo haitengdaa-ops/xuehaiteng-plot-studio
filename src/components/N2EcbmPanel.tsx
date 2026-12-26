@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  SpatiotemporalCloudCanvas,
+  type CloudCmap,
+  type CloudLayout,
+  type SpatiotemporalCloudHandle,
+} from './SpatiotemporalCloudCanvas'
 import { useNavigate } from 'react-router-dom'
 import type { EChartsOption } from 'echarts'
 import { echarts, type EChartsType } from '../charts/echartsSetup'
@@ -20,7 +26,7 @@ import {
 import {
   PI_CASES_1D,
   PI_CASES_2D,
-  PI_DISPLAY_GRID,
+  PI_CLOUD_CASES,
   PI_KPI,
   PI_SUMMARY_1D,
   PI_SUMMARY_2D,
@@ -31,7 +37,6 @@ import { useStudio } from '../state/StudioContext'
 
 type ViewTab = 'curves' | 'contour' | 'metrics' | 'operator'
 type CloudField = 'y' | 'qm'
-type CloudMode = 'bdf' | 'op' | 'delta' | 'side'
 
 const CASE_LABEL: Record<N2CaseId, string> = {
   constant: 'constant',
@@ -106,51 +111,6 @@ function overlayOption(
   }
 }
 
-function heatOption(title: string, grid: number[][], unit: string): EChartsOption {
-  const data: [number, number, number][] = []
-  grid.forEach((row, ti) => {
-    row.forEach((value, xi) => data.push([xi, ti, value]))
-  })
-  const values = data.map((item) => item[2])
-  return {
-    backgroundColor: '#ffffff',
-    title: { text: title, left: 'center', top: 8, textStyle: { color: '#1A1A1A', fontSize: 13 } },
-    tooltip: {
-      formatter: (params) => {
-        const item = Array.isArray(params) ? params[0] : params
-        const value = item && 'data' in item ? (item.data as [number, number, number]) : null
-        if (!value) return ''
-        return `x/L ${PI_DISPLAY_GRID.xOverL[value[0]]?.toFixed(3)}<br/>t ${PI_DISPLAY_GRID.tMin[value[1]]?.toFixed(1)} min<br/>${unit} ${value[2]}`
-      },
-    },
-    grid: { left: 56, right: 78, top: 48, bottom: 42 },
-    xAxis: {
-      type: 'category',
-      name: 'x/L',
-      data: PI_DISPLAY_GRID.xOverL.map((value) => value.toFixed(2)),
-      axisLabel: { color: '#1A1A1A', interval: 3 },
-    },
-    yAxis: {
-      type: 'category',
-      name: 't (min)',
-      data: PI_DISPLAY_GRID.tMin.map((value) => value.toFixed(0)),
-      axisLabel: { color: '#1A1A1A', interval: 4 },
-    },
-    visualMap: {
-      min: Math.min(...values),
-      max: Math.max(...values),
-      right: 6,
-      top: 56,
-      textStyle: { color: '#1A1A1A' },
-    },
-    series: [{ type: 'heatmap', data, emphasis: { itemStyle: { borderColor: '#111', borderWidth: 1 } } }],
-  }
-}
-
-function absGrid(pred: number[][], truth: number[][]): number[][] {
-  return pred.map((row, ti) => row.map((value, xi) => Number(Math.abs(value - truth[ti][xi]).toFixed(3))))
-}
-
 export function N2EcbmPanel() {
   const studio = useStudio()
   const navigate = useNavigate()
@@ -163,7 +123,10 @@ export function N2EcbmPanel() {
   const [live, setLive] = useState<N2SolveResult | null>(null)
   const [overlayOp, setOverlayOp] = useState(false)
   const [cloudField, setCloudField] = useState<CloudField>('y')
-  const [cloudMode, setCloudMode] = useState<CloudMode>('bdf')
+  const [cloudLayout, setCloudLayout] = useState<CloudLayout>('matrix')
+  const [showIsolines, setShowIsolines] = useState(true)
+  const [cloudCmap, setCloudCmap] = useState<CloudCmap>('default')
+  const cloudRef = useRef<SpatiotemporalCloudHandle>(null)
 
   const series = N2_CASES[caseId]
   const baselineCh4 = track === 'A' ? series.ch4A : series.ch4B1
@@ -175,7 +138,6 @@ export function N2EcbmPanel() {
   const metric = N2_METRICS.find((row) => row.case === caseId)
   const opCase = PI_CASES_1D[caseId]
   const stCase = PI_CASES_2D[caseId]
-  const cloud = stCase.fields
 
   const curveOption = useMemo(() => {
     if (!overlayOp) {
@@ -217,11 +179,8 @@ export function N2EcbmPanel() {
     [baselineQ, modelQ, series],
   )
 
-  const fieldTruth = cloud ? (cloudField === 'y' ? cloud.yBdf : cloud.qmBdf) : null
-  const fieldPred = cloud ? (cloudField === 'y' ? cloud.yOp : cloud.qmOp) : null
-  const fieldUnit = cloudField === 'y' ? 'y_CH4 (%)' : 'q̄_m/q_40 (%)'
-  const fieldTitle = cloudField === 'y' ? '气相 CH₄ 浓度 y_CH4(x/L, t)' : '微孔残余吸附率 q̄_m/q_40(x/L, t)'
   const fieldMetric = cloudField === 'y' ? stCase.yCh4 : stCase.qmNorm
+  const cloudCaseReady = PI_CLOUD_CASES.includes(caseId)
 
   const setParam = (key: keyof N2Params, value: number) => {
     setTrack('custom')
@@ -500,51 +459,50 @@ export function N2EcbmPanel() {
               气相 CH₄ 浓度 y_CH4(x/L, t)
             </button>
             <button type="button" data-testid="n2-field-qm" className={cloudField === 'qm' ? 'inspector-btn active' : 'inspector-btn'} onClick={() => setCloudField('qm')}>
-              微孔残余吸附率 q̄_m/q_40(x/L, t)
+              微孔残余吸附率 q̄_m / q_40 (x/L, t)
             </button>
           </div>
           <div className="compute-toolbar">
-            {([
-              ['bdf', '机理 BDF 真值'],
-              ['op', 'ST-PI-MIONet 零样本预测'],
-              ['delta', '绝对误差 |Δ|'],
-              ['side', '并排对比'],
-            ] as const).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                data-testid={`n2-cloud-${mode}`}
-                className={cloudMode === mode ? 'inspector-btn active' : 'inspector-btn'}
-                onClick={() => setCloudMode(mode)}
-              >
-                {label}
-              </button>
-            ))}
+            <button type="button" data-testid="n2-layout-matrix" className={cloudLayout === 'matrix' ? 'inspector-btn active' : 'inspector-btn'} onClick={() => setCloudLayout('matrix')}>
+              4×3 论文全览图
+            </button>
+            <button type="button" data-testid="n2-layout-triple" className={cloudLayout === 'triple' ? 'inspector-btn active' : 'inspector-btn'} onClick={() => setCloudLayout('triple')}>
+              当前工况三联图
+            </button>
+            <label className="compute-select">
+              <input type="checkbox" data-testid="n2-isolines" checked={showIsolines} onChange={(event) => setShowIsolines(event.target.checked)} />
+              显示等值线 20/50/80%
+            </label>
+            <label className="compute-select">配色
+              <select data-testid="n2-cmap" value={cloudCmap} onChange={(event) => setCloudCmap(event.target.value as CloudCmap)}>
+                <option value="default">默认科研配色 Viridis/Plasma</option>
+                <option value="viridis">Viridis</option>
+                <option value="plasma">Plasma</option>
+                <option value="turbo">Turbo</option>
+              </select>
+            </label>
+            <button type="button" className="inspector-btn" data-testid="n2-export-cloud" onClick={() => cloudRef.current?.exportPng()}>
+              导出高清 PNG
+            </button>
             <span className="zero-badge" data-testid="n2-cloud-metric">
               2D R² {fieldMetric.r2.toFixed(4)} · RMSE {fieldMetric.rmse_pp.toFixed(3)} pp · 101×40
             </span>
           </div>
           <p className="physics-note">
-            微孔残余吸附前沿落后于气相突破前沿。云图为已保存 101×40 场的 51×20 显示抽样；R² 与 RMSE 仍按完整网格给出。
+            横轴为注氮时间 t，纵轴为无量纲轴向位置 x/L（底部入口，顶部出口）。微孔残余吸附前沿落后于气相突破前沿。云图由已保存的 51×20 场作双线性插值；R² 与 RMSE 仍按完整 101×40 网格给出。
           </p>
-          {!cloud || !fieldTruth || !fieldPred ? (
+          {cloudLayout === 'triple' && !cloudCaseReady ? (
             <p className="inspector-hint" data-testid="n2-cloud-missing">
               该工况的零样本 2D 指标已给出，但基准结果只保存了 constant、cp、sin120、ld120 的云图场。
             </p>
-          ) : cloudMode === 'side' ? (
-            <div className="n2-cloud-side">
-              <ChartBox tall option={heatOption(`${fieldTitle} · 机理 BDF`, fieldTruth, fieldUnit)} testId="n2-chart-contour" />
-              <ChartBox tall option={heatOption(`${fieldTitle} · ST-PI-MIONet`, fieldPred, fieldUnit)} testId="n2-chart-contour-op" />
-            </div>
           ) : (
-            <ChartBox
-              tall
-              testId="n2-chart-contour"
-              option={heatOption(
-                cloudMode === 'bdf' ? `${fieldTitle} · 机理 BDF` : cloudMode === 'op' ? `${fieldTitle} · ST-PI-MIONet` : `${fieldTitle} · |Δ|`,
-                cloudMode === 'bdf' ? fieldTruth : cloudMode === 'op' ? fieldPred : absGrid(fieldPred, fieldTruth),
-                cloudMode === 'delta' ? '|Δ| (pp)' : fieldUnit,
-              )}
+            <SpatiotemporalCloudCanvas
+              ref={cloudRef}
+              field={cloudField}
+              layout={cloudLayout}
+              caseId={caseId}
+              showIsolines={showIsolines}
+              cmap={cloudCmap}
             />
           )}
         </section>
