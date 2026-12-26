@@ -64,7 +64,7 @@ export function legendRect(chart: EChartsType): { x: number; y: number; width: n
     const rect = view?.group?.getBoundingRect()
     if (!rect || !view?.group) return null
     const point = view.group.transformCoordToGlobal ? view.group.transformCoordToGlobal(rect.x, rect.y) : [rect.x, rect.y]
-    return { x: point[0], y: point[1], width: rect.width, height: rect.height }
+    return { x: point[0], y: point[1], width: Math.max(rect.width, 24), height: Math.max(rect.height, 16) }
   } catch {
     return null
   }
@@ -91,7 +91,7 @@ export function dragTargetAt(
   offsetY: number,
 ): 'legend' | 'title' | null {
   const legend = legendRect(chart)
-  if (legend && inside(legend, offsetX, offsetY, 8)) return 'legend'
+  if (legend && inside(legend, offsetX, offsetY, 10)) return 'legend'
   const title = titleRect(chart)
   if (title && inside(title, offsetX, offsetY, 8)) return 'title'
   return null
@@ -129,7 +129,7 @@ export function hitChartText(
   showLabels = true,
 ): ChartTextTarget | null {
   const legend = legendRect(chart)
-  if (legend && inside(legend, offsetX, offsetY, 8)) return 'legend'
+  if (legend && inside(legend, offsetX, offsetY, 10)) return 'legend'
   const title = titleRect(chart)
   if (title && inside(title, offsetX, offsetY, 8)) return 'title'
   const mark = String(zrTarget?.style?.text ?? '')
@@ -143,7 +143,7 @@ export function hitChartText(
   }
 
   if (offsetY < grid.y - 2 && offsetY >= 0 && offsetX > 8 && offsetX < access(chart).getWidth() - 8) {
-    if (legend && inside(legend, offsetX, offsetY, 6)) return 'legend'
+    if (legend && inside(legend, offsetX, offsetY, 10)) return 'legend'
     return 'title'
   }
   if (

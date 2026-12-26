@@ -104,7 +104,11 @@ export type FigureStyle = {
   spines: AxisSpines
   showGrid: boolean
   showLegend: boolean
-  legendPosition: 'top' | 'bottom' | 'right' | 'outside' | 'inside'
+  legendPosition: 'top' | 'bottom' | 'right' | 'outside' | 'inside' | 'topRight' | 'topLeft'
+  legendOrient?: 'horizontal' | 'vertical'
+  legendItemGap?: number
+  legendItemSize?: number
+  legendBox?: boolean
   showLabels: boolean
   showDataLabels?: boolean
   showTitle?: boolean

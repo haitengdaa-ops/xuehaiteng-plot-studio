@@ -4,8 +4,8 @@ import { PALETTES } from '../theme/palettes'
 import { clearFontDefault, loadFontDefault, saveFontDefault } from '../theme/fontDefault'
 import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFontSize } from '../theme/fonts'
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate } from '../theme/presets'
-import { resolvedLegendPosition } from '../charts/layout'
 import { GraphicStyleControls } from './GraphicStylePopover'
+import { LegendLayoutControls } from './LegendLayoutControls'
 import type { FigureStyle, PaletteId, StylePresetId, TemplateId, TickMode } from '../types'
 
 type Props = {
@@ -290,28 +290,14 @@ export function StylePanel({ style, templateId, onChange }: Props) {
             右轴 / Z 轴标签
             <input value={style.y2label} onChange={(event) => set('y2label', event.target.value)} />
           </label>
-          <label>
-            图例位置
-            <select
-              data-testid="legend-position"
-              value={style.showLegend ? resolvedLegendPosition(style) : 'hidden'}
-              onChange={(event) => {
-                const value = event.target.value
-                const next = { ...style }
-                delete next.legendDrag
-                if (value === 'hidden') {
-                  onChange({ ...next, showLegend: false })
-                  return
-                }
-                onChange({ ...next, showLegend: true, legendPosition: value as 'top' | 'bottom' | 'right' })
-              }}
-            >
-              <option value="bottom">底部</option>
-              <option value="top">顶部</option>
-              <option value="right">右侧</option>
-              <option value="hidden">隐藏</option>
-            </select>
-          </label>
+          <div className="legend-style-section" data-testid="style-legend-section">
+            <strong>图例</strong>
+            {style.showLegend ? (
+              <LegendLayoutControls style={style} onChange={onChange} />
+            ) : (
+              <p className="rule-note">图例已隐藏，勾选下方「图例」即可重新显示。</p>
+            )}
+          </div>
           <label>
             误差类型
             <select value={style.errorType} onChange={(event) => set('errorType', event.target.value as 'SD' | 'SE')}>
