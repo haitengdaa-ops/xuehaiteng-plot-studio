@@ -393,6 +393,14 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
   box-shadow: var(--paper-shadow);
 }
 .chart-canvas-host { cursor: default; }
+.chart-drag-preview {
+  position: absolute;
+  border: 1px dashed #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+  pointer-events: none;
+  z-index: 4;
+  border-radius: 4px;
+}
 .chart-target-badge {
   position: absolute;
   top: 8px;
@@ -483,6 +491,22 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
   padding: 0;
   border-radius: 999px;
   border: 1px solid var(--line);
+}
+.text-format-danger {
+  height: 30px;
+  border: 1px solid #f0c2c0;
+  border-radius: 6px;
+  background: transparent;
+  color: #b42318;
+  font-size: 12px;
+}
+.text-format-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.text-format-series {
+  display: grid;
+  gap: 8px;
 }
 .text-format-swatches input[type="color"] {
   width: 30px;

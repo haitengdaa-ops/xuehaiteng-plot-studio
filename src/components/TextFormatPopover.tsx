@@ -12,14 +12,32 @@ type Props = {
   style: FigureStyle
   anchor: { x: number; y: number }
   chartHost?: HTMLElement | null
+  seriesItems?: { key: string; label: string }[]
+  seriesKey?: string
+  dataIndex?: number
+  categoryLabel?: string
+  defaultSignificance?: string
+  defaultDataLabel?: string
   onChange: (patch: ElementTextStyle) => void
   onTextChange: (text: string) => void
+  onSeriesLabel?: (key: string, label: string) => void
+  onSignificanceLabel?: (index: number, label: string) => void
+  onDataLabel?: (key: string, label: string) => void
+  onDelete?: () => void
   onReset: () => void
+  onResetPosition?: () => void
+  canResetPosition?: boolean
   onClose: () => void
 }
 
 const NUMBER_TARGETS: ChartTextTarget[] = ['xAxisTicks', 'yAxisTicks', 'dataLabels']
 const TEXT_TARGETS: ChartTextTarget[] = ['title', 'xAxisName', 'yAxisName']
+
+function deleteLabel(target: ChartTextTarget): string {
+  if (target === 'legend') return '删除图例'
+  if (target === 'xAxisTicks' || target === 'yAxisTicks') return '隐藏刻度'
+  return '删除'
+}
 
 function currentText(style: FigureStyle, target: ChartTextTarget): string {
   const own = elementStyle(style, target).text
@@ -30,7 +48,28 @@ function currentText(style: FigureStyle, target: ChartTextTarget): string {
   return ''
 }
 
-export function TextFormatPopover({ target, style, anchor, chartHost, onChange, onTextChange, onReset, onClose }: Props) {
+export function TextFormatPopover({
+  target,
+  style,
+  anchor,
+  chartHost,
+  seriesItems = [],
+  seriesKey,
+  dataIndex,
+  categoryLabel,
+  defaultSignificance,
+  defaultDataLabel,
+  onChange,
+  onTextChange,
+  onSeriesLabel,
+  onSignificanceLabel,
+  onDataLabel,
+  onDelete,
+  onReset,
+  onResetPosition,
+  canResetPosition,
+  onClose,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const own = elementStyle(style, target)
   const [position, setPosition] = useState({ left: 8, top: 8 })
@@ -81,6 +120,9 @@ export function TextFormatPopover({ target, style, anchor, chartHost, onChange, 
       <div className="text-format-head">
         <strong data-testid="text-format-target">{TEXT_TARGET_LABEL[target]}</strong>
         <div>
+          {canResetPosition && onResetPosition && (
+            <button type="button" data-testid="text-format-reset-position" onClick={onResetPosition}>重置位置</button>
+          )}
           <button type="button" data-testid="text-format-reset" onClick={onReset}>重置为默认</button>
           <button type="button" className="icon-quiet" data-testid="text-format-close" aria-label="关闭" onClick={onClose}>×</button>
         </div>
@@ -88,11 +130,49 @@ export function TextFormatPopover({ target, style, anchor, chartHost, onChange, 
 
       {TEXT_TARGETS.includes(target) && (
         <label className="text-format-field">
-          文字内容
+          编辑文字
           <input
             data-testid="text-format-text"
             value={currentText(style, target)}
             onChange={(event) => onTextChange(event.target.value)}
+          />
+        </label>
+      )}
+
+      {target === 'legend' && seriesItems.length > 0 && (
+        <div className="text-format-series" data-testid="legend-series-editors">
+          {seriesItems.map((item) => (
+            <label key={item.key} className="text-format-field">
+              编辑 {item.key}
+              <input
+                data-testid={`legend-series-${item.key}`}
+                value={item.label}
+                onChange={(event) => onSeriesLabel?.(item.key, event.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+
+      {target === 'significance' && dataIndex !== undefined && (
+        <label className="text-format-field">
+          编辑标注{categoryLabel ? `（${categoryLabel}）` : ''}
+          <input
+            data-testid="significance-text"
+            value={style.significanceLabels?.[String(dataIndex)] ?? defaultSignificance ?? ''}
+            onChange={(event) => onSignificanceLabel?.(dataIndex, event.target.value)}
+          />
+        </label>
+      )}
+
+      {target === 'dataLabels' && dataIndex !== undefined && seriesKey && (
+        <label className="text-format-field">
+          编辑标签
+          <input
+            data-testid="data-label-text"
+            value={style.dataLabelOverrides?.[`${seriesKey}:${dataIndex}`] ?? defaultDataLabel ?? ''}
+            placeholder="自定义标签文字"
+            onChange={(event) => onDataLabel?.(`${seriesKey}:${dataIndex}`, event.target.value)}
           />
         </label>
       )}
@@ -218,6 +298,12 @@ export function TextFormatPopover({ target, style, anchor, chartHost, onChange, 
             </label>
           )}
         </>
+      )}
+
+      {onDelete && (
+        <button type="button" className="text-format-danger" data-testid="text-format-delete" onClick={onDelete}>
+          {deleteLabel(target)}
+        </button>
       )}
     </div>
   )

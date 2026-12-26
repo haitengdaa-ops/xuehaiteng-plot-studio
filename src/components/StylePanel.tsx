@@ -263,7 +263,10 @@ export function StylePanel({ style, templateId, onChange }: Props) {
         <div className="section-body">
           <label>
             主标题
-            <input value={style.title} onChange={(event) => set('title', event.target.value)} />
+            <input
+              value={style.title}
+              onChange={(event) => onChange({ ...style, title: event.target.value, showTitle: true })}
+            />
           </label>
           <label>
             副标题
@@ -271,11 +274,17 @@ export function StylePanel({ style, templateId, onChange }: Props) {
           </label>
           <label>
             X 轴标签
-            <input value={style.xlabel} onChange={(event) => set('xlabel', event.target.value)} />
+            <input
+              value={style.xlabel}
+              onChange={(event) => onChange({ ...style, xlabel: event.target.value, showXAxisName: true })}
+            />
           </label>
           <label>
             Y 轴标签
-            <input value={style.ylabel} onChange={(event) => set('ylabel', event.target.value)} />
+            <input
+              value={style.ylabel}
+              onChange={(event) => onChange({ ...style, ylabel: event.target.value, showYAxisName: true })}
+            />
           </label>
           <label>
             右轴 / Z 轴标签
@@ -284,12 +293,23 @@ export function StylePanel({ style, templateId, onChange }: Props) {
           <label>
             图例位置
             <select
-              value={resolvedLegendPosition(style)}
-              onChange={(event) => set('legendPosition', event.target.value as 'top' | 'bottom' | 'right')}
+              data-testid="legend-position"
+              value={style.showLegend ? resolvedLegendPosition(style) : 'hidden'}
+              onChange={(event) => {
+                const value = event.target.value
+                const next = { ...style }
+                delete next.legendDrag
+                if (value === 'hidden') {
+                  onChange({ ...next, showLegend: false })
+                  return
+                }
+                onChange({ ...next, showLegend: true, legendPosition: value as 'top' | 'bottom' | 'right' })
+              }}
             >
               <option value="bottom">底部</option>
               <option value="top">顶部</option>
               <option value="right">右侧</option>
+              <option value="hidden">隐藏</option>
             </select>
           </label>
           <label>
@@ -308,18 +328,52 @@ export function StylePanel({ style, templateId, onChange }: Props) {
               <input
                 type="checkbox"
                 checked={style.showLegend}
-                onChange={(event) => set('showLegend', event.target.checked)}
+                onChange={(event) => onChange({ ...style, showLegend: event.target.checked })}
               />
               <span>图例</span>
             </label>
             <label>
               <input
                 type="checkbox"
+                data-testid="style-show-labels"
                 checked={style.showLabels}
-                onChange={(event) => set('showLabels', event.target.checked)}
+                onChange={(event) => onChange({ ...style, showLabels: event.target.checked, showDataLabels: event.target.checked })}
               />
               <span>数值标签</span>
             </label>
+            {templateId === 'grouped-bar-error' && (
+              <label>
+                <input
+                  type="checkbox"
+                  data-testid="style-show-significance"
+                  checked={style.showSignificance !== false}
+                  onChange={(event) => set('showSignificance', event.target.checked)}
+                />
+                <span>显著性标注</span>
+              </label>
+            )}
+            {cartesian && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    data-testid="style-show-x-ticks"
+                    checked={style.showXTicks !== false}
+                    onChange={(event) => set('showXTicks', event.target.checked)}
+                  />
+                  <span>X 刻度数字</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    data-testid="style-show-y-ticks"
+                    checked={style.showYTicks !== false}
+                    onChange={(event) => set('showYTicks', event.target.checked)}
+                  />
+                  <span>Y 刻度数字</span>
+                </label>
+              </>
+            )}
             <label>
               <input
                 type="checkbox"

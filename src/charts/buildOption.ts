@@ -81,6 +81,7 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
   const scale = style.errorType === 'SE' ? 1 / Math.sqrt(3) : 1
 
   const barSeries = seriesNames.map((name, seriesIndex) => ({
+    id: name,
     name,
     type: 'bar' as const,
     data: means[seriesIndex],
@@ -133,13 +134,14 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
   }))
 
   const starSeries = {
+    id: '显著性',
     name: '显著性',
     type: 'scatter' as const,
     symbolSize: 1,
     itemStyle: { color: 'transparent' },
     label: {
-      show: true,
-      formatter: (params: { dataIndex: number }) => sheet.rows[params.dataIndex]?.[5] ?? '',
+      show: style.showSignificance !== false,
+      formatter: (params: { dataIndex: number }) => style.significanceLabels?.[String(params.dataIndex)] ?? sheet.rows[params.dataIndex]?.[5] ?? '',
       color: '#1A1A1A',
       fontSize: style.fontSize,
       fontFamily: style.fontFamily,
