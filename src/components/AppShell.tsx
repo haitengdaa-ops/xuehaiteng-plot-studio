@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { FlaskConical } from 'lucide-react'
+import { ThemeToggle } from './ThemeToggle'
 
 const LINKS = [
   { to: '/', label: '首页', end: true },
@@ -35,6 +36,7 @@ export function AppShell() {
           ))}
         </nav>
         <div className="topbar-action">
+          <ThemeToggle />
           <NavLink to="/studio">开始绘图</NavLink>
         </div>
       </header>
