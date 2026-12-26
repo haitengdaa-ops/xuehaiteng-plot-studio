@@ -16,6 +16,7 @@ import {
 } from '../engine/stats'
 import { DIVERGING, paletteById } from '../theme/palettes'
 import type { FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
+import { cartesianLayout, legendBand, legendOption, legendSlot, titleBand } from './layout'
 
 const PAPER_WEIGHT_COLORS: Record<string, string> = {
   CCP: '#1F4E79',
@@ -77,18 +78,8 @@ function titleBlock(style: FigureStyle): EChartsOption['title'] {
   }
 }
 
-function legendBlock(style: FigureStyle): EChartsOption['legend'] {
-  if (!style.showLegend) return { show: false }
-  const outside = style.legendPosition === 'outside'
-  return {
-    show: true,
-    top: outside ? 28 : undefined,
-    bottom: outside ? undefined : 8,
-    left: 'center',
-    itemWidth: 12,
-    itemHeight: 8,
-    textStyle: { fontSize: style.fontSize, fontFamily: style.fontFamily, color: '#1A1A1A' },
-  }
+function legendBlock(style: FigureStyle, extra?: Record<string, unknown>): EChartsOption['legend'] {
+  return legendOption(style, extra) as EChartsOption['legend']
 }
 
 function numericColumn(sheet: Sheet, index: number): number[] {
@@ -145,6 +136,13 @@ export function buildPaperHeatmapOption(
   const xLabels = concIds.map((id) => stages.find((stage) => stage.id === id)?.shortLabel.replace('\n', ' ') ?? id)
   const means = evaluation.stageMeans
   const maxs = evaluation.stageMax
+  const slot = legendSlot(style)
+  const legendItems = 2
+  const band = legendBand(style, legendItems, slot)
+  const headerShift = slot === 'top' ? band + 10 : 0
+  const gridTop = 104 + headerShift
+  const gridBottom = 62 + (slot === 'bottom' ? band + 16 : 8)
+  const panelRight = slot === 'right' ? 118 : 36
 
   return {
     backgroundColor: '#FFFFFF',
@@ -159,22 +157,22 @@ export function buildPaperHeatmapOption(
       {
         text: '(a) 综合指数 E 及分级',
         left: '22%',
-        top: 46,
+        top: 46 + headerShift,
         textAlign: 'center',
         textStyle: { fontSize: style.fontSize + 1, fontWeight: 650, fontFamily: style.fontFamily },
       },
       {
         text: '(b) 阶段均值衰减与最优停注窗口',
-        left: '74%',
-        top: 46,
+        left: slot === 'right' ? '70%' : '74%',
+        top: 46 + headerShift,
         textAlign: 'center',
         textStyle: { fontSize: style.fontSize + 1, fontWeight: 650, fontFamily: style.fontFamily },
       },
     ],
     tooltip: { trigger: 'item' },
     grid: [
-      { left: 72, width: '40%', top: 104, bottom: 58 },
-      { left: '58%', right: 36, top: 104, bottom: 58 },
+      { left: 72, width: '40%', top: gridTop, bottom: gridBottom },
+      { left: '58%', right: panelRight, top: gridTop, bottom: gridBottom },
     ],
     xAxis: [
       {
@@ -290,7 +288,7 @@ export function buildPaperHeatmapOption(
                 formatter: `Ⅰ/Ⅱ级 (${evaluation.tProfitHigh.toFixed(4)})`,
                 color: '#1B7837',
                 fontSize: 10,
-                position: 'insideEndTop',
+                position: slot === 'right' ? 'insideStartTop' : 'insideEndTop',
               },
             },
             {
@@ -350,31 +348,23 @@ export function buildPaperHeatmapOption(
       {
         type: 'text',
         left: '10%',
-        top: 68,
+        top: 68 + headerShift,
         style: { text: '盈利高效区 (GPR > 0)', fill: '#1B7837', font: `650 12px ${style.fontFamily}` },
       },
       {
         type: 'text',
         left: '26%',
-        top: 68,
+        top: 68 + headerShift,
         style: { text: '亏损低效区 (GPR ≤ 0)', fill: '#B2182B', font: `650 12px ${style.fontFamily}` },
       },
       {
         type: 'text',
         left: '42%',
-        top: 68,
+        top: 68 + headerShift,
         style: { text: '全周期对照', fill: '#4D4D4D', font: `650 12px ${style.fontFamily}` },
       },
     ],
-    legend: style.showLegend
-      ? {
-          show: true,
-          right: 24,
-          bottom: 8,
-          data: ['阶段最优模式 Emax', '阶段均值'],
-          textStyle: { fontSize: style.fontSize - 1, fontFamily: style.fontFamily },
-        }
-      : { show: false },
+    legend: legendBlock(style, { data: ['阶段最优模式 Emax', '阶段均值'] }),
   } as EChartsOption
 }
 
@@ -438,6 +428,15 @@ export function buildPaperWeightOption(
     data: WEIGHT_STAGE_ORDER.map((id) => Number((winrate[id]?.[mode] ?? 0).toFixed(2))),
   }))
 
+  const slot = legendSlot(style)
+  const topBand = legendBand(style, MC_MODE_ORDER.length, 'top')
+  const bottomBand = legendBand(style, MC_MODE_ORDER.length, 'bottom')
+  const subtitleTop = 28
+  const legendTop = subtitleTop + style.fontSize + 14
+  const gridTop = slot === 'top' ? legendTop + topBand + 12 : 72
+  const gridBottom = 68 + (slot === 'bottom' ? bottomBand + 16 : 8)
+  const panelRight = slot === 'right' ? 128 : 36
+
   return {
     backgroundColor: '#FFFFFF',
     animation: false,
@@ -451,42 +450,65 @@ export function buildPaperWeightOption(
       {
         text: '(a) 各阶段改进 CRITIC 客观权重分布',
         left: '25%',
-        top: 28,
+        top: subtitleTop,
         textAlign: 'center',
         textStyle: { fontSize: style.fontSize + 1, fontWeight: 650, fontFamily: style.fontFamily },
       },
       {
         text: `(b) ${sampleCount.toLocaleString('zh-CN')} 次蒙特卡洛全局胜率`,
-        left: '75%',
-        top: 28,
+        left: slot === 'right' ? '70%' : '75%',
+        top: subtitleTop,
         textAlign: 'center',
         textStyle: { fontSize: style.fontSize + 1, fontWeight: 650, fontFamily: style.fontFamily },
       },
     ],
     tooltip: { trigger: 'axis' },
     legend: style.showLegend
-      ? [
-          {
-            data: indicators,
-            top: 50,
-            left: '6%',
-            itemWidth: 10,
-            itemHeight: 8,
-            textStyle: { fontSize: 11, fontFamily: style.fontFamily },
-          },
-          {
-            data: MC_MODE_ORDER,
-            top: 50,
-            left: '52%',
-            itemWidth: 10,
-            itemHeight: 8,
-            textStyle: { fontSize: 11, fontFamily: style.fontFamily },
-          },
-        ]
+      ? slot === 'right'
+        ? [
+            {
+              data: indicators,
+              right: 8,
+              top: '18%',
+              orient: 'vertical',
+              itemWidth: 10,
+              itemHeight: 8,
+              textStyle: { fontSize: 11, fontFamily: style.fontFamily },
+            },
+            {
+              data: MC_MODE_ORDER,
+              right: 8,
+              top: '52%',
+              orient: 'vertical',
+              itemWidth: 10,
+              itemHeight: 8,
+              textStyle: { fontSize: 11, fontFamily: style.fontFamily },
+            },
+          ]
+        : [
+            {
+              data: indicators,
+              top: slot === 'top' ? legendTop : undefined,
+              bottom: slot === 'bottom' ? 10 : undefined,
+              left: '6%',
+              itemWidth: 10,
+              itemHeight: 8,
+              textStyle: { fontSize: 11, fontFamily: style.fontFamily },
+            },
+            {
+              data: MC_MODE_ORDER,
+              top: slot === 'top' ? legendTop : undefined,
+              bottom: slot === 'bottom' ? 10 : undefined,
+              left: '52%',
+              itemWidth: 10,
+              itemHeight: 8,
+              textStyle: { fontSize: 11, fontFamily: style.fontFamily },
+            },
+          ]
       : { show: false },
     grid: [
-      { left: 64, right: '54%', top: 96, bottom: 64 },
-      { left: '58%', right: 36, top: 96, bottom: 64 },
+      { left: 64, right: slot === 'right' ? '58%' : '54%', top: gridTop, bottom: gridBottom },
+      { left: slot === 'right' ? '54%' : '58%', right: panelRight, top: gridTop, bottom: gridBottom },
     ],
     xAxis: [
       {
@@ -611,18 +633,19 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
     }),
   }
 
+  const layout = cartesianLayout(style, { legendItems: seriesNames.length, extraTop: 16 })
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
     tooltip: { trigger: 'axis' },
     legend: { ...legendBlock(style), data: seriesNames },
-    grid: { left: 58, right: 24, top: style.legendPosition === 'outside' ? 72 : 56, bottom: 48 },
+    grid: layout.grid,
     xAxis: {
       type: 'category',
       data: categories,
       name: style.xlabel,
       nameLocation: 'middle',
-      nameGap: 28,
+      nameGap: layout.xNameGap,
       ...axisCommon(style),
       splitLine: { show: false },
     },
@@ -630,7 +653,7 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       type: 'value',
       name: style.ylabel,
       nameLocation: 'middle',
-      nameGap: 40,
+      nameGap: layout.yNameGap,
       ...axisCommon(style),
     },
     series: [...barSeries, ...errorSeries, starSeries],
@@ -683,27 +706,24 @@ function buildMultiLine(sheet: Sheet, style: FigureStyle): EChartsOption {
       },
     })
   }
+  const legendNames = sheet.columns.filter((_, index) => index > 0 && (index - 1) % 3 === 0)
+  const layout = cartesianLayout(style, { legendItems: legendNames.length })
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
     tooltip: { trigger: 'axis' },
     legend: {
       ...legendBlock(style),
-      data: sheet.columns.filter((_, index) => index > 0 && (index - 1) % 3 === 0),
+      data: legendNames,
     },
     animation: false,
-    grid: {
-      left: 58,
-      right: style.legendPosition === 'outside' ? 120 : 24,
-      top: 56,
-      bottom: 48,
-    },
+    grid: layout.grid,
     xAxis: {
       type: 'category',
       data: x,
       name: style.xlabel,
       nameLocation: 'middle',
-      nameGap: 28,
+      nameGap: layout.xNameGap,
       boundaryGap: false,
       ...axisCommon(style),
     },
@@ -711,7 +731,7 @@ function buildMultiLine(sheet: Sheet, style: FigureStyle): EChartsOption {
       type: 'value',
       name: style.ylabel,
       nameLocation: 'middle',
-      nameGap: 40,
+      nameGap: layout.yNameGap,
       ...axisCommon(style),
     },
     series,
@@ -720,18 +740,19 @@ function buildMultiLine(sheet: Sheet, style: FigureStyle): EChartsOption {
 
 function buildDualAxis(sheet: Sheet, style: FigureStyle): EChartsOption {
   const colors = colorsOf(style)
+  const layout = cartesianLayout(style, { legendItems: 2, rightAxis: true })
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
     tooltip: { trigger: 'axis' },
     legend: legendBlock(style),
-    grid: { left: 58, right: 58, top: 56, bottom: 48 },
+    grid: layout.grid,
     xAxis: {
       type: 'category',
       data: sheet.rows.map((row) => row[0] ?? ''),
       name: style.xlabel,
       nameLocation: 'middle',
-      nameGap: 28,
+      nameGap: layout.xNameGap,
       ...axisCommon(style),
       splitLine: { show: false },
     },
@@ -740,14 +761,14 @@ function buildDualAxis(sheet: Sheet, style: FigureStyle): EChartsOption {
         type: 'value',
         name: style.ylabel || sheet.columns[1],
         nameLocation: 'middle',
-        nameGap: 40,
+        nameGap: layout.yNameGap,
         ...axisCommon(style),
       },
       {
         type: 'value',
         name: style.y2label || sheet.columns[2],
         nameLocation: 'middle',
-        nameGap: 40,
+        nameGap: layout.yNameGap,
         ...axisCommon(style),
         splitLine: { show: false },
       },
@@ -787,18 +808,19 @@ function buildBox(sheet: Sheet, style: FigureStyle): EChartsOption {
     group.values.map((value, point) => [index + ((point % 5) - 2) * 0.04, value]),
   )
   const means = groups.map((group, index) => [index, mean(group.values)])
+  const layout = cartesianLayout(style, { legendItems: 3 })
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
     tooltip: { trigger: 'item' },
     legend: legendBlock(style),
-    grid: { left: 58, right: 24, top: 56, bottom: 48 },
+    grid: layout.grid,
     xAxis: {
       type: 'category',
       data: groups.map((group) => group.name),
       name: style.xlabel,
       nameLocation: 'middle',
-      nameGap: 28,
+      nameGap: layout.xNameGap,
       ...axisCommon(style),
       splitLine: { show: false },
     },
@@ -806,7 +828,7 @@ function buildBox(sheet: Sheet, style: FigureStyle): EChartsOption {
       type: 'value',
       name: style.ylabel,
       nameLocation: 'middle',
-      nameGap: 40,
+      nameGap: layout.yNameGap,
       scale: true,
       ...axisCommon(style),
     },
@@ -872,24 +894,25 @@ function buildKde(sheet: Sheet, style: FigureStyle): EChartsOption {
       lineStyle: { width: style.lineWidth, color: colors[index % colors.length] },
     })
   })
+  const layout = cartesianLayout(style, { legendItems: groups.length * 2 })
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
     tooltip: { trigger: 'axis' },
     legend: legendBlock(style),
-    grid: { left: 58, right: 24, top: 56, bottom: 48 },
+    grid: layout.grid,
     xAxis: {
       type: 'value',
       name: style.xlabel,
       nameLocation: 'middle',
-      nameGap: 28,
+      nameGap: layout.xNameGap,
       ...axisCommon(style),
     },
     yAxis: {
       type: 'value',
       name: style.ylabel,
       nameLocation: 'middle',
-      nameGap: 40,
+      nameGap: layout.yNameGap,
       ...axisCommon(style),
     },
     series,
@@ -924,6 +947,13 @@ function buildCorr(sheet: Sheet, style: FigureStyle): EChartsOption {
     }),
   )
   const colors = style.continuousColormap === 'PuOr' ? DIVERGING.PuOr : DIVERGING.RdBu
+  const layout = cartesianLayout(style, {
+    legendItems: 0,
+    xName: Boolean(style.xlabel),
+    extraRight: 48,
+    extraLeft: 8,
+    extraBottom: 6,
+  })
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
@@ -931,10 +961,13 @@ function buildCorr(sheet: Sheet, style: FigureStyle): EChartsOption {
       const value = (params as { value: number[] }).value
       return `${labels[value[1]]} × ${labels[value[0]]}<br/>r = ${value[2]}`
     } },
-    grid: { left: 64, right: 72, top: 56, bottom: 48 },
+    grid: layout.grid,
     xAxis: {
       type: 'category',
       data: labels,
+      name: style.xlabel,
+      nameLocation: 'middle',
+      nameGap: layout.xNameGap,
       ...axisCommon(style),
       splitArea: { show: true },
     },
@@ -974,6 +1007,10 @@ function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
   const xMax = Math.max(...x)
   const colors = colorsOf(style)
   const maxSize = Math.max(...size, 1)
+  const layout = cartesianLayout(
+    { ...style, xlabel: style.xlabel || sheet.columns[1] },
+    { legendItems: 2, extraTop: 8 },
+  )
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
@@ -984,12 +1021,12 @@ function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
       },
     },
     legend: legendBlock(style),
-    grid: { left: 58, right: 28, top: 56, bottom: 48 },
+    grid: layout.grid,
     xAxis: {
       type: 'value',
       name: style.xlabel || sheet.columns[1],
       nameLocation: 'middle',
-      nameGap: 28,
+      nameGap: layout.xNameGap,
       scale: true,
       ...axisCommon(style),
     },
@@ -997,7 +1034,7 @@ function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
       type: 'value',
       name: style.ylabel || sheet.columns[2],
       nameLocation: 'middle',
-      nameGap: 40,
+      nameGap: layout.yNameGap,
       scale: true,
       ...axisCommon(style),
     },
@@ -1032,8 +1069,8 @@ function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
     graphic: [
       {
         type: 'text',
-        right: 28,
-        top: 48,
+        right: layout.grid.right + 10,
+        top: layout.grid.top + 8,
         style: {
           text: `R² = ${fit.r2.toFixed(3)}`,
           fill: '#1A1A1A',
@@ -1046,10 +1083,14 @@ function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
 
 function buildRadar(sheet: Sheet, style: FigureStyle): EChartsOption {
   const colors = colorsOf(style)
+  const slot = legendSlot(style)
   const indicators = sheet.rows.map((row) => {
     const values = sheet.columns.slice(1).map((_, index) => parseNumber(row[index + 1] ?? '') ?? 0)
     return { name: row[0] ?? '', max: Math.max(1, ...values) * 1.05 }
   })
+  const centerY = slot === 'top' ? '60%' : slot === 'bottom' ? '52%' : '56%'
+  const centerX = slot === 'right' ? '44%' : '50%'
+  const radius = slot === 'none' ? '64%' : slot === 'right' ? '54%' : '56%'
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
@@ -1057,8 +1098,8 @@ function buildRadar(sheet: Sheet, style: FigureStyle): EChartsOption {
     legend: legendBlock(style),
     radar: {
       indicator: indicators,
-      center: ['50%', '56%'],
-      radius: '62%',
+      center: [centerX, centerY],
+      radius,
       axisName: { color: '#1A1A1A', fontSize: style.fontSize, fontFamily: style.fontFamily },
       splitLine: { lineStyle: { color: '#D0D0D0' } },
       splitArea: { areaStyle: { color: ['#FFFFFF', '#F7F5F0'] } },
@@ -1099,8 +1140,8 @@ function buildSankey(sheet: Sheet, style: FigureStyle): EChartsOption {
     series: [
       {
         type: 'sankey',
-        top: 56,
-        bottom: 24,
+        top: titleBand(style) + 12,
+        bottom: 28,
         left: 24,
         right: 96,
         data: [...nodes].map((name, index) => ({
@@ -1163,10 +1204,13 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle) {
       },
     ],
     layout: {
-      title: { text: style.title, font: { family: style.fontFamily, size: style.titleSize + 2 } },
+      title: {
+        text: style.subtitle ? `${style.title}<br><sup>${style.subtitle}</sup>` : style.title,
+        font: { family: style.fontFamily, size: style.titleSize + 2 },
+      },
       paper_bgcolor: '#FFFFFF',
       plot_bgcolor: '#FFFFFF',
-      margin: { l: 0, r: 0, t: 48, b: 0 },
+      margin: { l: 8, r: 8, t: style.subtitle ? 72 : 56, b: 12 },
       scene: {
         xaxis: { title: { text: style.xlabel || 'X' }, backgroundcolor: '#FFFFFF', gridcolor: '#E5E5E5' },
         yaxis: { title: { text: style.ylabel || '时间 (min)' }, backgroundcolor: '#FFFFFF', gridcolor: '#E5E5E5' },

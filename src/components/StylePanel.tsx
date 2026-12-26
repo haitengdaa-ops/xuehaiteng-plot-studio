@@ -1,5 +1,6 @@
 import { PALETTES } from '../theme/palettes'
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset } from '../theme/presets'
+import { resolvedLegendPosition } from '../charts/layout'
 import type { FigureStyle, PaletteId, StylePresetId } from '../types'
 
 type Props = {
@@ -94,11 +95,12 @@ export function StylePanel({ style, onChange }: Props) {
       <label>
         图例位置
         <select
-          value={style.legendPosition}
-          onChange={(event) => set('legendPosition', event.target.value as 'inside' | 'outside')}
+          value={resolvedLegendPosition(style)}
+          onChange={(event) => set('legendPosition', event.target.value as 'top' | 'bottom' | 'right')}
         >
-          <option value="inside">内嵌</option>
-          <option value="outside">外置</option>
+          <option value="bottom">底部</option>
+          <option value="top">顶部</option>
+          <option value="right">右侧</option>
         </select>
       </label>
       <label>
