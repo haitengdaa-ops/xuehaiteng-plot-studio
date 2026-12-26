@@ -605,9 +605,27 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 .winrate-cell { white-space: normal; line-height: 1.5; color: var(--muted); }
 .n2-chart-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 12px 0; }
 .n2-chart { width: 100%; height: 312px; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; }
+.n2-chart-tall { height: 420px; }
+.n2-cloud-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.physics-panel {
+  margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-glass);
+}
+.physics-panel summary { cursor: pointer; font-weight: 650; color: var(--ink); }
+.physics-panel ol { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 8px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.physics-panel code { color: var(--ink); font-family: var(--mono); font-size: 12px; }
+.physics-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; white-space: normal; }
+.zero-badge {
+  display: inline-flex; align-items: center; width: fit-content; max-width: 100%;
+  padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.35);
+  background: var(--accent-soft); color: var(--accent); font-size: 12px; line-height: 1.4;
+}
 .n2-panel .compute-select input {
   width: 92px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px;
   background: var(--control); color: var(--ink); font-size: 12px;
+}
+.n2-panel .compute-select input[type="checkbox"] {
+  width: 16px; height: 16px; padding: 0; accent-color: var(--accent);
 }
 .n2-good td { color: var(--accent); }
 .compute-page .compute-modes { margin-bottom: 10px; }
@@ -637,6 +655,7 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
   .studio-side { border-left: 0; border-top: 1px solid var(--line); max-height: 70vh; }
   .side-scroll { max-height: calc(70vh - 88px); }
   .app-shell.studio-mode, .app-shell.studio-mode main { height: auto; overflow: visible; }
+  .n2-cloud-side { grid-template-columns: 1fr; }
   .canvas-toolbar { flex-wrap: wrap; }
   .chart-type-name { white-space: normal; }
   .page { width: calc(100% - 28px); }

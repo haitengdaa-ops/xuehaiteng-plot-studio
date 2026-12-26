@@ -149,7 +149,7 @@ function layoutOf(params: N2Params, nx: number): Layout {
   const vDead = Math.max((params.vDeadMl / 253.32) * VG, 1e-12)
   const vaTot = params.fA * VG
   const vfTot = VG - vaTot - vDead
-  if (vfTot <= 1e-10) throw new Error('体积分配无效：裂隙体积必须大于 0')
+  if (vfTot <= 1e-10) throw new Error('体积分配无效：粒间空隙体积必须大于 0')
   const dx = L_CORE / nx
   const nvar = 6 + 2 * N_SHELLS
   return {
