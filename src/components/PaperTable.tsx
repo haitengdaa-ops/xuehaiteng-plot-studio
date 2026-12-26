@@ -31,7 +31,7 @@ export function PaperTable({ stages, onChange }: Props) {
           </button>
         ))}
       </div>
-      <p className="hint">{stage.label} · 修改后立即重算评价结果</p>
+      <p className="inspector-hint">{stage.label} · 修改后立即重算</p>
       <div className="table-scroll">
         <table>
           <thead>

@@ -170,8 +170,8 @@ export function StudioPage() {
               {tab === 'data' && (
                 <>
                   <div className="table-toolbar">
-                    <p className="hint">表格可直接编辑</p>
-                    <button type="button" onClick={() => setTableOpen(true)}>
+                    <span className="inspector-label">数据表</span>
+                    <button type="button" className="inspector-btn" onClick={() => setTableOpen(true)}>
                       展开大表格
                     </button>
                   </div>
@@ -181,31 +181,36 @@ export function StudioPage() {
               {tab === 'style' && <StylePanel style={studio.style} onChange={studio.setStyle} />}
               {tab === 'export' && (
                 <div className="export-panel">
-                  <button type="button" onClick={() => void figureRef.current?.exportPng(300)}>
-                    <Download size={14} /> 导出 PNG 300 dpi
+                  <button type="button" className="inspector-btn" onClick={() => void figureRef.current?.exportPng(300)}>
+                    <Download size={13} /> 导出 PNG 300 dpi
                   </button>
-                  <button type="button" onClick={() => void figureRef.current?.exportPng(600)}>
-                    <Download size={14} /> 导出 PNG 600 dpi
+                  <button type="button" className="inspector-btn" onClick={() => void figureRef.current?.exportPng(600)}>
+                    <Download size={13} /> 导出 PNG 600 dpi
                   </button>
-                  <button type="button" onClick={() => void figureRef.current?.exportSvg()}>
-                    <Download size={14} /> 导出 SVG
+                  <button type="button" className="inspector-btn" onClick={() => void figureRef.current?.exportSvg()}>
+                    <Download size={13} /> 导出 SVG
                   </button>
                   <button
                     type="button"
+                    className="inspector-btn"
                     onClick={() => {
                       void navigator.clipboard.writeText(code)
                       setCopied(true)
                       window.setTimeout(() => setCopied(false), 1500)
                     }}
                   >
-                    <Copy size={14} /> {copied ? '已复制' : '复制 Python 代码'}
+                    <Copy size={13} /> {copied ? '已复制' : '复制 Python 代码'}
                   </button>
-                  <button type="button" onClick={() => downloadText(`${studio.templateId}.py`, code, 'text/x-python')}>
-                    <Download size={14} /> 下载 .py
+                  <button
+                    type="button"
+                    className="inspector-btn"
+                    onClick={() => downloadText(`${studio.templateId}.py`, code, 'text/x-python')}
+                  >
+                    <Download size={13} /> 下载 .py
                   </button>
                   {paper && (
-                    <a className="download-link" href="./e_critic_topsis_eval.py" download>
-                      下载完整 E-CRITIC-TOPSIS 计算脚本
+                    <a className="download-link inspector-btn" href="./e_critic_topsis_eval.py" download>
+                      下载完整计算脚本
                     </a>
                   )}
                   <pre>{code}</pre>
