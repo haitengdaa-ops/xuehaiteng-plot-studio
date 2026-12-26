@@ -5,6 +5,7 @@ import { clearFontDefault, loadFontDefault, saveFontDefault } from '../theme/fon
 import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFontSize } from '../theme/fonts'
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate } from '../theme/presets'
 import { resolvedLegendPosition } from '../charts/layout'
+import { GraphicStyleControls } from './GraphicStylePopover'
 import type { FigureStyle, PaletteId, StylePresetId, TemplateId, TickMode } from '../types'
 
 type Props = {
@@ -243,17 +244,6 @@ export function StylePanel({ style, templateId, onChange }: Props) {
             </select>
           </label>
           <label>
-            线宽
-            <input
-              type="number"
-              min={0.6}
-              max={3}
-              step={0.1}
-              value={style.lineWidth}
-              onChange={(event) => set('lineWidth', Number(event.target.value))}
-            />
-          </label>
-          <label>
             连续色阶
             <select
               value={style.continuousColormap}
@@ -309,10 +299,10 @@ export function StylePanel({ style, templateId, onChange }: Props) {
               <option value="SE">标准误 SE</option>
             </select>
           </label>
-          <div className="checks">
+          <div className="checks" data-testid="style-checks">
             <label>
               <input type="checkbox" checked={style.showGrid} onChange={(event) => set('showGrid', event.target.checked)} />
-              网格线
+              <span>网格线</span>
             </label>
             <label>
               <input
@@ -320,7 +310,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
                 checked={style.showLegend}
                 onChange={(event) => set('showLegend', event.target.checked)}
               />
-              图例
+              <span>图例</span>
             </label>
             <label>
               <input
@@ -328,7 +318,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
                 checked={style.showLabels}
                 onChange={(event) => set('showLabels', event.target.checked)}
               />
-              数值标签
+              <span>数值标签</span>
             </label>
             <label>
               <input
@@ -336,9 +326,16 @@ export function StylePanel({ style, templateId, onChange }: Props) {
                 checked={style.highlightCollinear}
                 onChange={(event) => set('highlightCollinear', event.target.checked)}
               />
-              高亮 |r| ≥ 0.75
+              <span>高亮 |r| ≥ 0.75</span>
             </label>
           </div>
+        </div>
+      </details>
+
+      <details className="style-section" open>
+        <summary>图形尺寸与样式</summary>
+        <div className="section-body">
+          <GraphicStyleControls style={style} onChange={onChange} />
         </div>
       </details>
 

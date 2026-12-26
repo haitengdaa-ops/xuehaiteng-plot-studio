@@ -101,7 +101,7 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       const categoryIndex = params.dataIndex
       const value = means[seriesIndex][categoryIndex]
       const err = errors[seriesIndex][categoryIndex] * scale
-      const layout = api.barLayout({ count: 2, barGap: '30%', barCategoryGap: '36%' })
+      const layout = api.barLayout({ count: 2, barGap: '30%', barCategoryGap: '36%', barWidth: `${Math.max(8, (style.barWidthPct ?? 54) / 2)}%` } as never)
       const center = api.coord([categoryIndex, value])
       const x = center[0] + (layout[seriesIndex]?.offsetCenter ?? 0)
       const high = [x, api.coord([categoryIndex, value + err])[1]]

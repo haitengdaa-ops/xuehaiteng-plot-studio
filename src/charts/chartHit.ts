@@ -34,6 +34,18 @@ function isTextNode(target: ZrTarget | null | undefined): boolean {
   return false
 }
 
+export function isGraphicNode(target: ZrTarget | null | undefined): boolean {
+  let node = target ?? null
+  while (node) {
+    if (node.type === 'text' || node.type === 'tspan') return false
+    if (node.type === 'rect' || node.type === 'path' || node.type === 'circle' || node.type === 'polygon' || node.type === 'sector' || node.type === 'polyline') {
+      return true
+    }
+    node = node.parent ?? null
+  }
+  return false
+}
+
 function gridRect(chart: EChartsType): { x: number; y: number; width: number; height: number } | null {
   try {
     const grid = access(chart).getModel().getComponent('grid', 0)

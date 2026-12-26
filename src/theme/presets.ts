@@ -76,7 +76,12 @@ const BASE_STYLE: FigureStyle = {
   y2label: '',
   fontSize: STYLE_PRESETS.nature.fontSize,
   titleSize: STYLE_PRESETS.nature.titleSize,
-  lineWidth: 1.2,
+  lineWidth: 2.2,
+  barWidthPct: 54,
+  barBorderRadius: 0,
+  symbolSize: 7,
+  seriesOpacity: 95,
+  barBorderWidth: 0,
   tickDirection: 'in',
   majorTick: 'in',
   minorTick: 'none',
@@ -226,7 +231,18 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
       right: style.spines?.right ?? preset.spines.right,
     },
     elementStyles: style.elementStyles ?? {},
+    barWidthPct: clampNumber(style.barWidthPct, 20, 85, 54),
+    barBorderRadius: clampNumber(style.barBorderRadius, 0, 10, 0),
+    symbolSize: clampNumber(style.symbolSize, 2, 16, 7),
+    seriesOpacity: clampNumber(style.seriesOpacity, 30, 100, 95),
+    barBorderWidth: clampNumber(style.barBorderWidth, 0, 3, 0),
+    lineWidth: clampNumber(style.lineWidth, 1, 6, 2.2),
   }
+}
+
+function clampNumber(value: number | undefined, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback
+  return Math.min(max, Math.max(min, Number(value)))
 }
 
 export function applyPreset(style: FigureStyle, preset: StylePresetId): FigureStyle {

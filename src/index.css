@@ -83,6 +83,15 @@ body {
   background-attachment: fixed;
 }
 button, input, select { font: inherit; }
+input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  flex: 0 0 15px;
+  padding: 0;
+  margin: 0;
+  accent-color: #38bdf8;
+}
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 button:disabled { opacity: 0.55; cursor: default; }
@@ -399,7 +408,7 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 }
 .text-format-popover {
   position: fixed;
-  z-index: 40;
+  z-index: 10000000;
   width: 292px;
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
@@ -521,9 +530,64 @@ h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
 .style-panel input:focus, .style-panel select:focus, .data-table input:focus, .custom-palette input:focus, .mc-bar input:focus, .page input:focus {
   border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); outline: none;
 }
+input[type="checkbox"],
+.page input[type="checkbox"],
+.studio-side input[type="checkbox"],
+.style-panel input[type="checkbox"],
+.inspector input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  max-width: 15px;
+  flex: 0 0 15px;
+  padding: 0;
+  margin: 0;
+  accent-color: #38bdf8;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  background: transparent;
+}
+.style-panel input[type="range"] {
+  width: 100%;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: #38bdf8;
+}
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.checks label { display: flex; align-items: center; gap: 6px; }
+.checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.style-panel .checks label,
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.checks label span { white-space: nowrap; }
+.graphic-style-controls { display: grid; gap: 8px; }
+.graphic-style-controls label { display: grid; gap: 4px; }
+.graphic-style-controls label span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.graphic-style-controls strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
+  font-weight: 650;
+}
+.graphic-style-popover { width: 280px; }
 .style-section { border: 1px solid var(--line); border-radius: 8px; background: var(--control); }
 .style-section summary {
   cursor: pointer; list-style: none; padding: 8px 10px; font-size: 12px; font-weight: 650; color: var(--ink);
@@ -796,7 +860,8 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
   background: var(--control); color: var(--ink); font-size: 12px;
 }
 .n2-panel .compute-select input[type="checkbox"] {
-  width: 16px; height: 16px; padding: 0; accent-color: var(--accent);
+  width: 15px; height: 15px; min-width: 15px; max-width: 15px; flex: 0 0 15px;
+  padding: 0; margin: 0; accent-color: #38bdf8;
 }
 .n2-good td { color: var(--accent); }
 .compute-page .compute-modes { margin-bottom: 10px; }
