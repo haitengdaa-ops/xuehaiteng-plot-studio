@@ -52,18 +52,22 @@ export function DataTable({ sheet, filename, onChange }: Props) {
 
   return (
     <div className="data-table">
-      <div className="toolbar">
-        <button type="button" onClick={addRow}>
-          <Plus size={14} /> 增行
+      <div className="data-actions">
+        <button type="button" className="inspector-btn" onClick={addRow}>
+          <Plus size={13} /> 增行
         </button>
-        <button type="button" onClick={addCol}>
-          <Plus size={14} /> 增列
+        <button type="button" className="inspector-btn" onClick={addCol}>
+          <Plus size={13} /> 增列
         </button>
-        <button type="button" onClick={() => fileRef.current?.click()}>
-          <Upload size={14} /> 上传 CSV/XLSX
+        <button type="button" className="inspector-btn" onClick={() => fileRef.current?.click()}>
+          <Upload size={13} /> 导入 CSV/XLSX
         </button>
-        <button type="button" onClick={() => downloadText(filename, sheetToCsv(sheet), 'text/csv;charset=utf-8')}>
-          <Download size={14} /> 下载示例 CSV
+        <button
+          type="button"
+          className="inspector-btn"
+          onClick={() => downloadText(filename, sheetToCsv(sheet), 'text/csv;charset=utf-8')}
+        >
+          <Download size={13} /> 示例 CSV
         </button>
         <input
           ref={fileRef}
@@ -78,7 +82,7 @@ export function DataTable({ sheet, filename, onChange }: Props) {
           }}
         />
       </div>
-      <p className="hint">可改单元格，或从 Excel 粘贴 CSV/TSV。</p>
+      <p className="inspector-hint">支持直接编辑或粘贴 Excel/CSV</p>
       <div
         className="table-scroll"
         onPaste={(event) => {
