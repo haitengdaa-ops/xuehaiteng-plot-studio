@@ -6,6 +6,7 @@ import { toSafeCsv } from '../data/csvSafe'
 import { clonePaperStages, PAPER_FINGERPRINT, paperFingerprint } from '../data/paper'
 import { sheetToPaperStages, stagesToWideRows } from '../data/paperIo'
 import { topsisDetail, evaluateGeneral, GENERAL_SAMPLE, stageWeightRows, type GeneralAlgorithm, type IndicatorDirection } from '../engine/generalEval'
+import { N2EcbmPanel } from '../components/N2EcbmPanel'
 import { useStudio } from '../state/StudioContext'
 import type { TemplateId } from '../types'
 
@@ -28,6 +29,7 @@ export function ComputePage() {
   const navigate = useNavigate()
   const fileRef = useRef<HTMLInputElement>(null)
   const generalFileRef = useRef<HTMLInputElement>(null)
+  const [module, setModule] = useState<'n2' | 'ecritic'>('n2')
   const [mode, setMode] = useState<'paper' | 'general'>('paper')
   const [tab, setTab] = useState<ResultTab>('weights')
   const [stageFilter, setStageFilter] = useState<StageFilter>('全部')
@@ -181,14 +183,25 @@ export function ComputePage() {
           <p className="eyebrow">模型计算</p>
           <h1>计算工作台</h1>
         </div>
-        <div className="compute-modes" role="tablist" aria-label="计算模式">
-          <button type="button" data-testid="mode-paper" className={mode === 'paper' ? 'active' : ''} onClick={() => setMode('paper')}>
-            论文同款 E-CRITIC-TOPSIS
+        <div className="compute-modes" role="tablist" aria-label="计算模块">
+          <button type="button" data-testid="module-n2" className={module === 'n2' ? 'active' : ''} onClick={() => setModule('n2')}>
+            双孔扩散 N₂-ECBM 物理模型
           </button>
-          <button type="button" data-testid="mode-general" className={mode === 'general' ? 'active' : ''} onClick={() => setMode('general')}>
-            通用综合评价计算
+          <button type="button" data-testid="module-ecritic" className={module === 'ecritic' ? 'active' : ''} onClick={() => setModule('ecritic')}>
+            E-CRITIC-TOPSIS 综合评价
           </button>
         </div>
+      </div>
+
+      {module === 'n2' ? <N2EcbmPanel /> : (
+      <>
+      <div className="compute-modes" role="tablist" aria-label="计算模式">
+        <button type="button" data-testid="mode-paper" className={mode === 'paper' ? 'active' : ''} onClick={() => setMode('paper')}>
+          论文同款 E-CRITIC-TOPSIS
+        </button>
+        <button type="button" data-testid="mode-general" className={mode === 'general' ? 'active' : ''} onClick={() => setMode('general')}>
+          通用综合评价计算
+        </button>
       </div>
 
       {error && <p className="auth-error" role="alert">{error}</p>}
@@ -551,6 +564,8 @@ export function ComputePage() {
             </div>
           </section>
         </>
+      )}
+      </>
       )}
     </div>
   )

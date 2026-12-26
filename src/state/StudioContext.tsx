@@ -39,6 +39,7 @@ type StudioApi = StudioState & {
     templateId: TemplateId,
     options?: { sampleCount?: number; winrate?: Record<string, Record<string, number>> | null },
   ) => void
+  loadSheetTemplate: (templateId: TemplateId, sheet: Sheet) => void
 }
 
 const StudioContext = createContext<StudioApi | null>(null)
@@ -202,6 +203,14 @@ export function StudioProvider({ children, username }: { children: ReactNode; us
     },
     addPalette(palette) {
       setState((prev) => ({ ...prev, palettes: [palette, ...prev.palettes.filter((item) => item.id !== palette.id)] }))
+    },
+    loadSheetTemplate(templateId, sheet) {
+      setState((prev) => ({
+        ...prev,
+        templateId,
+        sheet,
+        style: withUserFont(defaultStyle(templateId), username),
+      }))
     },
     applyComputedPlot(templateId, options) {
       setState((prev) => {

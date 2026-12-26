@@ -30,7 +30,7 @@ export function HomePage() {
             <Calculator size={22} />
           </span>
           <h2>模型计算</h2>
-          <p>E-CRITIC-TOPSIS、Fisher-Jenks 客观分级、蒙特卡洛稳健性，以及通用多指标综合评价。</p>
+          <p>双孔扩散 N₂-ECBM 物理模型，以及 E-CRITIC-TOPSIS 综合评价、Fisher-Jenks 分级与蒙特卡洛。</p>
           <span className="portal-action">进入计算</span>
         </Link>
       </section>
