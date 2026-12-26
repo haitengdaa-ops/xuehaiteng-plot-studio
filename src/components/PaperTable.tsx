@@ -18,21 +18,20 @@ export function PaperTable({ stages, onChange }: Props) {
 
   return (
     <div className="data-table">
-      <div className="stage-tabs">
+      <div className="stage-switch" role="tablist" aria-label="实验阶段">
         {stages.map((item) => (
           <button
             key={item.id}
             type="button"
+            title={item.label}
             className={item.id === stage.id ? 'active' : ''}
             onClick={() => setStageId(item.id)}
           >
-            {item.label}
+            {item.id}
           </button>
         ))}
       </div>
-      <p className="hint">
-        修改任一阶段的标准化得分或 GPR 后，改进 CRITIC、TOPSIS、经济约束因子、Fisher-Jenks 阈值与 GVF 会立即重算。
-      </p>
+      <p className="hint">{stage.label} · 修改后立即重算评价结果</p>
       <div className="table-scroll">
         <table>
           <thead>

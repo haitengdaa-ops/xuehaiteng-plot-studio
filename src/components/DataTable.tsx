@@ -78,7 +78,7 @@ export function DataTable({ sheet, filename, onChange }: Props) {
           }}
         />
       </div>
-      <p className="hint">可直接改单元格。从 Excel 复制后，在表格内粘贴即可按 CSV/TSV 填入。</p>
+      <p className="hint">可改单元格，或从 Excel 粘贴 CSV/TSV。</p>
       <div
         className="table-scroll"
         onPaste={(event) => {
@@ -94,10 +94,12 @@ export function DataTable({ sheet, filename, onChange }: Props) {
               <th className="row-index">#</th>
               {sheet.columns.map((column, col) => (
                 <th key={`h-${col}`}>
-                  <input value={column} onChange={(event) => updateHeader(col, event.target.value)} />
-                  <button type="button" className="icon-btn" onClick={() => removeCol(col)} aria-label="删除列">
-                    <Trash2 size={12} />
-                  </button>
+                  <div className="th-cell">
+                    <input value={column} onChange={(event) => updateHeader(col, event.target.value)} />
+                    <button type="button" className="icon-btn" onClick={() => removeCol(col)} aria-label="删除列">
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </th>
               ))}
             </tr>

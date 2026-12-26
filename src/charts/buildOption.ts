@@ -998,6 +998,63 @@ function buildCorr(sheet: Sheet, style: FigureStyle): EChartsOption {
   }
 }
 
+function regressionAnnotation(
+  x: number[],
+  y: number[],
+  r2: number,
+  style: FigureStyle,
+  grid: { left: number; right: number; top: number; bottom: number },
+) {
+  const xMin = Math.min(...x)
+  const xMax = Math.max(...x)
+  const yMin = Math.min(...y)
+  const yMax = Math.max(...y)
+  const xSpan = xMax - xMin || 1
+  const ySpan = yMax - yMin || 1
+  const corners = [
+    { id: 'ul', nx: 0.1, ny: 0.9 },
+    { id: 'ur', nx: 0.9, ny: 0.9 },
+    { id: 'll', nx: 0.1, ny: 0.12 },
+    { id: 'lr', nx: 0.9, ny: 0.12 },
+  ] as const
+  let best: (typeof corners)[number] = corners[0]
+  let bestScore = -1
+  for (const corner of corners) {
+    let nearest = Infinity
+    for (let index = 0; index < x.length; index += 1) {
+      const nx = (x[index] - xMin) / xSpan
+      const ny = (y[index] - yMin) / ySpan
+      const labelNy = Math.min(1.05, ny + 0.1)
+      nearest = Math.min(nearest, Math.hypot(nx - corner.nx, ny - corner.ny), Math.hypot(nx - corner.nx, labelNy - corner.ny))
+    }
+    if (nearest > bestScore) {
+      bestScore = nearest
+      best = corner
+    }
+  }
+  const inset = 12
+  const place =
+    best.id === 'ul'
+      ? { left: grid.left + inset, top: grid.top + inset }
+      : best.id === 'ur'
+        ? { right: grid.right + inset, top: grid.top + inset }
+        : best.id === 'll'
+          ? { left: grid.left + inset, bottom: grid.bottom + inset }
+          : { right: grid.right + inset, bottom: grid.bottom + inset }
+  return {
+    type: 'text',
+    ...place,
+    style: {
+      text: `R² = ${r2.toFixed(3)}`,
+      fill: '#0F172A',
+      font: `650 ${style.fontSize + 1}px ${style.fontFamily}`,
+      backgroundColor: 'rgba(255,255,255,0.9)',
+      padding: [3, 6],
+      borderRadius: 3,
+    },
+  }
+}
+
 function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
   const x = numericColumn(sheet, 1)
   const y = numericColumn(sheet, 2)
@@ -1066,18 +1123,7 @@ function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
         lineStyle: { color: colors[3] ?? '#3C5488', width: style.lineWidth },
       },
     ],
-    graphic: [
-      {
-        type: 'text',
-        right: layout.grid.right + 10,
-        top: layout.grid.top + 8,
-        style: {
-          text: `R² = ${fit.r2.toFixed(3)}`,
-          fill: '#1A1A1A',
-          font: `650 ${style.fontSize + 1}px ${style.fontFamily}`,
-        },
-      },
-    ],
+    graphic: [regressionAnnotation(x, y, fit.r2, style, layout.grid)],
   }
 }
 
