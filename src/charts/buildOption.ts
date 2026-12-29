@@ -737,12 +737,105 @@ function buildSankey(sheet: Sheet, style: FigureStyle): EChartsOption {
   }
 }
 
+// Combination templates use the existing Cartesian layout and presentation pipeline.
+function buildCombination(id: TemplateId, sheet: Sheet, style: FigureStyle): EChartsOption {
+  const colors = colorsOf(style)
+  const dual = id === 'bar-line-dual' || id === 'pareto'
+  const numericX = id === 'observed-model' || id === 'stacked-area' || id === 'parity-plot'
+  const palette = (i: number) => colors[i % colors.length]
+  const value = (row: string[], col: number) => parseNumber(row[col] ?? '')
+  const nonnegative = (row: string[], col: number) => {
+    const v = value(row, col)
+    return v !== null && v >= 0 ? v : null
+  }
+  const names = sheet.columns.slice(1)
+  const series: Record<string, unknown>[] = []
+  const line = (name: string, data: unknown[], index: number, extra: object = {}) => ({
+    name, type: 'line', data, symbol: 'circle', connectNulls: false,
+    lineStyle: { color: palette(index), width: style.lineWidth },
+    itemStyle: { color: palette(index) }, ...extra,
+  })
+  const bar = (name: string, data: unknown[], index: number, extra: object = {}) => ({
+    name, type: 'bar', data, itemStyle: { color: palette(index) }, ...extra,
+  })
+  const rows = numericX ? sheet.rows.filter(r => value(r, 0) !== null).slice().sort((a,b) => value(a,0)! - value(b,0)!) : sheet.rows
+  let categories = rows.map(r => r[0] ?? '')
+  let bounds: { min?: number; max?: number } = {}
+  const add = (s: Record<string, unknown>) => series.push(s)
+  if (id === 'bar-line-dual') {
+    if (names[0]) add(bar(names[0], rows.map(r => value(r, 1)), 0))
+    if (names[1]) add(line(names[1], rows.map(r => value(r, 2)), 1, { yAxisIndex: 1 }))
+  } else if (id === 'stacked-bar-total' || id === 'stacked-area') {
+    names.forEach((name, i) => {
+      const data = rows.map(r => {
+        const v = nonnegative(r, i+1)
+        return numericX ? [value(r,0),v] : v
+      })
+      if (id === 'stacked-area') add(line(name, data, i, { stack: 'components', showSymbol: false, areaStyle: { opacity: 0.55 } }))
+      else add(bar(name, data, i, { stack: 'components' }))
+    })
+    if (id === 'stacked-bar-total') {
+      const totals = rows.map(r => {
+        const v = names.map((_, i) => nonnegative(r, i+1))
+        return v.length && v.every(x => x !== null) ? v.reduce<number>((sum,x) => sum + (x ?? 0), 0) : null
+      })
+      add(line('完整合计', totals, names.length, { z: 5 }))
+    }
+  } else if (id === 'observed-model') {
+    if (names[0]) add({ name: names[0], type: 'scatter', data: rows.filter(r => value(r,1) !== null).map(r => [value(r,0),value(r,1)]), itemStyle: { color: palette(0) }, z: 5 })
+    if (names[1]) add(line(names[1], rows.map(r => [value(r,0),value(r,2)]), 1, { showSymbol: false }))
+  } else if (id === 'parity-plot') {
+    const points = rows.filter(r => value(r,1) !== null).map(r => [value(r,0)!,value(r,1)!])
+    let low = Infinity, high = -Infinity
+    points.forEach(p => p.forEach(v => { low = Math.min(low,v); high = Math.max(high,v) }))
+    if (!points.length) { low = 0; high = 1 }
+    const pad = (high-low)*0.05 || Math.max(Math.abs(low)*0.05,0.05)
+    bounds = { min: low-pad, max: high+pad }
+    add({ name: names[0] || '预测值', type: 'scatter', data: points, itemStyle: { color: palette(0) }, z: 5 })
+    add(line('1:1 参考线', [[bounds.min,bounds.min],[bounds.max,bounds.max]], 1, { showSymbol: false, lineStyle: { color: palette(1), type: 'dashed', width: style.lineWidth } }))
+  } else if (id === 'pareto') {
+    const ranked = rows.flatMap(r => { const v = nonnegative(r,1); return v === null ? [] : [{ name: r[0] ?? '', value: v }] }).sort((a,b) => b.value-a.value)
+    categories = ranked.map(r => r.name)
+    const total = ranked.reduce((sum,r) => sum+r.value,0)
+    let sum = 0
+    add(bar(names[0] || '贡献量', ranked.map(r => r.value), 0))
+    add(line('累计贡献 (%)', ranked.map(r => { sum += r.value; return total > 0 ? 100*sum/total : null }), 1, {
+      yAxisIndex: 1, markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed' }, data: [{ yAxis: 80, name: '80%' }] },
+    }))
+  }
+  const legendNames = series.map(s => String(s.name ?? ''))
+  const layout = cartesianLayout(style, { legendItems: legendNames.length, rightAxis: dual })
+  const xAxis = {
+    ...axisCommon(style), type: numericX ? 'value' : 'category', ...(numericX ? {} : { data: categories }),
+    name: style.xlabel || sheet.columns[0], nameLocation: 'middle', nameGap: layout.xNameGap,
+    splitLine: { show: false }, ...bounds,
+  }
+  const yAxis = {
+    ...axisCommon(style), type: 'value', name: style.ylabel, nameLocation: 'middle', nameGap: layout.yNameGap, ...bounds,
+  }
+  const y2 = {
+    ...axisCommon(style), type: 'value', position: 'right', name: style.y2label || names[1],
+    nameLocation: 'middle', nameGap: layout.yNameGap, splitLine: { show: false },
+    ...(id === 'pareto' ? { min: 0, max: 100 } : {}),
+  }
+  // ECharts keeps parity axes numerically equal; physical aspect ratio is not locked.
+  return { backgroundColor: '#FFFFFF', title: titleBlock(style), tooltip: { trigger: id === 'parity-plot' ? 'item' : 'axis' },
+    legend: legendBlock(style, { data: legendNames }), grid: layout.grid, xAxis, yAxis: dual ? [yAxis, y2] : yAxis, series } as unknown as EChartsOption
+}
+
 export function buildOption(
   templateId: TemplateId,
   sheet: Sheet,
   style: FigureStyle,
 ): EChartsOption {
   switch (templateId) {
+    case 'bar-line-dual':
+    case 'stacked-bar-total':
+    case 'stacked-area':
+    case 'observed-model':
+    case 'parity-plot':
+    case 'pareto':
+      return buildCombination(templateId, sheet, style)
     case 'grouped-bar-error':
       return buildGroupedBar(sheet, style)
     case 'multi-line-ci':

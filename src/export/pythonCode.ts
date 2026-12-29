@@ -1,4 +1,5 @@
 import { sheetToCsv } from '../data/csv'
+import { paletteById } from '../theme/palettes'
 import {
   HEATMAP_ROW_ORDER,
   HEATMAP_STAGE_ORDER,
@@ -10,7 +11,7 @@ import { isPaperTemplate, templateById } from '../data/templates'
 import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
 import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport } from '../charts/layout'
 import { matplotlibFontSetup } from '../theme/fonts'
-import { isCartesianTemplate, normalizeStyle } from '../theme/presets'
+import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle } from '../theme/presets'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 
 export type PythonExportContext = {
@@ -123,7 +124,7 @@ function tickLabelCode(axis: string, which: 'x' | 'y', style: FigureStyle, targe
 }
 
 function xAxisIsNumeric(templateId: TemplateId): boolean {
-  return templateId === 'multi-line-ci' || templateId === 'dual-axis' || templateId === 'kde-hist' || templateId === 'bubble-regression' || templateId === 'surface-3d'
+  return templateId === 'observed-model' || templateId === 'stacked-area' || templateId === 'parity-plot' || templateId === 'multi-line-ci' || templateId === 'dual-axis' || templateId === 'kde-hist' || templateId === 'bubble-regression' || templateId === 'surface-3d'
 }
 
 function yAxisIsNumeric(templateId: TemplateId): boolean {
@@ -486,11 +487,11 @@ ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'
 # 模板：${meta.name}
 # 请按列名绘制。以下给出与当前模板对应的最小可运行示例。
 ${plotBody(templateId, style)}
-${isCartesianTemplate(templateId) ? axisFrameCode(style, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
-${elementStyleCode(style, templateId, templateId === 'dual-axis' ? ['ax', 'ax2'] : ['ax'])}
+${isCartesianTemplate(templateId) ? axisFrameCode(style, isDualAxisTemplate(templateId) ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
+${elementStyleCode(style, templateId, isDualAxisTemplate(templateId) ? ['ax', 'ax2'] : ['ax'])}
 
 fig.tight_layout()
-${isCartesianTemplate(templateId) ? marginCode(style, templateId === 'grouped-bar-error' ? 2 : 4, templateId === 'dual-axis') : ''}
+${isCartesianTemplate(templateId) ? marginCode(style, templateId === 'grouped-bar-error' ? 2 : 4, isDualAxisTemplate(templateId)) : ''}
 ${placementCode(style)}
 fig.savefig("${templateId}.png", dpi=300, bbox_inches="tight")
 fig.savefig("${templateId}.svg", bbox_inches="tight")
@@ -586,8 +587,111 @@ function dualAxisPython(style: FigureStyle): string {
   return lines.join('\n')
 }
 
+function combinationPython(id: TemplateId, style: FigureStyle): string {
+  const pre = [
+    'import numpy as np',
+    'import pandas as pd',
+    'def numeric(column):',
+    '    return pd.to_numeric(column.astype(str).str.replace(",", "", regex=False), errors="coerce").replace([np.inf, -np.inf], np.nan)',
+    'def nonnegative(column):',
+    '    v = numeric(column)',
+    '    return v.where(v >= 0)',
+    'names = list(df.columns[1:])',
+    'categories = df.iloc[:, 0].fillna("").astype(str)',
+    'pos = np.arange(len(df))',
+    `palette = ${JSON.stringify(paletteById(style.paletteId).colors)}`,
+    `hidden = ${JSON.stringify(style.hiddenSeries ?? [])}`,
+    `rename = ${JSON.stringify(style.seriesLabels ?? {})}`,
+    `colors = ${JSON.stringify(style.seriesColors ?? {})}`,
+    'def color(name, i): return colors.get(name, palette[i % len(palette)])',
+    'def label(name): return rename.get(name, name)',
+  ].join('\n')
+  const body = {
+    'bar-line-dual': `ax2 = ax.twinx()
+if names[0] not in hidden:
+    ax.bar(pos, numeric(df.iloc[:, 1]), width=bar_width, color=color(names[0], 0), alpha=series_alpha, label=label(names[0]))
+if names[1] not in hidden:
+    ax2.plot(pos, numeric(df.iloc[:, 2]), color=color(names[1], 1), marker="o", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=label(names[1]))
+ax.set_xticks(pos, categories)
+ax2.set_ylabel(${JSON.stringify(style.y2label)})
+`,
+    'stacked-bar-total': `bottom = np.zeros(len(df))
+components = [nonnegative(df.iloc[:, i+1]) for i in range(len(names))]
+for i, name in enumerate(names):
+    if name in hidden: continue
+    vals = components[i]
+    ax.bar(pos, vals, bottom=bottom, width=bar_width, color=color(name, i), alpha=series_alpha, label=label(name))
+    bottom += vals.fillna(0).to_numpy()
+if "完整合计" not in hidden and components:
+    total = pd.concat(components, axis=1).sum(axis=1, min_count=len(components))
+    ax.plot(pos, total, color=color("完整合计", len(names)), marker="o", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=label("完整合计"))
+ax.set_xticks(pos, categories)
+`,
+    'stacked-area': `x = numeric(df.iloc[:, 0])
+order = np.argsort(x.to_numpy(), kind="stable")
+order = order[np.isfinite(x.to_numpy()[order])]
+x = x.to_numpy()[order]
+bottom = np.zeros(len(x))
+for i, name in enumerate(names):
+    if name in hidden: continue
+    v = nonnegative(df.iloc[:, i+1]).to_numpy()[order]
+    ax.fill_between(x, bottom, bottom+v, color=color(name, i), alpha=0.55*series_alpha, label=label(name))
+    bottom += np.nan_to_num(v, nan=0)
+    ax.plot(x, np.where(np.isfinite(v), bottom, np.nan), color=color(name, i), linewidth=line_width, alpha=series_alpha)
+`,
+    'observed-model': `x = numeric(df.iloc[:, 0])
+obs = numeric(df.iloc[:, 1])
+model = numeric(df.iloc[:, 2])
+order = np.argsort(x.to_numpy(), kind="stable")
+order = order[np.isfinite(x.to_numpy()[order])]
+if names[0] not in hidden:
+    ax.scatter(x, obs, color=color(names[0], 0), s=marker_size**2, alpha=series_alpha, label=label(names[0]), zorder=5)
+if names[1] not in hidden:
+    ax.plot(x.to_numpy()[order], model.to_numpy()[order], color=color(names[1], 1), linewidth=line_width, alpha=series_alpha, label=label(names[1]))
+`,
+    'parity-plot': `x, y = numeric(df.iloc[:, 0]), numeric(df.iloc[:, 1])
+valid = x.notna() & y.notna()
+x, y = x[valid], y[valid]
+low, high = (min(x.min(), y.min()), max(x.max(), y.max())) if len(x) else (0, 1)
+pad = (high-low)*0.05 or max(abs(low)*0.05, 0.05)
+low, high = low-pad, high+pad
+if names[0] not in hidden:
+    ax.scatter(x, y, color=color(names[0], 0), s=marker_size**2, alpha=series_alpha, label=label(names[0]), zorder=5)
+if "1:1 参考线" not in hidden:
+    ax.plot([low, high], [low, high], linestyle="--", color=color("1:1 参考线", 1), linewidth=line_width, alpha=series_alpha, label=label("1:1 参考线"))
+ax.set(xlim=(low, high), ylim=(low, high))
+`,
+    'pareto': `ax2 = ax.twinx()
+v = nonnegative(df.iloc[:, 1])
+ranked = pd.DataFrame({"category": categories, "value": v}).dropna().sort_values("value", ascending=False, kind="stable")
+pos = np.arange(len(ranked))
+total = ranked.value.sum()
+if names[0] not in hidden:
+    ax.bar(pos, ranked.value, width=bar_width, color=color(names[0], 0), alpha=series_alpha, label=label(names[0]))
+if "累计贡献 (%)" not in hidden:
+    cumulative = ranked.value.cumsum() / total * 100 if total > 0 else np.full(len(ranked), np.nan)
+    ax2.plot(pos, cumulative, marker="o", color=color("累计贡献 (%)", 1), linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=label("累计贡献 (%)"))
+    ax2.axhline(80, linestyle="--", color=color("累计贡献 (%)", 1), linewidth=1)
+ax.set_xticks(pos, ranked.category)
+ax2.set_ylim(0, 100)
+ax2.set_ylabel(${JSON.stringify(style.y2label)})
+`,
+  } as Partial<Record<TemplateId,string>>
+  const legend = style.showLegend ? (isDualAxisTemplate(id)
+    ? '\\nhandles, labels = ax.get_legend_handles_labels()\\nh2, l2 = ax2.get_legend_handles_labels()\\nif handles or h2: ax.legend(handles+h2, labels+l2, frameon=False)'
+    : '\\nhandles, labels = ax.get_legend_handles_labels()\\nif handles: ax.legend(frameon=False)') : ''
+  return pre + '\n' + (body[id] ?? '') + legend.replaceAll('\\n', '\n')
+}
+
 function plotBody(templateId: TemplateId, style: FigureStyle): string {
   switch (templateId) {
+    case 'bar-line-dual':
+    case 'stacked-bar-total':
+    case 'stacked-area':
+    case 'observed-model':
+    case 'parity-plot':
+    case 'pareto':
+      return combinationPython(templateId, style)
     case 'grouped-bar-error':
       return groupedBarPython(style)
     case 'multi-line-ci':

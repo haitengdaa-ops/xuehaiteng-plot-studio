@@ -13,6 +13,12 @@ export type TemplateId =
   | 'radar'
   | 'sankey'
   | 'surface-3d'
+  | 'bar-line-dual'
+  | 'stacked-bar-total'
+  | 'stacked-area'
+  | 'observed-model'
+  | 'parity-plot'
+  | 'pareto'
 
 export type CategoryId = 'paper' | 'compare' | 'distribution' | 'matrix' | 'evaluation'
 

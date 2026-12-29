@@ -27,4 +27,10 @@ export const TEMPLATE_ICONS: Record<TemplateId, typeof Activity> = {
   radar: Radar,
   sankey: GitBranch,
   'surface-3d': Hexagon,
+  'bar-line-dual': Activity,
+  'stacked-bar-total': Rows3,
+  'stacked-area': LineChart,
+  'observed-model': ChartScatter,
+  'parity-plot': ChartScatter,
+  'pareto': Sigma,
 }

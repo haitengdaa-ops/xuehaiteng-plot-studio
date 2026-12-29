@@ -111,6 +111,12 @@ const BASE_STYLE: FigureStyle = {
 export function defaultStyle(templateId: TemplateId): FigureStyle {
   const style = { ...BASE_STYLE }
   const titles: Record<TemplateId, Partial<FigureStyle>> = {
+    'bar-line-dual': { title: "柱状图 + 折线双 Y 轴", xlabel: "阶段", ylabel: "累计产量 (mL)", y2label: "CH4浓度 (%)", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
+    'stacked-bar-total': { title: "堆叠柱状图 + 合计折线", xlabel: "阶段", ylabel: "气体量 (mL)", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
+    'stacked-area': { title: "多组分堆叠面积图", xlabel: "时间 (min)", ylabel: "体积分数 (%)", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
+    'observed-model': { title: "实验散点 + 模型拟合曲线", xlabel: "时间 (min)", ylabel: "甲烷恢复率", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
+    'parity-plot': { title: "预测–实测散点 + 1:1 参考线", xlabel: "实测值", ylabel: "预测值", widthCm: 12, heightCm: 10, legendPosition: 'bottom' },
+    'pareto': { title: "Pareto 排序柱 + 累计百分比折线", xlabel: "因素", ylabel: "贡献量", y2label: "累计贡献 (%)", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
     'e-critic-heatmap': {
       title: '跨阶段统一综合指数 E 与 Fisher-Jenks 分级',
       ylabel: '综合评价指数 E',
@@ -296,6 +302,10 @@ export function applyPreset(style: FigureStyle, preset: StylePresetId): FigureSt
     spines: { ...spec.spines },
     axisLineWidth: spec.axisLineWidth,
   })
+}
+
+export function isDualAxisTemplate(id: TemplateId): boolean {
+  return id === 'dual-axis' || id === 'bar-line-dual' || id === 'pareto'
 }
 
 export function isCartesianTemplate(templateId: TemplateId): boolean {

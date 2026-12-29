@@ -20,7 +20,7 @@ import {
 } from '../charts/elementStyles'
 import { setLayoutViewport } from '../charts/layout'
 import { isPaperTemplate } from '../data/templates'
-import { defaultStyle, isCartesianTemplate } from '../theme/presets'
+import { defaultStyle, isCartesianTemplate, isDualAxisTemplate } from '../theme/presets'
 import type { EvaluationResult } from '../engine/evaluate'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 import { downloadDataUrl } from '../data/csv'
@@ -98,7 +98,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
               ? buildMcWinrateOption(evaluation, winrate, style, sampleCount)
               : buildOption(templateId, sheet, style)
     const withAxes = isCartesianTemplate(templateId)
-      ? applyCartesianAxes(built, style, templateId === 'dual-axis')
+      ? applyCartesianAxes(built, style, isDualAxisTemplate(templateId))
       : built
     const styled = applySeriesPresentation(applyGraphicStyles(applyElementStyles(withAxes, style), style), style, sheet)
     if (!formatSession) return styled

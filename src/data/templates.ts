@@ -20,6 +20,12 @@ export const CATEGORIES: { id: CategoryId | 'all'; name: string }[] = [
 ]
 
 export const TEMPLATES: TemplateMeta[] = [
+  { id: 'bar-line-dual', name: "柱状图 + 折线双 Y 轴", category: 'compare', categoryName: '比较与趋势', summary: "不同单位的柱状量与连续响应折线；左轴柱、右轴线。", engine: 'echarts' },
+  { id: 'stacked-bar-total', name: "堆叠柱状图 + 合计折线", category: 'compare', categoryName: '比较与趋势', summary: "多组分非负值堆叠，叠加各类别的完整合计曲线。", engine: 'echarts' },
+  { id: 'stacked-area', name: "多组分堆叠面积图", category: 'compare', categoryName: '比较与趋势', summary: "展示同单位非负组分随实际数值时间的占比及总量演变。", engine: 'echarts' },
+  { id: 'observed-model', name: "实验散点 + 模型拟合曲线", category: 'compare', categoryName: '比较与趋势', summary: "导入真实时间、观测与计算值，散点和预测折线叠加；不自动拟合。", engine: 'echarts' },
+  { id: 'parity-plot', name: "预测–实测散点 + 1:1 参考线", category: 'matrix', categoryName: '矩阵与关联', summary: "同尺度的预测与实测对比，自动生成 1:1 基准线。", engine: 'echarts' },
+  { id: 'pareto', name: "Pareto 排序柱 + 累计百分比折线", category: 'evaluation', categoryName: '评价、流向与三维', summary: "按非负贡献降序排列，右轴累计百分比及 80% 参考线。", engine: 'echarts' },
   {
     id: 'e-critic-heatmap',
     name: 'E-CRITIC-TOPSIS 综合指数热力图',
@@ -158,6 +164,12 @@ export const DEFAULT_SHEETS: Record<
   Exclude<TemplateId, 'e-critic-heatmap' | 'stage-mean-decay' | 'critic-weights' | 'mc-winrate'>,
   Sheet
 > = {
+  'bar-line-dual': { columns: ["阶段","累计产量 (mL)","CH4浓度 (%)"], rows: [["S1","12","78"],["S2","26","61"],["S3","43","40"],["S4","55","25"]] },
+  'stacked-bar-total': { columns: ["阶段","CH4","N2"], rows: [["S1","32","8"],["S2","28","18"],["S3","19","27"],["S4","12","40"]] },
+  'stacked-area': { columns: ["时间 (min)","CH4","N2"], rows: [["0","80","20"],["10","72","28"],["30","55","45"],["60","36","64"],["120","18","82"]] },
+  'observed-model': { columns: ["时间 (min)","实验恢复率","模型恢复率"], rows: [["0","0","0"],["10","0.14","0.13"],["30","0.32","0.34"],["60","0.53","0.51"],["120","0.77","0.75"],["240","0.91","0.92"]] },
+  'parity-plot': { columns: ["实测值","预测值"], rows: [["0.12","0.13"],["0.28","0.25"],["0.42","0.44"],["0.59","0.56"],["0.76","0.79"],["0.91","0.89"]] },
+  'pareto': { columns: ["因素","贡献量"], rows: [["因素 A","46"],["因素 B","24"],["因素 C","15"],["因素 D","9"],["因素 E","6"]] },
   'grouped-bar-error': {
     columns: ['注气模式', '对照组', '对照组SD', '实验组', '实验组SD', '显著性'],
     rows: [
