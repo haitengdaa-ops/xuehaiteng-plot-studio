@@ -61,14 +61,15 @@ export function evaluatePaper(stages: PaperStage[]): EvaluationResult {
     })
   })
 
-  const profitBreaks = profit.length >= 3 ? fisherJenks1d(profit, 3) : null
-  const lossBreaks = loss.length >= 2 ? fisherJenks1d(loss, 2) : null
-  const tProfitLow = profitBreaks?.cutoffs[0] ?? 0.4271
-  const tProfitHigh = profitBreaks?.cutoffs[1] ?? 0.574
-  const tLoss = lossBreaks?.cutoffs[0] ?? 0.34
+  const profitBreaks = new Set(profit).size >= 3 ? fisherJenks1d(profit, 3) : null
+  const lossBreaks = new Set(loss).size >= 2 ? fisherJenks1d(loss, 2) : null
+  // No fabricated thresholds for an underdetermined grade partition.
+  const tProfitLow = profitBreaks?.cutoffs[0] ?? NaN
+  const tProfitHigh = profitBreaks?.cutoffs[1] ?? NaN
+  const tLoss = lossBreaks?.cutoffs[0] ?? NaN
 
   const grades = evaluated.map((stage) =>
-    stage.e.map((value, index) => gradeE(value, stage.gpr[index], tProfitHigh, tProfitLow, tLoss)),
+    stage.e.map((value, index) => (stage.gpr[index]>0 ? !profitBreaks : !lossBreaks) ? '未分级' : gradeE(value, stage.gpr[index], tProfitHigh, tProfitLow, tLoss)),
   )
   const gradeCounts: Record<string, number> = { 'Ⅰ级': 0, 'Ⅱ级': 0, 'Ⅲ级': 0, 'Ⅳ级': 0, 'Ⅴ级': 0 }
   grades.flat().forEach((grade) => {
@@ -82,8 +83,8 @@ export function evaluatePaper(stages: PaperStage[]): EvaluationResult {
     tProfitLow,
     tProfitHigh,
     tLoss,
-    profitGvf: profitBreaks?.gvf ?? 1,
-    lossGvf: lossBreaks?.gvf ?? 1,
+    profitGvf: profitBreaks?.gvf ?? NaN,
+    lossGvf: lossBreaks?.gvf ?? NaN,
     profitN: profit.length,
     lossN: loss.length,
     grades,

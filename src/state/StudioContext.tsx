@@ -3,6 +3,7 @@ import { clonePaperStages, PAPER_FINGERPRINT, paperFingerprint, PRESET_WINRATE }
 import { defaultSheet, isPaperTemplate, templateById } from '../data/templates'
 import { evaluatePaper } from '../engine/evaluate'
 import { monteCarloWinrate } from '../engine/monteCarlo'
+import { economicFactor, lossScale } from '../engine/criticTopsis'
 import { clearStore, loadStore, saveStore, setStorageUser, upsertProject } from '../storage/local'
 import { loadFontDefault } from '../theme/fontDefault'
 import { clampFontSize, titleSizeOf, withFontSize } from '../theme/fonts'
@@ -156,8 +157,9 @@ export function StudioProvider({ children, username }: { children: ReactNode; us
       window.setTimeout(() => {
         setState((prev) => {
           const live: Record<string, Record<string, number>> = {}
+          const g0=lossScale(prev.stages.flatMap(stage=>stage.gpr))
           prev.stages.forEach((stage, index) => {
-            const rates = monteCarloWinrate(stage.values, prev.sampleCount, 42 + index)
+            const rates = monteCarloWinrate(stage.values, prev.sampleCount, 42 + index, stage.gpr.map(v=>economicFactor(v,g0)))
             live[stage.id] = Object.fromEntries(stage.modes.map((mode, modeIndex) => [mode, rates[modeIndex] ?? 0]))
           })
           return { ...prev, liveWinrate: live, usePresetWinrate: false, mcBusy: false }

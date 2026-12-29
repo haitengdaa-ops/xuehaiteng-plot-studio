@@ -1,6 +1,6 @@
 import { pearson, sampleStd } from './stats'
 
-export function improvedCriticWeights(matrix: number[][]): number[] {
+export function criticWeights(matrix: number[][], absoluteCorrelation = false): number[] {
   const rows = matrix.length
   const cols = matrix[0]?.length ?? 0
   if (rows === 0 || cols === 0) return []
@@ -12,17 +12,23 @@ export function improvedCriticWeights(matrix: number[][]): number[] {
   for (let j = 0; j < cols; j += 1) {
     let sum = 0
     for (let k = 0; k < cols; k += 1) {
-      const r = j === k ? 1 : pearson(columns[j], columns[k])
-      sum += 1 - Math.abs(Number.isFinite(r) ? r : 0)
+      if (j === k || sigma[k] === 0) continue
+      const r = Math.max(-1,Math.min(1,pearson(columns[j], columns[k])))
+      sum += 1 - (absoluteCorrelation ? Math.abs(r) : r)
     }
     conflict[j] = sum
   }
 
   const info = sigma.map((value, index) => value * conflict[index])
   const total = info.reduce((sum, value) => sum + value, 0)
-  if (total === 0) return Array<number>(cols).fill(1 / cols)
+  if (total <= 1e-14) {
+    const active=sigma.map(s=>s>0?1:0), n=active.reduce<number>((a,b)=>a+b,0)
+    return n?active.map(v=>v/n):Array<number>(cols).fill(1/cols)
+  }
   return info.map((value) => value / total)
 }
+
+export function improvedCriticWeights(matrix: number[][]): number[] { return criticWeights(matrix,true) }
 
 export function topsisScores(matrix: number[][], weights: number[]): number[] {
   const rows = matrix.length
@@ -45,7 +51,7 @@ export function topsisScores(matrix: number[][], weights: number[]): number[] {
     const dPlus = Math.sqrt(plus)
     const dMinus = Math.sqrt(minus)
     const denom = dPlus + dMinus
-    return denom === 0 ? 0 : dMinus / denom
+    return denom === 0 ? 0.5 : dMinus / denom
   })
 }
 

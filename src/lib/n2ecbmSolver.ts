@@ -33,6 +33,9 @@ export type N2SolveInput = {
   rExp: number[]
   params: N2Params
   nx?: number
+  maxStep?: number
+  rtol?: number
+  atol?: number
 }
 
 export type N2SolveResult = {
@@ -44,6 +47,13 @@ export type N2SolveResult = {
   r2R: number
   rmse: number
   mbCh4: number
+  mbN2: number
+  acceptedSteps: number
+  rejectedSteps: number
+  initialCh4Ml: number
+  injectedN2Ml: number
+  retainedN2Ml: number
+  producedN2Ml: number
   contour: {
     tMin: number[]
     xOverL: number[]
@@ -72,7 +82,7 @@ function vanLeer(r: number): number {
   return (r + Math.abs(r)) / (1 + Math.abs(r))
 }
 
-function tvdFace(y: Float64Array, forward: boolean[]): number[] {
+export function tvdFace(y: Float64Array, forward: boolean[]): number[] {
   const face = new Array<number>(y.length - 1)
   for (let i = 0; i < y.length - 1; i += 1) {
     if (forward[i]) {
@@ -80,15 +90,16 @@ function tvdFace(y: Float64Array, forward: boolean[]): number[] {
       else {
         const denom = y[i + 1] - y[i]
         const r = Math.abs(denom) < 1e-14 ? 0 : (y[i] - y[i - 1]) / denom
-        face[i] = y[i] + 0.5 * vanLeer(r) * (y[i] - y[i - 1])
+        face[i] = y[i] + 0.5 * vanLeer(r) * denom
       }
     } else if (i === y.length - 2) face[i] = y[y.length - 1]
     else {
-      const denom = y[i + 2] - y[i + 1]
-      const r = Math.abs(denom) < 1e-14 ? 0 : (y[i + 1] - y[i]) / denom
-      face[i] = y[i + 1] - 0.5 * vanLeer(r) * (y[i + 2] - y[i + 1])
+      const denom = y[i + 1] - y[i]
+      const r = Math.abs(denom) < 1e-14 ? 0 : (y[i + 2] - y[i + 1]) / denom
+      face[i] = y[i + 1] - 0.5 * vanLeer(r) * denom
     }
-    face[i] = Math.min(1, Math.max(0, face[i]))
+    // Bound only roundoff in the reconstruction, not species inventories.
+    face[i] = Math.max(Math.min(y[i], y[i+1]), Math.min(Math.max(y[i], y[i+1]), face[i]))
   }
   return face
 }
@@ -108,7 +119,7 @@ function interp(t: number, ts: number[], values: number[]): number {
 }
 
 function rSquared(actual: number[], predicted: number[]): number {
-  const n = Math.min(actual.length, predicted.length)
+  const n = actual.length
   let mean = 0
   for (let i = 0; i < n; i += 1) mean += actual[i]
   mean /= n || 1
@@ -118,7 +129,7 @@ function rSquared(actual: number[], predicted: number[]): number {
     ssTot += (actual[i] - mean) ** 2
     ssRes += (actual[i] - predicted[i]) ** 2
   }
-  return ssTot === 0 ? 1 : 1 - ssRes / ssTot
+  return ssTot === 0 ? NaN : 1 - ssRes / ssTot
 }
 
 function rmseOf(actual: number[], predicted: number[]): number {
@@ -146,7 +157,7 @@ type Layout = {
 }
 
 function layoutOf(params: N2Params, nx: number): Layout {
-  const vDead = Math.max((params.vDeadMl / 253.32) * VG, 1e-12)
+  const vDead = params.vDeadMl * 1e-6
   const vaTot = params.fA * VG
   const vfTot = VG - vaTot - vDead
   if (vfTot <= 1e-10) throw new Error('体积分配无效：粒间空隙体积必须大于 0')
@@ -239,7 +250,6 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
   }
 
   const conduct = new Array<number>(nx - 1)
-  const forward = new Array<boolean>(nx - 1)
   const dEff = new Array<number>(nx - 1)
   const cFace = new Array<number>(nx - 1)
   for (let i = 0; i < nx - 1; i += 1) {
@@ -247,7 +257,6 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
     const mu = mixViscosity(0.5 * (yf[i] + yf[i + 1]))
     cFace[i] = pAvg / rt
     conduct[i] = (AREA * cFace[i] * K_F) / (mu * dx)
-    forward[i] = pf[i] >= pf[i + 1]
     const vDarcy = (K_F / mu) * Math.abs(pf[i] - pf[i + 1]) / dx
     dEff[i] = binaryDiffusivity(pAvg) / TAU_G + params.alphaL * (vDarcy / layout.epsF)
   }
@@ -257,24 +266,30 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
   const nd1 = Math.max(y[layout.dead + 1], 0)
   const pDead = Math.max(((nd0 + nd1) * rt) / layout.vDead, 1)
   const muOut = mixViscosity(yf[last])
-  const conductOut = pf[last] > pDead ? (AREA * ((0.5 * (pf[last] + pDead)) / rt) * K_F) / (muOut * 0.5 * dx) : 0
+  let conductOut = (AREA * ((0.5 * (pf[last] + pDead)) / rt) * K_F) / (muOut * 0.5 * dx)
 
+  const inlet = interp(t + dt / 2, tSec, fIn)
   const lower = new Array<number>(nx).fill(0)
   const diag = new Array<number>(nx).fill(0)
   const upper = new Array<number>(nx).fill(0)
   const rhsN = new Array<number>(nx)
   const scale = rt / vf
+  const pressureSolve = () => {
   for (let i = 0; i < nx; i += 1) {
     const gL = i === 0 ? 0 : conduct[i - 1]
     const gR = i === nx - 1 ? conductOut : conduct[i]
     lower[i] = i === 0 ? 0 : -dt * gL * scale
     upper[i] = i === nx - 1 ? 0 : -dt * gR * scale
     diag[i] = 1 + dt * (gL + gR) * scale
-    const fin = i === 0 ? interp(t, tSec, fIn) : 0
+    const fin = i === 0 ? inlet : 0
     const deadTerm = i === nx - 1 ? dt * conductOut * pDead : 0
     rhsN[i] = nf[i] + dt * fin + deadTerm
   }
-  const nfNew = thomas(lower, diag, upper, rhsN)
+  return thomas(lower, diag, upper, rhsN)
+  }
+  let nfNew = pressureSolve()
+  // Unidirectional outlet: solve the closed active set if the open solve reverses flow.
+  if (nfNew[last] * scale <= pDead) { conductOut = 0; nfNew = pressureSolve() }
 
   const faceFlux = new Array<number>(nx - 1)
   for (let i = 0; i < nx - 1; i += 1) faceFlux[i] = conduct[i] * ((nfNew[i] - nfNew[i + 1]) * scale)
@@ -283,7 +298,7 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
 
   for (let i = 0; i < nx; i += 1) {
     const b = i * nvar
-    const fTotL = i === 0 ? interp(t, tSec, fIn) : faceFlux[i - 1]
+    const fTotL = i === 0 ? inlet : faceFlux[i - 1]
     const fTotR = i === nx - 1 ? outCore : faceFlux[i]
     const yL = i === 0 ? 0 : yFace[i - 1]
     const yR = i === nx - 1 ? yf[last] : yFace[i]
@@ -299,30 +314,32 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
       ch4 += disp
       n2 -= disp
     }
-    const total = Math.max(ch4 + n2, 1e-18)
-    const target = Math.max(nfNew[i], 1e-18)
-    y[b] = Math.max(ch4, 0) * (target / total)
-    y[b + 1] = Math.max(n2, 0) * (target / total)
+    // Equal and opposite dispersion flux; no renormalization or inventory clipping.
+    y[b] = ch4
+    y[b + 1] = n2
 
-    const pa0 = (Math.max(y[b + 2], 0) * rt) / va
+    if (y[b] < 0 || y[b+1] < 0) return false
+    const pa0 = (y[b + 2] * rt) / va
     const pa1 = (Math.max(y[b + 3], 0) * rt) / va
     const pCell0 = (y[b] * rt) / vf
     const pCell1 = (y[b + 1] * rt) / vf
     const j0 = params.kA * (va / rt) * (pCell0 - pa0)
     const j1 = params.kA * (va / rt) * (pCell1 - pa1)
-    y[b] = Math.max(y[b] - dt * j0, 0)
-    y[b + 1] = Math.max(y[b + 1] - dt * j1, 0)
-    y[b + 2] = Math.max(y[b + 2] + dt * j0, 0)
-    y[b + 3] = Math.max(y[b + 3] + dt * j1, 0)
+    y[b] -= dt * j0
+    y[b + 1] -= dt * j1
+    y[b + 2] += dt * j0
+    y[b + 3] += dt * j1
 
+    if (y[b] < 0 || y[b+1] < 0 || y[b+2] < 0 || y[b+3] < 0) return false
     const [qeq0, qeq1] = eqAdsorption((y[b + 2] * rt) / va, (y[b + 3] * rt) / va)
     const dqa0 = params.kA * (qeq0 - y[b + 4])
     const dqa1 = params.kA * (qeq1 - y[b + 5])
-    y[b + 4] = Math.max(y[b + 4] + dt * dqa0, 0)
-    y[b + 5] = Math.max(y[b + 5] + dt * dqa1, 0)
-    y[b + 2] = Math.max(y[b + 2] - dt * (1 - params.beta) * layout.mi * dqa0, 0)
-    y[b + 3] = Math.max(y[b + 3] - dt * (1 - params.beta) * layout.mi * dqa1, 0)
+    y[b + 4] += dt * dqa0
+    y[b + 5] += dt * dqa1
+    y[b + 2] -= dt * (1 - params.beta) * layout.mi * dqa0
+    y[b + 3] -= dt * (1 - params.beta) * layout.mi * dqa1
 
+    if (y[b+2] < 0 || y[b+3] < 0 || y[b+4] < 0 || y[b+5] < 0) return false
     const dm2 = params.dMEff * params.rN2
     const stepShell = (offset: number, dm: number, qeq: number) => {
       const q = Array.from({ length: N_SHELLS }, (_, s) => y[b + offset + s])
@@ -332,119 +349,94 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
       next[0] += (dt * jInt[0]) / SHELL_W[0]
       for (let s = 1; s < N_SHELLS - 1; s += 1) next[s] += (dt * (jInt[s] - jInt[s - 1])) / SHELL_W[s]
       next[N_SHELLS - 1] += (dt * (jSurf - jInt[N_SHELLS - 2])) / SHELL_W[N_SHELLS - 1]
-      for (let s = 0; s < N_SHELLS; s += 1) y[b + offset + s] = Math.max(next[s], 0)
+      for (let s = 0; s < N_SHELLS; s += 1) y[b + offset + s] = next[s]
       return jSurf
     }
     const jSurf0 = stepShell(6, params.dMEff, qeq0)
     const jSurf1 = stepShell(6 + N_SHELLS, dm2, qeq1)
-    y[b + 2] = Math.max(y[b + 2] - dt * params.beta * layout.mi * jSurf0, 0)
-    y[b + 3] = Math.max(y[b + 3] - dt * params.beta * layout.mi * jSurf1, 0)
+    y[b + 2] -= dt * params.beta * layout.mi * jSurf0
+    y[b + 3] -= dt * params.beta * layout.mi * jSurf1
   }
 
   y[layout.dead] = nd0 + dt * outCore * yf[last]
   y[layout.dead + 1] = nd1 + dt * outCore * (1 - yf[last])
   applyBpr(y, dt, layout)
+  return y.every(value => Number.isFinite(value) && value >= 0)
 }
 
-function ch4Inventory(y: Float64Array, layout: Layout, beta: number): number {
-  let total = y[layout.dead]
+function inventory(y: Float64Array, layout: Layout, beta: number, species: 0 | 1): number {
+  let total = y[layout.dead + species]
   for (let i = 0; i < layout.nx; i += 1) {
     const b = i * layout.nvar
     let qm = 0
-    for (let s = 0; s < N_SHELLS; s += 1) qm += SHELL_W[s] * y[b + 6 + s]
-    total += y[b] + y[b + 2] + (1 - beta) * layout.mi * y[b + 4] + beta * layout.mi * qm
+    for (let s = 0; s < N_SHELLS; s += 1) qm += SHELL_W[s] * y[b + 6 + species * N_SHELLS + s]
+    total += y[b + species] + y[b + 2 + species] + (1 - beta) * layout.mi * y[b + 4 + species] + beta * layout.mi * qm
   }
   return total
 }
 
+export function validateN2Input(input: N2SolveInput): void {
+  const n=input.tMin.length, q=input.params, nx=input.nx??24
+  if(n<2||[input.qIn,input.ch4Exp,input.rExp].some(a=>a.length!==n||a.some(v=>!Number.isFinite(v)))) throw new Error('输入列长度必须一致，且全部为有限数值')
+  if(input.tMin[0]!==0||input.tMin.some((t,i)=>!Number.isFinite(t)||(i>0&&t<=input.tMin[i-1]))) throw new Error('时间必须从 0 开始严格递增')
+  if(input.qIn.some(x=>x<0)||input.ch4Exp.some(x=>x<0||x>100)||input.rExp.some(x=>x<0||x>1)) throw new Error('输入流量、浓度或恢复率超出物理范围')
+  if(!Number.isInteger(nx)||nx<2||nx>200) throw new Error('空间网格数必须为 2–200 的整数')
+  if(Object.values(q).some(x=>!Number.isFinite(x))||q.kA<0||q.dMEff<0||q.rN2<0||q.alphaL<0||q.beta<0||q.beta>1||q.fA<=0||q.fA>=1||q.vDeadMl<=0||q.fA*253.32+q.vDeadMl>=253.32||q.etaFlow<0||q.etaFlow>1) throw new Error('模型参数超出物理范围或体积分配无效')
+  for(const [key,v] of Object.entries({maxStep:input.maxStep??0.1,rtol:input.rtol??1e-3,atol:input.atol??1e-10})) if(!Number.isFinite(v)||v<=0) throw new Error(key+' 必须为正有限值')
+}
+
 export function solveN2Ecbm(input: N2SolveInput): N2SolveResult {
+  validateN2Input(input)
   const nx = input.nx ?? 24
   const layout = layoutOf(input.params, nx)
-  const tSec = input.tMin.map((value) => value * 60)
-  const fIn = input.qIn.map((value) => Math.max(value * input.params.etaFlow, 0) / (60 * VM_ML))
+  const tSec = input.tMin.map(value=>value*60)
+  const fIn = input.qIn.map(value=>value*input.params.etaFlow/(60*VM_ML))
   const y = initialState(layout)
-  const ch4Init = ch4Inventory(y, layout, input.params.beta)
-  const tEnd = tSec[tSec.length - 1]
-  let t = tSec[0]
-  let dt = 0.05
-  let maxMb = 0
-  const cumHist: { t: number; ch4: number; n2: number }[] = [{ t, ch4: 0, n2: 0 }]
-  const snapshots: { t: number; y: Float64Array }[] = [{ t, y: y.slice() }]
-
-  while (t < tEnd - 1e-9) {
-    const h = Math.min(dt, tEnd - t)
-    const before = y.slice()
-    step(t, y, h, layout, input.params, tSec, fIn)
-    const finite = y.every((value) => Number.isFinite(value))
-    const mb = finite ? Math.abs(ch4Inventory(y, layout, input.params.beta) + y[layout.cum] - ch4Init) / ch4Init : Infinity
-    if (!finite || mb > 1e-6) {
-      y.set(before)
-      dt *= 0.5
-      if (dt < 1e-4) throw new Error('模拟未能稳定收敛')
-      continue
-    }
-    t += h
-    if (mb > maxMb) maxMb = mb
-    cumHist.push({ t, ch4: y[layout.cum], n2: y[layout.cum + 1] })
-    if (t - snapshots[snapshots.length - 1].t >= 60 || t >= tEnd - 1e-9) snapshots.push({ t, y: y.slice() })
-    if (dt < 0.1) dt = Math.min(0.1, dt * 1.15)
-  }
-
-  const sampleCum = (time: number) => {
-    if (time <= cumHist[0].t) return cumHist[0]
-    for (let i = 1; i < cumHist.length; i += 1) {
-      if (cumHist[i].t >= time) {
-        const a = cumHist[i - 1]
-        const b = cumHist[i]
-        const f = (time - a.t) / (b.t - a.t || 1)
-        return { t: time, ch4: a.ch4 + (b.ch4 - a.ch4) * f, n2: a.n2 + (b.n2 - a.n2) * f }
+  const ch4Init = inventory(y,layout,input.params.beta,0)
+  const tEnd = tSec[tSec.length-1]
+  const maxStep=input.maxStep??0.1,rtol=input.rtol??1e-3,atol=input.atol??1e-10
+  let t=0,dt=Math.min(0.05,maxStep),injected=0,maxMb=0,maxMbN2=0,acceptedSteps=0,rejectedSteps=0
+  const at = new Map<number, Float64Array>()
+  const cloudTimes=[0,...Array.from({length:Math.floor(tEnd/60)},(_,i)=>(i+1)*60),tEnd]
+  const checkpoints=[...new Set([...tSec,...cloudTimes,...tSec.flatMap(time=>[Math.max(0,time-30),Math.min(tEnd,time+30)])])].sort((a,b)=>a-b)
+  at.set(0,y.slice())
+  for(const stop of checkpoints.slice(1)){
+    while(t<stop-1e-9){
+      const h=Math.min(dt,stop-t)
+      const full=y.slice(),half=y.slice()
+      const ok=step(t,full,h,layout,input.params,tSec,fIn)
+        && step(t,half,h/2,layout,input.params,tSec,fIn)
+        && step(t+h/2,half,h/2,layout,input.params,tSec,fIn)
+      // First-order split method: step doubling estimates local truncation error.
+      let err=0
+      if(ok) for(let i=0;i<y.length;i++) err=Math.max(err,Math.abs(full[i]-half[i])/(atol+rtol*Math.max(Math.abs(full[i]),Math.abs(half[i]),Math.abs(y[i]))))
+      else err=Infinity
+      const nextInjected=injected+h*interp(t+h/2,tSec,fIn)
+      const mb=ok?Math.abs(inventory(half,layout,input.params.beta,0)+half[layout.cum]-ch4Init)/ch4Init:Infinity
+      const mb2=ok?Math.abs(inventory(half,layout,input.params.beta,1)+half[layout.cum+1]-nextInjected)/Math.max(nextInjected,1e-12):Infinity
+      if(err>1||mb>1e-8||mb2>1e-8){
+        rejectedSteps++
+        dt=h*Math.max(0.2,Math.min(0.5,0.8/Math.sqrt(err||1)))
+        if(dt<1e-7)throw new Error('步长下限：非负性、双组分守恒或局部误差未满足')
+        continue
       }
+      y.set(half);t+=h;injected=nextInjected;acceptedSteps++
+      maxMb=Math.max(maxMb,mb);maxMbN2=Math.max(maxMbN2,mb2)
+      dt=Math.min(maxStep,h*Math.max(0.5,Math.min(2,0.9/Math.sqrt(Math.max(err,1e-8)))))
     }
-    return cumHist[cumHist.length - 1]
+    t=stop;at.set(stop,y.slice())
   }
-  const stateAt = (time: number) => {
-    if (time <= snapshots[0].t) return snapshots[0].y
-    for (let i = 1; i < snapshots.length; i += 1) if (snapshots[i].t >= time) return snapshots[i].y
-    return snapshots[snapshots.length - 1].y
-  }
-
-  const ch4Pct = tSec.map((time) => {
-    const state = stateAt(time)
-    const a = Math.max(state[layout.dead], 0)
-    const b = Math.max(state[layout.dead + 1], 0)
-    return (100 * a) / Math.max(a + b, 1e-30)
-  })
-  const rSim = tSec.map((time) => (sampleCum(time).ch4 * VM_ML) / MINF_ML)
-  const qMix = tSec.map((time) => {
-    const tA = Math.max(time - 30, tSec[0])
-    const tB = Math.min(time + 30, tEnd)
-    const a = sampleCum(tA)
-    const b = sampleCum(tB)
-    const dMol = b.ch4 + b.n2 - a.ch4 - a.n2
-    return (dMol * VM_ML * 60) / Math.max(tB - tA, 1e-6)
-  })
-
-  return {
-    tMin: input.tMin,
-    ch4Pct,
-    rSim,
-    qMix,
-    r2Ch4: rSquared(input.ch4Exp, ch4Pct),
-    r2R: rSquared(input.rExp, rSim),
-    rmse: rmseOf(input.ch4Exp, ch4Pct),
-    mbCh4: maxMb,
-    contour: {
-      tMin: snapshots.map((item) => item.t / 60),
-      xOverL: Array.from({ length: nx }, (_, index) => (index + 0.5) / nx),
-      pfCh4Mpa: snapshots.map((item) => Array.from({ length: nx }, (_, index) => (Math.max(item.y[index * layout.nvar], 0) * layout.rt) / layout.vf / 1e6)),
-      qmCh4: snapshots.map((item) =>
-        Array.from({ length: nx }, (_, index) => {
-          let qm = 0
-          const b = index * layout.nvar
-          for (let s = 0; s < N_SHELLS; s += 1) qm += SHELL_W[s] * item.y[b + 6 + s]
-          return qm
-        }),
-      ),
-    },
+  const snapshots=[...new Set(cloudTimes)].sort((a,b)=>a-b).map(t=>({t,y:at.get(t)!}))
+  const ch4Pct=tSec.map(time=>{const state=at.get(time)!;return 100*state[layout.dead]/Math.max(state[layout.dead]+state[layout.dead+1],1e-30)})
+  const rSim=tSec.map(time=>at.get(time)![layout.cum]*VM_ML/MINF_ML)
+  // Preserve the existing centered 60 s average definition, not instantaneous outlet flux.
+  const qMix=tSec.map(time=>{const a=Math.max(0,time-30),b=Math.min(tEnd,time+30),u=at.get(a)!,v=at.get(b)!
+    return ((v[layout.cum]+v[layout.cum+1])-(u[layout.cum]+u[layout.cum+1]))*VM_ML*60/(b-a)})
+  return { tMin:input.tMin,ch4Pct,rSim,qMix,r2Ch4:rSquared(input.ch4Exp,ch4Pct),r2R:rSquared(input.rExp,rSim),rmse:rmseOf(input.ch4Exp,ch4Pct),
+    mbCh4:maxMb,mbN2:maxMbN2,acceptedSteps,rejectedSteps,initialCh4Ml:ch4Init*VM_ML,injectedN2Ml:injected*VM_ML,
+    retainedN2Ml:inventory(y,layout,input.params.beta,1)*VM_ML,producedN2Ml:y[layout.cum+1]*VM_ML,
+    contour:{tMin:snapshots.map(item=>item.t/60),xOverL:Array.from({length:nx},(_,i)=>(i+0.5)/nx),
+      pfCh4Mpa:snapshots.map(item=>Array.from({length:nx},(_,i)=>item.y[i*layout.nvar]*layout.rt/layout.vf/1e6)),
+      qmCh4:snapshots.map(item=>Array.from({length:nx},(_,i)=>{let qm=0;for(let s=0;s<N_SHELLS;s++)qm+=SHELL_W[s]*item.y[i*layout.nvar+6+s];return qm}))}
   }
 }
