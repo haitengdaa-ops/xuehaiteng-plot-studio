@@ -343,12 +343,12 @@ export function N2EcbmPanel() {
       <div className="n2-kpi-grid" data-testid="n2-kpis">
         <article className="n2-kpi-card">
           <span>当前突破曲线 R² (CH₄%)</span>
-          <strong data-testid="n2-live-r2">{shownR2.toFixed(4)}</strong>
+          <strong data-testid="n2-live-r2">{Number.isFinite(shownR2)?shownR2.toFixed(4):'—'}</strong>
           <small>RMSE {shownRmse.toFixed(3)} pp</small>
         </article>
         <article className="n2-kpi-card">
           <span>当前采出率 R² (R)</span>
-          <strong>{shownRR.toFixed(4)}</strong>
+          <strong>{Number.isFinite(shownRR)?shownRR.toFixed(4):'—'}</strong>
           <small>工况 {CASE_LABEL[caseId]}</small>
         </article>
         <article className="n2-kpi-card">

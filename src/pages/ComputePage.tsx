@@ -21,7 +21,7 @@ const PLOT_ACTIONS: { id: TemplateId; label: string }[] = [
 ]
 
 function fmt(value: number, digits = 4): string {
-  return value.toFixed(digits)
+  return Number.isFinite(value)?value.toFixed(digits):'—'
 }
 
 export function ComputePage() {
@@ -55,7 +55,9 @@ export function ComputePage() {
       const ranked = stage.e
         .map((score, index) => ({ index, score }))
         .sort((left, right) => right.score - left.score)
-      const rankOf = new Map(ranked.map((item, rank) => [item.index, rank + 1]))
+      const rankOf = new Map<number,number>()
+      let rank=1
+      ranked.forEach((item,i)=>{if(i>0&&Math.abs(item.score-ranked[i-1].score)>1e-12)rank=i+1;rankOf.set(item.index,rank)})
       return stage.modes.map((strategy, index) => ({
         stage: stage.id,
         strategy,
@@ -86,14 +88,13 @@ export function ComputePage() {
   })
 
   const general = useMemo(
-    () =>
-      evaluateGeneral(
+    () => { try { return evaluateGeneral(
         generalRows.map((row) => row.name),
         generalIndicators,
         generalRows.map((row) => row.values),
         generalDirections,
         algorithm,
-      ),
+      ) } catch { return {weights:[],ranks:[]} } },
     [algorithm, generalDirections, generalIndicators, generalRows],
   )
 
@@ -239,6 +240,7 @@ export function ComputePage() {
               >
                 {studio.mcBusy ? '正在计算…' : '重新计算'}
               </button>
+              <span className="inspector-hint">{studio.usePresetWinrate?'论文历史预设胜率（非本次重算）':'当前经济约束 E 胜率'}</span>
               <label className="compute-select">
                 蒙特卡洛
                 <select
@@ -510,6 +512,7 @@ export function ComputePage() {
             </div>
           </section>
 
+          {!general.weights.length && <p className="auth-error">请检查评价矩阵是否为空、包含非有限数或列数不一致。</p>}
           <section className="compute-panel" data-testid="general-weights">
             <h2>指标权重</h2>
             <div className="table-scroll">

@@ -340,9 +340,9 @@ ax.axvspan(0.5, 2.5, color="#FDE0C2", alpha=0.55, zorder=0)
 ${graphicDefaults(style)}
 ax.plot(stages, emax, marker="s", linestyle="--", color="#2B8CBE", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段最优模式 Emax")
 ax.plot(stages, means, marker="o", color="#084081", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段均值")
-ax.axhline(${evaluation.tProfitHigh}, color="#1B7837", linestyle=":", label=${JSON.stringify(`Ⅰ/Ⅱ级 (${evaluation.tProfitHigh.toFixed(4)})`)})
-ax.axhline(${evaluation.tProfitLow}, color="#D95F02", linestyle="--", label=${JSON.stringify(`Ⅱ/Ⅲ级 (${evaluation.tProfitLow.toFixed(4)})`)})
-ax.axhline(${evaluation.tLoss}, color="#B2182B", linestyle="--", label=${JSON.stringify(`Ⅳ/Ⅴ级 (${evaluation.tLoss.toFixed(4)})`)})
+${Number.isFinite(evaluation.tProfitHigh) ? `ax.axhline(${evaluation.tProfitHigh}, color="#1B7837", linestyle=":", label=${JSON.stringify("Ⅰ/Ⅱ级 ("+evaluation.tProfitHigh.toFixed(4)+")")})` : "# Undefined classification threshold omitted"}
+${Number.isFinite(evaluation.tProfitLow) ? `ax.axhline(${evaluation.tProfitLow}, color="#D95F02", linestyle="--", label=${JSON.stringify("Ⅱ/Ⅲ级 ("+evaluation.tProfitLow.toFixed(4)+")")})` : "# Undefined classification threshold omitted"}
+${Number.isFinite(evaluation.tLoss) ? `ax.axhline(${evaluation.tLoss}, color="#B2182B", linestyle="--", label=${JSON.stringify("Ⅳ/Ⅴ级 ("+evaluation.tLoss.toFixed(4)+")")})` : "# Undefined classification threshold omitted"}
 ax.axhline(${evaluation.t0Mean}, color="#636363", linestyle=":", label=${JSON.stringify(`T0 均值 (${evaluation.t0Mean.toFixed(3)})`)})
 ax.set_ylim(0, 0.9)
 ax.set_yticks([0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90])

@@ -216,25 +216,6 @@ function thomas(lower: number[], diag: number[], upper: number[], rhs: number[])
   return x
 }
 
-function applyBpr(y: Float64Array, dt: number, layout: Layout): number {
-  const nd0 = Math.max(y[layout.dead], 0)
-  const nd1 = Math.max(y[layout.dead + 1], 0)
-  const total = nd0 + nd1
-  if (total <= 0) return 0
-  const pressure = (total * layout.rt) / layout.vDead
-  if (pressure <= P0) return 0
-  const y4 = nd0 / total
-  const cAvg = (0.5 * (pressure + P0)) / layout.rt
-  const conductance = layout.kBpr * cAvg
-  const nextTotal = (total + dt * conductance * P0) / (1 + (dt * conductance * layout.rt) / layout.vDead)
-  const out = Math.max(total - nextTotal, 0)
-  y[layout.dead] = nextTotal * y4
-  y[layout.dead + 1] = nextTotal * (1 - y4)
-  y[layout.cum] += out * y4
-  y[layout.cum + 1] += out * (1 - y4)
-  return out
-}
-
 function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2Params, tSec: number[], fIn: number[]) {
   const { nx, nvar, rt, vf, va, dx } = layout
   const yf = new Float64Array(nx)
@@ -266,35 +247,43 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
   const nd1 = Math.max(y[layout.dead + 1], 0)
   const pDead = Math.max(((nd0 + nd1) * rt) / layout.vDead, 1)
   const muOut = mixViscosity(yf[last])
-  let conductOut = (AREA * ((0.5 * (pf[last] + pDead)) / rt) * K_F) / (muOut * 0.5 * dx)
-
-  const inlet = interp(t + dt / 2, tSec, fIn)
-  const lower = new Array<number>(nx).fill(0)
-  const diag = new Array<number>(nx).fill(0)
-  const upper = new Array<number>(nx).fill(0)
-  const rhsN = new Array<number>(nx)
-  const scale = rt / vf
-  const pressureSolve = () => {
-  for (let i = 0; i < nx; i += 1) {
-    const gL = i === 0 ? 0 : conduct[i - 1]
-    const gR = i === nx - 1 ? conductOut : conduct[i]
-    lower[i] = i === 0 ? 0 : -dt * gL * scale
-    upper[i] = i === nx - 1 ? 0 : -dt * gR * scale
-    diag[i] = 1 + dt * (gL + gR) * scale
-    const fin = i === 0 ? inlet : 0
-    const deadTerm = i === nx - 1 ? dt * conductOut * pDead : 0
-    rhsN[i] = nf[i] + dt * fin + deadTerm
+  const conductOut = (AREA * ((0.5 * (pf[last] + pDead)) / rt) * K_F) / (muOut * 0.5 * dx)
+  const conductBpr = layout.kBpr * (0.5 * (pDead + P0)) / rt
+  const inlet = interp(t + dt / 2,tSec,fIn)
+  // Coupled implicit pressure solve: bed + dead volume. Enumerate both check-valve states.
+  // Coefficients frozen at the beginning of the substep; all face fluxes use the same solution.
+  const pressureSolve = (openCore: boolean, openBpr: boolean) => {
+    const n=nx+1
+    const lower=new Array<number>(n).fill(0),diag=new Array<number>(n).fill(0),upper=new Array<number>(n).fill(0),rhs=new Array<number>(n).fill(0)
+    for(let i=0;i<n;i++){
+      const gl=i===0?0:i===nx?(openCore?conductOut:0):conduct[i-1]
+      const gr=i===nx?(openBpr?conductBpr:0):i===last?(openCore?conductOut:0):conduct[i]
+      lower[i]=-dt*gl
+      upper[i]=i===nx?0:-dt*gr
+      diag[i]=(i===nx?layout.vDead:vf)/rt+dt*(gl+gr)
+      rhs[i]=(i===nx?nd0+nd1:nf[i])+(i===0?dt*inlet:0)+(i===nx?dt*gr*P0:0)
+    }
+    return thomas(lower,diag,upper,rhs)
   }
-  return thomas(lower, diag, upper, rhsN)
+  let pressure: number[] = []
+  let outCore=0,outBpr=0
+  // Start with the previous active set, then try the remaining possibilities.
+  const coreWasOpen=pf[last]>pDead,bprWasOpen=pDead>P0
+  for(const [oc,ob] of [[coreWasOpen,bprWasOpen],[!coreWasOpen,bprWasOpen],[coreWasOpen,!bprWasOpen],[!coreWasOpen,!bprWasOpen]]){
+    const trial=pressureSolve(oc,ob)
+    const dc=trial[last]-trial[nx],db=trial[nx]-P0
+    const tolerance=1e-7 // Pa; only to accommodate floating-point pressure equality.
+    if((oc?dc>=-tolerance:dc<=tolerance)&&(ob?db>=-tolerance:db<=tolerance)){
+      pressure=trial
+      outCore=oc?Math.max(0,conductOut*dc):0
+      outBpr=ob?Math.max(0,conductBpr*db):0
+      break
+    }
   }
-  let nfNew = pressureSolve()
-  // Unidirectional outlet: solve the closed active set if the open solve reverses flow.
-  if (nfNew[last] * scale <= pDead) { conductOut = 0; nfNew = pressureSolve() }
-
-  const faceFlux = new Array<number>(nx - 1)
-  for (let i = 0; i < nx - 1; i += 1) faceFlux[i] = conduct[i] * ((nfNew[i] - nfNew[i + 1]) * scale)
-  const yFace = tvdFace(yf, faceFlux.map((value) => value >= 0))
-  const outCore = Math.max(conductOut * (nfNew[last] * scale - pDead), 0)
+  if(!pressure.length||pressure.some(v=>!Number.isFinite(v)||v<=0))return false
+  const faceFlux=conduct.map((g,i)=>g*(pressure[i]-pressure[i+1]))
+  const yFace=tvdFace(yf,faceFlux.map(v=>v>=0))
+  const deadFraction=nd0/Math.max(nd0+nd1,1e-30)
 
   for (let i = 0; i < nx; i += 1) {
     const b = i * nvar
@@ -319,16 +308,11 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
     y[b + 1] = n2
 
     if (y[b] < 0 || y[b+1] < 0) return false
-    const pa0 = (y[b + 2] * rt) / va
-    const pa1 = (Math.max(y[b + 3], 0) * rt) / va
-    const pCell0 = (y[b] * rt) / vf
-    const pCell1 = (y[b + 1] * rt) / vf
-    const j0 = params.kA * (va / rt) * (pCell0 - pa0)
-    const j1 = params.kA * (va / rt) * (pCell1 - pa1)
-    y[b] -= dt * j0
-    y[b + 1] -= dt * j1
-    y[b + 2] += dt * j0
-    y[b + 3] += dt * j1
+    // Exact conservative exchange of the two free gas inventories for each species.
+    const ratio=va/vf,relax=-Math.expm1(-params.kA*(1+ratio)*dt)/(1+ratio)
+    const transfer0=(ratio*y[b]-y[b+2])*relax,transfer1=(ratio*y[b+1]-y[b+3])*relax
+    y[b]-=transfer0; y[b+2]+=transfer0
+    y[b+1]-=transfer1; y[b+3]+=transfer1
 
     if (y[b] < 0 || y[b+1] < 0 || y[b+2] < 0 || y[b+3] < 0) return false
     const [qeq0, qeq1] = eqAdsorption((y[b + 2] * rt) / va, (y[b + 3] * rt) / va)
@@ -358,9 +342,10 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
     y[b + 3] -= dt * params.beta * layout.mi * jSurf1
   }
 
-  y[layout.dead] = nd0 + dt * outCore * yf[last]
-  y[layout.dead + 1] = nd1 + dt * outCore * (1 - yf[last])
-  applyBpr(y, dt, layout)
+  y[layout.dead] = nd0 + dt * (outCore * yf[last]-outBpr*deadFraction)
+  y[layout.dead + 1] = nd1 + dt * (outCore * (1-yf[last])-outBpr*(1-deadFraction))
+  y[layout.cum] += dt*outBpr*deadFraction
+  y[layout.cum+1] += dt*outBpr*(1-deadFraction)
   return y.every(value => Number.isFinite(value) && value >= 0)
 }
 

@@ -110,8 +110,12 @@ export function StudioProvider({ children, username }: { children: ReactNode; us
       return PRESET_WINRATE
     }
     if (state.liveWinrate) return state.liveWinrate
-    return PRESET_WINRATE
-  }, [state.liveWinrate, state.stages, state.usePresetWinrate])
+    const g0=lossScale(state.stages.flatMap(stage=>stage.gpr))
+    return Object.fromEntries(state.stages.map((stage,index)=>{
+      const rates=monteCarloWinrate(stage.values,state.sampleCount,42+index,stage.gpr.map(v=>economicFactor(v,g0)))
+      return [stage.id,Object.fromEntries(stage.modes.map((mode,i)=>[mode,rates[i]??0]))]
+    }))
+  }, [state.liveWinrate, state.stages, state.usePresetWinrate,state.sampleCount])
 
   useEffect(() => {
     const current = snapshotOf(state, templateById(state.templateId).name)
@@ -143,14 +147,14 @@ export function StudioProvider({ children, username }: { children: ReactNode; us
         ...prev,
         stages,
         usePresetWinrate: same,
-        liveWinrate: same ? null : prev.liveWinrate,
+        liveWinrate: null,
       }))
     },
     setStyle(style) {
       setState((prev) => ({ ...prev, style: normalizeStyle(style) }))
     },
     setSampleCount(count) {
-      setState((prev) => ({ ...prev, sampleCount: count }))
+      setState((prev) => ({ ...prev, sampleCount: count, liveWinrate:null, usePresetWinrate:false }))
     },
     runMonteCarlo() {
       setState((prev) => ({ ...prev, mcBusy: true }))
