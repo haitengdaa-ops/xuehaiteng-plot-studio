@@ -1,3 +1,4 @@
+import { TEMPLATES } from '../data/templates'
 import { Link, useNavigate } from 'react-router-dom'
 import { Calculator, LineChart } from 'lucide-react'
 import { useStudio } from '../state/StudioContext'
@@ -21,7 +22,7 @@ export function HomePage() {
             <LineChart size={22} />
           </span>
           <h2>科研绘图</h2>
-          <p>12 个以上独立科研模板、期刊预设、四边轴线与刻度，以及 300/600 dpi PNG、SVG 和 Python 导出。</p>
+          <p>{TEMPLATES.length} 个独立科研模板、期刊预设、四边轴线与刻度，以及 300/600 dpi PNG、SVG 和 Python 导出。</p>
           <span className="portal-action">进入绘图</span>
         </Link>
         <Link className="portal-card" to="/compute" data-testid="portal-compute">

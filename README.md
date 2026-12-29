@@ -5,7 +5,7 @@
 ## 功能清单
 
 - 模板中心、绘图工作台、科研配色实验室、技术规范与 Python 导出
-- 40 个可交互模板，覆盖论文同款、比较趋势、分布统计、矩阵关联、评价流向、三维响应面、科研组合图与高级多视图图表
+- 50 个可交互模板，覆盖论文同款、比较趋势、分布统计、矩阵关联、评价流向、三维响应面、科研组合图与高级多视图图表
 - 内置第 4.4 节 E-CRITIC-TOPSIS 真实标准化数据
 - 前端实时计算改进 CRITIC、TOPSIS、经济约束因子、Fisher-Jenks 自然断点、GVF 与蒙特卡洛胜率
 - 可编辑表格：改数、增删行列、粘贴 Excel 的 CSV/TSV、上传 CSV/XLSX、下载示例 CSV
@@ -112,3 +112,21 @@ npm run preview
 - **百分比堆叠柱 + 100% 参考线**：对各行全部有效非负分量按行总量归一化，缺失或零总量不绘制。 列：阶段 | A | B | C。
 
 公开参考（独立实现）：[RainCloudPlots](https://github.com/RainCloudPlots/RainCloudPlots)、[Vega-Lite multi-view](https://vega.github.io/vega-lite/docs/composition.html)、[Marginal Histograms](https://vega.github.io/vega-lite/examples/concat_marginal_histograms.html)、[Matplotlib violin](https://matplotlib.org/stable/gallery/statistics/boxplot_vs_violin.html)。
+
+
+## 科研进阶图库：50 种模板
+
+新增十种图表。所有默认数据均为演示数据；Sobol 区间、曲面与实验测点必须由用户输入，不自动进行反演或敏感性计算。PCA 采用共同完整样本标准化与对称 Jacobi 特征分解；载荷箭头统一缩放。三元图只表达组成。断轴仅针对明显空档，矢量场采用网格色块、不做插值或流线积分。散点矩阵限制前四个变量。新 Plotly 图提供 HTML 复现脚本，PNG/SVG 需 Kaleido，WebGL 的 SVG 包含栅格图层。
+
+- 散点矩阵 + 对角直方图：最多四个数值变量，非对角配对散点，对角频数直方图。 数据列：压力 | 温度 | 响应
+- 三元组成图 + 等比例网格：三组分非负组成按总量归一化，重心坐标映射；不推断相边界。 数据列：CH4 | N2 | 其他
+- 三维瀑布光谱曲线：按输入阶段顺序排列多条三维曲线；X 为实际数值。 数据列：阶段 | 波数 | 强度
+- 二维等高线 + 实验测点：输入规则网格的模型值及可选实验值，叠加实验点；无自动拟合。 数据列：X | Y | 模型值 | 实验值
+- 3D 模型曲面 + 实验散点：用已计算的规则网格曲面与真实实验值对照；不自动拟合。 数据列：X | Y | 模型值 | 实验值
+- PCA 主成分双标图：共同完整样本的标准化 PCA，得分与经统一缩放的相关载荷箭头；显示解释方差。 数据列：样本 | 压力 | 温度 | 响应
+- 三角相关性矩阵：色块 + 气泡：完整样本 Pearson 相关，上三角圆面积编码 |r|，下三角颜色编码正负与强度。 数据列：压力 | 温度 | 响应
+- Sobol 一阶 / 总效应 + 区间：导入独立计算的 S1/ST 与各自区间；不从普通表格推断敏感性。 数据列：参数 | S1 | S1下限 | S1上限 | ST | ST下限 | ST上限
+- 矢量场 + 标量云图：规则网格标量色块与矢量箭头；箭头统一缩放保留相对长度，不做流线积分。 数据列：X | Y | U | V | 标量
+- 断轴柱状图（双区间）：只在正数数据出现明显中间空档时断轴，两个区间标明真实刻度及省略范围。 数据列：工况 | 值
+
+公开设计参考：[Plotly.js](https://github.com/plotly/plotly.js)、[ECharts](https://github.com/apache/echarts)、[scikit-learn PCA](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html)、[SALib](https://github.com/SALib/SALib)。独立实现，不复制示例源码。

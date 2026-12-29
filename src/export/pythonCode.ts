@@ -1,5 +1,6 @@
 import { sheetToCsv } from '../data/csv'
 import { advancedModel, isAdvancedChart } from '../charts/advancedCharts'
+import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
 import { paletteById } from '../theme/palettes'
 import {
   HEATMAP_ROW_ORDER,
@@ -470,6 +471,21 @@ export function buildPythonCode(
     return paperWinrateCode(context.winrate ?? {}, evaluation, style, context.sampleCount ?? 20000)
   }
 
+  if (isScientificPlotly(templateId)) {
+    const payload=scientificPayload(templateId,sheet,style)
+    return `# -*- coding: utf-8 -*-
+# pip install plotly kaleido  (Kaleido may require Chrome)
+import json
+import plotly.graph_objects as go
+payload = json.loads(${JSON.stringify(JSON.stringify(payload))})
+fig = go.Figure(data=payload["data"], layout=payload["layout"])
+fig.write_html("${templateId}.html")
+# WebGL traces are rasterized within vector exports.
+# fig.write_image("${templateId}.png", scale=3)
+# fig.write_image("${templateId}.svg")
+fig.show()
+`
+  }
   if (isAdvancedChart(templateId)) return advancedPython(templateId, sheet, style)
   if (templateId === 'surface-contour') return surfaceContourPython(sheet, style)
   const csv = sheetToCsv(sheet).replace(/\r/g, '')

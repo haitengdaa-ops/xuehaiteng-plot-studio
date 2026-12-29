@@ -27,8 +27,8 @@ console.log('Combination template smoke checks passed')
 
 import { ADVANCED_IDS, advancedModel } from '../src/charts/advancedCharts'
 import { buildSurfacePayload } from '../src/charts/buildOption'
-assert.equal(TEMPLATES.length,40)
-assert.equal(new Set(TEMPLATES.map(t=>t.id)).size,40)
+assert.equal(TEMPLATES.length,50)
+assert.equal(new Set(TEMPLATES.map(t=>t.id)).size,50)
 for(const id of ADVANCED_IDS){
   const sheet=defaultSheet(id),style=defaultStyle(id),model=advancedModel(id,sheet,style)
   assert.ok(model.traces.length>0,id)
@@ -41,3 +41,16 @@ for(const id of ADVANCED_IDS){
 assert.equal(buildSurfacePayload(defaultSheet('surface-contour'),defaultStyle('surface-contour'),true).data.length,2)
 assert.ok(buildPythonCode('surface-contour',defaultSheet('surface-contour'),defaultStyle('surface-contour'),[]).includes('contourf'))
 console.log('Advanced template smoke checks passed')
+
+import { SCIENTIFIC_PLOTLY_IDS, scientificPayload } from '../src/charts/scientificPlotly'
+for(const id of SCIENTIFIC_PLOTLY_IDS){
+  const sheet=defaultSheet(id),style=defaultStyle(id)
+  assert.ok(scientificPayload(id,sheet,style).data.length>=2,id)
+  assert.ok(buildPythonCode(id,sheet,style,[]).includes('go.Figure'),id)
+}
+const ternary=advancedModel('ternary-scatter',{columns:['A','B','C'],rows:[['1','0','0'],['0','1','0'],['0','0','1'],['-1','2','1']]},defaultStyle('ternary-scatter'))
+assert.deepEqual(ternary.traces.find(t=>t.name==='组成测点')?.points,[[0,0],[1,0],[.5,Math.sqrt(3)/2]])
+const pca=advancedModel('pca-biplot',{columns:['ID','A','B'],rows:[['a','1','2'],['b','2','4'],['c','3','6']]},defaultStyle('pca-biplot'))
+assert.ok(pca.panels[0].x.includes('100.0%'))
+assert.ok(pca.panels[0].y.includes('0.0%'))
+console.log('50-template gallery checks passed')

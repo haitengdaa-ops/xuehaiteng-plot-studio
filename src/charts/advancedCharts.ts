@@ -4,7 +4,7 @@ import { boxStats, gaussianKde, mean, parseNumber, pearson, sampleStd } from '..
 import { paletteById } from '../theme/palettes'
 import { legendOption, getLayoutViewport } from './layout'
 
-export const ADVANCED_IDS = ["raincloud","joint-marginal","model-residual","inset-zoom","ridge-density","cluster-heatmap","taylor-diagram","forest-interval","bland-altman","ecdf","qq-normal","waterfall-change","dumbbell","slope-graph","lollipop","control-chart","rolling-mean","step-response","normalized-stack"] as const
+export const ADVANCED_IDS = ["raincloud","joint-marginal","model-residual","inset-zoom","ridge-density","cluster-heatmap","taylor-diagram","forest-interval","bland-altman","ecdf","qq-normal","waterfall-change","dumbbell","slope-graph","lollipop","control-chart","rolling-mean","step-response","normalized-stack","scatter-matrix","ternary-scatter","pca-biplot","correlation-triangle","sobol-intervals","vector-scalar-field","broken-axis-bars"] as const
 type AdvancedId = typeof ADVANCED_IDS[number]
 export function isAdvancedChart(id: TemplateId): id is AdvancedId { return (ADVANCED_IDS as readonly string[]).includes(id) }
 type Point = [number, number]
@@ -61,7 +61,128 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
     else {p.yticks=labels;p.ymin=-1;p.ymax=Math.max(1,labels.length)}
   }
   const horizontal=(key:string,i:number,xs:number[],y:number,dash=true)=>line(key,i,[[xs[0],y],[xs[1],y]],{dash})
-  if(id==='raincloud'){
+  if(id==='scatter-matrix'){
+    const n=Math.min(sheet.columns.length,4)
+    if(n<2)return {panels,traces,note:'至少需要两个数值列。'}
+    const columns=sequence(n).map(i=>rows.map(r=>v(r,i)).filter(finite))
+    const bounds=columns.map(extent)
+    panels.length=0
+    const cell=0.72/n, gap=0.022
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      const k=r*n+c, b=0.17+(n-1-r)*cell
+      panels.push({rect:[0.15+c*cell,b,cell-gap,cell-gap],x:r===n-1?name(c):'',y:c===0?name(r):'',xmin:bounds[c][0],xmax:bounds[c][1],...(r===c?{ymin:0}:{ymin:bounds[r][0],ymax:bounds[r][1]}),hideX:r!==n-1,hideY:c!==0})
+      if(r===c){
+        const [lo,hi]=bounds[c], count=8, w=(hi-lo)/count, freq=sequence(count).map(()=>0)
+        for(const z of columns[c])freq[Math.min(count-1,Math.max(0,Math.floor((z-lo)/w)))]++
+        poly(name(c)+' 频数',c,freq.map((z,i)=>({points:rect(lo+i*w,lo+(i+1)*w,0,z)})),{panel:k,legend:false})
+      }else scatter(name(c)+' / '+name(r),0,pairs(c,r),{panel:k,legend:false,size:0.55})
+    }
+  }else if(id==='ternary-scatter'){
+    const h=Math.sqrt(3)/2, to=(a:number,b:number,c:number):Point=>{const s=a+b+c;return [(b+0.5*c)/s,h*c/s]}
+    p.xmin=-0.12;p.xmax=1.12;p.ymin=-0.12;p.ymax=h+0.12;p.equal=true;p.hideX=true;p.hideY=true
+    line('组成边界',0,[[0,0],[1,0],[0.5,h],[0,0]],{legend:false})
+    const grid:Point[][]=[]
+    for(const q of [0.2,0.4,0.6,0.8]){
+      grid.push([to(q,1-q,0),to(q,0,1-q)],[to(1-q,q,0),to(0,q,1-q)],[to(1-q,0,q),to(0,1-q,q)])
+    }
+    line('20% 组成网格',0,segments(grid),{opacity:0.35,legend:false})
+    const pts=rows.flatMap(r=>{const a=v(r,0),b=v(r,1),c=v(r,2);return finite(a)&&finite(b)&&finite(c)&&a>=0&&b>=0&&c>=0&&a+b+c>0?[to(a,b,c)]:[]})
+    scatter('组成测点',1,pts)
+    const labels=[name(0)+'（左）',name(1)+'（右）',name(2)+'（顶）']
+    p.x=labels.join(' · ')
+  }else if(id==='pca-biplot'){
+    const n=sheet.columns.length-1
+    if(n<2||n>12)return {panels,traces,note:'需要 2–12 个数值变量。'}
+    const raw=rows.map(r=>sequence(n).map(i=>v(r,i+1))).filter(r=>r.every(finite)) as number[][]
+    if(raw.length<3)return {panels,traces,note:'至少需要 3 个共同完整样本。'}
+    const mu=sequence(n).map(i=>mean(raw.map(r=>r[i]))),sd=sequence(n).map(i=>sampleStd(raw.map(r=>r[i])))
+    if(sd.some(s=>s<=0))return {panels,traces,note:'包含零方差变量，请移除后再进行标准化 PCA。'}
+    const z=raw.map(r=>r.map((x,i)=>(x-mu[i])/sd[i]))
+    const a=sequence(n).map(i=>sequence(n).map(k=>z.reduce((s,r)=>s+r[i]*r[k],0)/(z.length-1)))
+    const eig=sequence(n).map(i=>sequence(n).map(k=>i===k?1:0) as number[])
+    // Symmetric Jacobi rotations: retain the full eigensystem, including repeated eigenvalues.
+    for(let iter=0;iter<100*n*n;iter++){
+      let u=0,w=1, largest=0
+      for(let i=0;i<n;i++)for(let k=i+1;k<n;k++)if(Math.abs(a[i][k])>largest){largest=Math.abs(a[i][k]);u=i;w=k}
+      if(largest<1e-12)break
+      const theta=0.5*Math.atan2(2*a[u][w],a[w][w]-a[u][u]),c=Math.cos(theta),s=Math.sin(theta)
+      const aa=a[u][u],bb=a[w][w],ab=a[u][w]
+      for(let k=0;k<n;k++)if(k!==u&&k!==w){const x=a[k][u],y=a[k][w];a[k][u]=a[u][k]=c*x-s*y;a[k][w]=a[w][k]=s*x+c*y}
+      a[u][u]=c*c*aa-2*s*c*ab+s*s*bb;a[w][w]=s*s*aa+2*s*c*ab+c*c*bb;a[u][w]=a[w][u]=0
+      for(let k=0;k<n;k++){const x=eig[k][u],y=eig[k][w];eig[k][u]=c*x-s*y;eig[k][w]=s*x+c*y}
+    }
+    const order=sequence(n).sort((i,k)=>a[k][k]-a[i][i]),u=order[0],w=order[1],l1=Math.max(0,a[u][u]),l2=Math.max(0,a[w][w])
+    const scores=z.map(r=>[r.reduce((s,x,i)=>s+x*eig[i][u],0),r.reduce((s,x,i)=>s+x*eig[i][w],0)] as Point)
+    const scale=Math.max(1,...scores.flatMap(q=>q.map(Math.abs)))*0.75
+    p.x='PC1 ('+(100*l1/n).toFixed(1)+'%)';p.y='PC2 ('+(100*l2/n).toFixed(1)+'%)';p.equal=true
+    const bounds=extent(scores.flatMap(q=>q));p.xmin=bounds[0];p.xmax=bounds[1];p.ymin=bounds[0];p.ymax=bounds[1]
+    scatter('样本得分',0,scores)
+    for(let i=0;i<n;i++){const x=eig[i][u]*Math.sqrt(l1)*scale,y=eig[i][w]*Math.sqrt(l2)*scale
+      const angle=Math.atan2(y,x),h=0.10*scale
+      line(name(i+1)+' 载荷 × '+scale.toFixed(2),i+1,segments([[[0,0],[x,y]],[[x-h*Math.cos(angle-.45),y-h*Math.sin(angle-.45)],[x,y],[x-h*Math.cos(angle+.45),y-h*Math.sin(angle+.45)]]]))
+    }
+  }else if(id==='correlation-triangle'){
+    const n=sheet.columns.length
+    if(n<2||n>12)return {panels,traces,note:'需要 2–12 个数值变量。'}
+    const complete=rows.map(r=>sequence(n).map(i=>v(r,i))).filter(r=>r.every(finite)) as number[][]
+    if(complete.length<2)return {panels,traces,note:'至少两个共同完整样本。'}
+    const columns=sequence(n).map(i=>complete.map(r=>r[i]))
+    if(columns.some(c=>sampleStd(c)<=0))return {panels,traces,note:'零方差变量的相关系数未定义，请移除。'}
+    category(sheet.columns,'x');category(sheet.columns,'y');p.equal=true
+    const circles:Poly[]=[],cells:Poly[]=[]
+    const rgb=(r:number)=>r>=0?'#'+[Math.round(245-190*r),Math.round(245-105*r),Math.round(245-45*r)].map(x=>x.toString(16).padStart(2,'0')).join(''):'#'+[Math.round(245-32*(-r)),Math.round(245-170*(-r)),Math.round(245-175*(-r))].map(x=>x.toString(16).padStart(2,'0')).join('')
+    for(let i=0;i<n;i++)for(let k=0;k<n;k++){
+      const r=Math.max(-1,Math.min(1,pearson(columns[i],columns[k]))),y=n-1-i
+      if(i<=k){const radius=0.44*Math.sqrt(Math.abs(r));circles.push({points:range(0,2*Math.PI,40).map(t=>[k+radius*Math.cos(t),y+radius*Math.sin(t)] as Point),color:rgb(r)})}
+      else cells.push({points:rect(k-.47,k+.47,y-.47,y+.47),color:rgb(r)})
+    }
+    p.yticks=sheet.columns.slice().reverse()
+    poly('Pearson r · 色块',0,cells,{legend:false});poly('Pearson r · 圆面积',1,circles,{legend:false})
+    panels.push({rect:[0.87,0.24,0.025,0.55],x:'',y:'r',hideX:true,xmin:0,xmax:1,ymin:-1,ymax:1})
+    poly('相关系数色标',0,sequence(40).map(i=>({points:rect(0,1,-1+i/20,-1+(i+1)/20),color:rgb(-1+(i+.5)/20)})),{panel:1,legend:false})
+  }else if(id==='sobol-intervals'){
+    category(rows.map(r=>r[0]??''),'x')
+    for(const [col,offset,idx] of [[1,-.19,0],[4,.19,1]]){
+      const bars:Poly[]=[],errors:Point[][]=[]
+      rows.forEach((r,i)=>{const y=v(r,col),lo=v(r,col+1),hi=v(r,col+2)
+        if(!finite(y)||!finite(lo)||!finite(hi)||lo>y||hi<y)return
+        const x=i+offset;bars.push({points:rect(x-.16,x+.16,Math.min(0,y),Math.max(0,y))})
+        errors.push([[x,lo],[x,hi]],[[x-.055,lo],[x+.055,lo]],[[x-.055,hi],[x+.055,hi]])
+      })
+      poly(name(col),idx,bars);line(name(col)+' 区间',idx,segments(errors),{legend:false})
+    }
+  }else if(id==='vector-scalar-field'){
+    const pts=rows.flatMap(r=>{const a=sequence(5).map(i=>v(r,i));return a.every(finite)?[a as number[]]:[]})
+    if(!pts.length)return {panels,traces,note:'需要完整 X、Y、U、V、标量。'}
+    const xs=[...new Set(pts.map(a=>a[0]))].sort((a,b)=>a-b),ys=[...new Set(pts.map(a=>a[1]))].sort((a,b)=>a-b)
+    const step=(a:number[])=>a.length>1?Math.min(...a.slice(1).map((x,i)=>x-a[i])):1
+    const dx=step(xs),dy=step(ys),lo=Math.min(...pts.map(a=>a[4])),hi=Math.max(...pts.map(a=>a[4])),max=Math.max(...pts.map(a=>Math.hypot(a[2],a[3])))
+    const scale=max>0?.72*Math.min(dx,dy)/max:0
+    p.rect=[0.12,0.17,0.70,0.66];p.equal=true
+    poly('标量场',0,pts.map(([x,y,,,s])=>({points:rect(x-dx/2,x+dx/2,y-dy/2,y+dy/2),color:hue((s-lo)/(hi-lo||1))})),{legend:false,opacity:1})
+    const arrows:Point[][]=[]
+    for(const [x,y,u,w] of pts){if(u===0&&w===0)continue;const a=Math.atan2(w,u),ex=x+u*scale,ey=y+w*scale,h=Math.min(.16*Math.min(dx,dy),.32*Math.hypot(u,w)*scale)
+      arrows.push([[x,y],[ex,ey]],[[ex-h*Math.cos(a-.55),ey-h*Math.sin(a-.55)],[ex,ey],[ex-h*Math.cos(a+.55),ey-h*Math.sin(a+.55)]])
+    }
+    line('矢量（统一比例）',1,segments(arrows),{color:'#172532'})
+    panels.push({rect:[0.87,0.24,0.025,0.52],x:'',y:name(4),hideX:true,xmin:0,xmax:1,ymin:lo,ymax:hi===lo?lo+1:hi})
+    poly('标量色标',0,sequence(32).map(i=>({points:rect(0,1,lo+(hi-lo||1)*i/32,lo+(hi-lo||1)*(i+1)/32),color:hue((i+.5)/32)})),{panel:1,legend:false,opacity:1})
+  }else if(id==='broken-axis-bars'){
+    const data=rows.flatMap(r=>{const a=v(r,1);return finite(a)&&a>=0?[{label:r[0]??'',v:a}]:[]})
+    if(!data.length)return {panels,traces,note:'需要非负数值。'}
+    const sorted=data.map(a=>a.v).sort((a,b)=>a-b),max=sorted[sorted.length-1]
+    let gap=0,k=0;for(let i=1;i<sorted.length;i++)if(sorted[i]-sorted[i-1]>gap){gap=sorted[i]-sorted[i-1];k=i}
+    category(data.map(a=>a.label),'x');p.ymin=0;p.ymax=max*1.08||1
+    const bars=data.map((a,i)=>({points:rect(i-.3,i+.3,0,a.v)}))
+    if(k>0&&sorted[k-1]>0&&gap>max*.45){
+      const lower=sorted[k-1]+gap*.09,upper=sorted[k]-gap*.09
+      p.rect=[.13,.16,.8,.30];p.ymax=lower
+      panels.push({rect:[.13,.53,.8,.30],x:'',y:'上段（断轴）',xmin:p.xmin,xmax:p.xmax,xticks:p.xticks,hideX:true,ymin:upper,ymax:max*1.08})
+      poly(name(1),0,bars.map((_,i)=>({points:rect(i-.3,i+.3,0,Math.min(data[i].v,lower))})),{legend:false})
+      poly(name(1)+' 上段',0,data.flatMap((a,i)=>a.v>=upper?[{points:rect(i-.3,i+.3,upper,a.v)}]:[]),{panel:1,legend:false})
+      p.y=style.ylabel+'（下段；省略 '+lower.toPrecision(3)+'–'+upper.toPrecision(3)+'）'
+    }else poly(name(1),0,bars,{legend:false})
+  }else if(id==='raincloud'){
     category(grouped.map(g=>g[0]),'x')
     const [lo,hi]=extent(grouped.flatMap(g=>g[1]));p.ymin=lo;p.ymax=hi
     grouped.forEach(([key,values],i)=>{
