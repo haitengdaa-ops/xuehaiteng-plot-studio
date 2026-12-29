@@ -24,3 +24,20 @@ assert.deepEqual(series[1].data,[80,100])
 const totals = buildOption('stacked-bar-total',{columns:['X','A','B'],rows:[['a','2','3'],['b','4','']]},defaultStyle('stacked-bar-total')).series as unknown as {data: unknown[]}[]
 assert.deepEqual(totals[2].data,[5,null])
 console.log('Combination template smoke checks passed')
+
+import { ADVANCED_IDS, advancedModel } from '../src/charts/advancedCharts'
+import { buildSurfacePayload } from '../src/charts/buildOption'
+assert.equal(TEMPLATES.length,40)
+assert.equal(new Set(TEMPLATES.map(t=>t.id)).size,40)
+for(const id of ADVANCED_IDS){
+  const sheet=defaultSheet(id),style=defaultStyle(id),model=advancedModel(id,sheet,style)
+  assert.ok(model.traces.length>0,id)
+  assert.ok(model.traces.every(t=>t.panel<model.panels.length),id)
+  const option=applyCartesianAxes(buildOption(id,sheet,style),style)
+  assert.ok(Array.isArray(option.series) && option.series.length>0,id)
+  if(model.panels.length>1) assert.equal((option.xAxis as unknown[]).length,model.panels.length,id)
+  assert.ok(buildPythonCode(id,sheet,style,[]).includes('Exact transformed geometry'),id)
+}
+assert.equal(buildSurfacePayload(defaultSheet('surface-contour'),defaultStyle('surface-contour'),true).data.length,2)
+assert.ok(buildPythonCode('surface-contour',defaultSheet('surface-contour'),defaultStyle('surface-contour'),[]).includes('contourf'))
+console.log('Advanced template smoke checks passed')

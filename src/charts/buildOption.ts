@@ -1,4 +1,5 @@
 import type { EChartsOption } from 'echarts'
+import { isAdvancedChart, advancedOption } from './advancedCharts'
 import {
   boxStats,
   gaussianKde,
@@ -828,6 +829,7 @@ export function buildOption(
   sheet: Sheet,
   style: FigureStyle,
 ): EChartsOption {
+  if (isAdvancedChart(templateId)) return advancedOption(templateId, sheet, style)
   switch (templateId) {
     case 'bar-line-dual':
     case 'stacked-bar-total':
@@ -859,10 +861,10 @@ export function buildOption(
   }
 }
 
-export function buildSurfacePayload(sheet: Sheet, style: FigureStyle) {
-  const x = sheet.columns.slice(1).map((name) => Number(String(name).replace(/[^\d.]/g, '')) || 0)
-  const y = sheet.rows.map((row) => parseNumber(row[0] ?? '') ?? 0)
-  const z = sheet.rows.map((row) => sheet.columns.slice(1).map((_, index) => parseNumber(row[index + 1] ?? '') ?? 0))
+export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined = false) {
+  const x = sheet.columns.slice(1).map((name) => combined ? (parseNumber(name) ?? NaN) : Number(String(name).replace(/[^\d.]/g, '')) || 0)
+  const y = sheet.rows.map((row) => parseNumber(row[0] ?? '') ?? (combined ? NaN : 0))
+  const z = sheet.rows.map((row) => sheet.columns.slice(1).map((_, index) => parseNumber(row[index + 1] ?? '') ?? (combined ? null : 0)))
   const colorscale = style.continuousColormap === 'YlGnBu' ? 'YlGnBu' : 'Viridis'
   return {
     data: [
@@ -879,6 +881,7 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle) {
         },
         contours: { z: { show: true, usecolormap: true, project: { z: true } } },
       },
+      ...(combined ? [{ type: 'contour', x, y, z, colorscale, showscale: false, contours: { coloring: 'heatmap', showlabels: true }, connectgaps: false }] : []),
     ],
     layout: {
       title: {
@@ -893,7 +896,9 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle) {
         t: (style.subtitle ? 72 : 56) + Math.max(0, style.fontSize - 12) * 2,
         b: 12 + Math.max(0, style.fontSize - 12),
       },
+      ...(combined ? { xaxis: { domain: [0.58, 0.98], title: { text: style.xlabel } }, yaxis: { domain: [0.12, 0.92], title: { text: style.ylabel } } } : {}),
       scene: {
+        ...(combined ? { domain: { x: [0, 0.46], y: [0.04, 0.98] } } : {}),
         xaxis: {
           title: { text: style.xlabel || 'X', font: { family: style.fontFamily, size: style.fontSize + 1 } },
           tickfont: { family: style.fontFamily, size: style.fontSize },

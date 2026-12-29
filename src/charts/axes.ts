@@ -78,6 +78,13 @@ export function applyCartesianAxes(option: EChartsOption, rawStyle: FigureStyle,
   const yAxes = asAxes(option.yAxis)
   if (!xAxes.length || !yAxes.length) return option
 
+  // Advanced multiview options own their grid/axis topology. Preserve all original indices.
+  if (Array.isArray(option.grid) && option.grid.length > 1) {
+    return { ...option,
+      xAxis: xAxes.map(axis => decorateAxis(axis, style, style.spines.bottom)),
+      yAxis: yAxes.map(axis => decorateAxis(axis, style, style.spines.left)),
+    } as EChartsOption
+  }
   const nextX = [decorateAxis(xAxes[0], style, style.spines.bottom)]
   if (style.spines.top) nextX.push(oppositeAxis(xAxes[0], style, 'top'))
 

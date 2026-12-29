@@ -1,4 +1,5 @@
 import { sheetToCsv } from '../data/csv'
+import { advancedModel, isAdvancedChart } from '../charts/advancedCharts'
 import { paletteById } from '../theme/palettes'
 import {
   HEATMAP_ROW_ORDER,
@@ -469,6 +470,8 @@ export function buildPythonCode(
     return paperWinrateCode(context.winrate ?? {}, evaluation, style, context.sampleCount ?? 20000)
   }
 
+  if (isAdvancedChart(templateId)) return advancedPython(templateId, sheet, style)
+  if (templateId === 'surface-contour') return surfaceContourPython(sheet, style)
   const csv = sheetToCsv(sheet).replace(/\r/g, '')
   return `${header(style)}
 import io
@@ -495,6 +498,92 @@ ${isCartesianTemplate(templateId) ? marginCode(style, templateId === 'grouped-ba
 ${placementCode(style)}
 fig.savefig("${templateId}.png", dpi=300, bbox_inches="tight")
 fig.savefig("${templateId}.svg", bbox_inches="tight")
+plt.show()
+`
+}
+
+function advancedPython(id: Parameters<typeof advancedModel>[0], sheet: Sheet, style: FigureStyle): string {
+  const model = advancedModel(id, sheet, style)
+  const settings = { title: style.title, subtitle: style.subtitle, width: style.widthCm/2.54, height: style.heightCm/2.54,
+    opacity: style.seriesOpacity/100, lineWidth: style.lineWidth, symbolSize: style.symbolSize, showGrid: style.showGrid, showLegend: style.showLegend,
+    showTitle: style.showTitle !== false, showXTicks: style.showXTicks !== false, showYTicks: style.showYTicks !== false,
+    showXName: style.showXAxisName !== false, showYName: style.showYAxisName !== false, names: style.seriesLabels ?? {}, spines: style.spines, fontSize: style.fontSize }
+  return `${header(style)}
+# Exact transformed geometry of the current data snapshot (no external data required).
+import json
+import numpy as np
+from matplotlib.patches import Polygon, Patch
+
+model = json.loads(${JSON.stringify(JSON.stringify(model))})
+cfg = json.loads(${JSON.stringify(JSON.stringify(settings))})
+fig = plt.figure(figsize=(cfg["width"], cfg["height"]))
+axes = []
+for panel in model["panels"]:
+    ax = fig.add_axes(panel["rect"], zorder=3 if panel.get("inset") else 1)
+    axes.append(ax)
+    ax.set_xlabel(panel["x"] if cfg["showXName"] else "", fontsize=cfg["fontSize"])
+    ax.set_ylabel(panel["y"] if cfg["showYName"] else "", fontsize=cfg["fontSize"])
+    if "xmin" in panel: ax.set_xlim(panel["xmin"], panel["xmax"])
+    if "ymin" in panel: ax.set_ylim(panel["ymin"], panel["ymax"])
+    if "xticks" in panel: ax.set_xticks(range(len(panel["xticks"])), panel["xticks"])
+    if "yticks" in panel: ax.set_yticks(range(len(panel["yticks"])), panel["yticks"])
+    if panel.get("equal"): ax.set_aspect("equal", adjustable="box")
+    if panel.get("hideX") or not cfg["showXTicks"]: ax.tick_params(axis="x", labelbottom=False, bottom=False)
+    if panel.get("hideY") or not cfg["showYTicks"]: ax.tick_params(axis="y", labelleft=False, left=False)
+    ax.tick_params(labelsize=cfg["fontSize"])
+    for side, visible in cfg["spines"].items(): ax.spines[side].set_visible(visible)
+    ax.grid(cfg["showGrid"], linestyle=":", alpha=0.3) if cfg["showGrid"] else ax.grid(False)
+handles, labels = [], []
+for t in model["traces"]:
+    ax = axes[t["panel"]]
+    name = cfg["names"].get(t["name"], t["name"])
+    alpha = t.get("opacity", 0.85 if t["kind"] == "polygon" else 1) * cfg["opacity"]
+    if t["kind"] == "polygon":
+        for poly in t.get("polygons", []):
+            c = poly.get("color", t["color"])
+            ax.add_patch(Polygon(poly["points"], closed=True, facecolor=c, edgecolor=c, linewidth=0.5, alpha=alpha))
+        artist = Patch(color=t["color"], alpha=alpha)
+    else:
+        pts = np.array([p if p is not None else [np.nan,np.nan] for p in t.get("points", [])], dtype=float).reshape(-1,2)
+        if t["kind"] == "line":
+            artist, = ax.plot(pts[:,0], pts[:,1], color=t["color"], alpha=alpha, linewidth=cfg["lineWidth"], linestyle="--" if t.get("dash") else "-")
+        else:
+            artist = ax.scatter(pts[:,0], pts[:,1], color=t["color"], alpha=alpha, s=(cfg["symbolSize"]*t.get("size",1))**2, marker="D" if t.get("symbol")=="diamond" else "o", zorder=5)
+    if t.get("legend",True): handles.append(artist); labels.append(name)
+if cfg["showTitle"]: fig.suptitle(cfg["title"] + ("\\n"+(model.get("note") or cfg["subtitle"]) if model.get("note") or cfg["subtitle"] else ""))
+if cfg["showLegend"] and handles: fig.legend(handles, labels, loc="lower center", ncol=min(4,len(handles)), frameon=False)
+fig.savefig("${id}.png", dpi=300, bbox_inches="tight")
+fig.savefig("${id}.svg", bbox_inches="tight")
+plt.show()
+`
+}
+
+function surfaceContourPython(sheet: Sheet, style: FigureStyle): string {
+  const csv=sheetToCsv(sheet).replace(/\\r/g,'')
+  return `${header(style)}
+import io
+import pandas as pd
+import numpy as np
+df = pd.read_csv(io.StringIO(${JSON.stringify(csv)}))
+x = np.array([float(c) for c in df.columns[1:]])
+y = pd.to_numeric(df.iloc[:,0], errors="coerce").to_numpy()
+z = df.iloc[:,1:].apply(pd.to_numeric, errors="coerce").to_numpy()
+X,Y = np.meshgrid(x,y)
+fig = plt.figure(figsize=(${style.widthCm/2.54},${style.heightCm/2.54}))
+a = fig.add_subplot(121, projection="3d")
+b = fig.add_subplot(122)
+surface = a.plot_surface(X,Y,z,cmap="viridis")
+filled = b.contourf(X,Y,z,cmap="viridis")
+b.contour(X,Y,z,colors="k",linewidths=0.5)
+for ax in (a,b):
+    ax.set_xlabel(${JSON.stringify(style.xlabel)})
+    ax.set_ylabel(${JSON.stringify(style.ylabel)})
+a.set_zlabel(${JSON.stringify(style.y2label)})
+fig.colorbar(filled, ax=b)
+fig.suptitle(${JSON.stringify(style.title)})
+fig.tight_layout()
+fig.savefig("surface-contour.png",dpi=300,bbox_inches="tight")
+fig.savefig("surface-contour.svg",bbox_inches="tight")
 plt.show()
 `
 }

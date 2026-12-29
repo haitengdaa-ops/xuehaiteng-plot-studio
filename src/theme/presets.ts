@@ -111,6 +111,26 @@ const BASE_STYLE: FigureStyle = {
 export function defaultStyle(templateId: TemplateId): FigureStyle {
   const style = { ...BASE_STYLE }
   const titles: Record<TemplateId, Partial<FigureStyle>> = {
+    'raincloud': { title: "雨云图：半小提琴 + 箱线 + 散点", xlabel: "组别", ylabel: "观测值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'joint-marginal': { title: "联合分布：散点 + 双边缘直方图", xlabel: "X", ylabel: "Y", widthCm: 17.5, heightCm: 10, legendPosition: 'bottom' },
+    'model-residual': { title: "拟合曲线 + 残差子图", xlabel: "时间 (min)", ylabel: "响应", widthCm: 17.5, heightCm: 10, legendPosition: 'bottom' },
+    'inset-zoom': { title: "主图 + 局部放大插图", xlabel: "时间 (min)", ylabel: "响应", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'ridge-density': { title: "山脊密度组合图", xlabel: "观测值", ylabel: "组别", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'cluster-heatmap': { title: "热力图 + 行层次聚类树", xlabel: "指标", ylabel: "样本", widthCm: 17.5, heightCm: 10, legendPosition: 'bottom' },
+    'taylor-diagram': { title: "Taylor 泰勒综合评价图", xlabel: "标准差 × r", ylabel: "标准差 × √(1−r²)", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'surface-contour': { title: "3D 响应曲面 + 二维等高线", xlabel: "压力 (MPa)", ylabel: "时间 (min)", y2label: '响应值', widthCm: 17.5, heightCm: 10, legendPosition: 'bottom' },
+    'forest-interval': { title: "森林图：点估计 + 区间", xlabel: "效应值", ylabel: "指标", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'bland-altman': { title: "Bland–Altman 一致性图", xlabel: "配对均值", ylabel: "A − B", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'ecdf': { title: "经验累积分布 ECDF", xlabel: "观测值", ylabel: "累积概率", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'qq-normal': { title: "正态 Q–Q 图 + 参考线", xlabel: "标准正态理论分位", ylabel: "观测值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'waterfall-change': { title: "瀑布增减贡献图", xlabel: "阶段", ylabel: "累计值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'dumbbell': { title: "哑铃图：配对比较", xlabel: "测量值", ylabel: "类别", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'slope-graph': { title: "坡度图：前后变化", xlabel: "阶段", ylabel: "测量值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'lollipop': { title: "棒棒糖图：线段 + 数值点", xlabel: "类别", ylabel: "数值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'control-chart': { title: "序列控制图 + 3σ 参考线", xlabel: "序号", ylabel: "观测值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'rolling-mean': { title: "原始序列 + 三点移动平均", xlabel: "时间", ylabel: "观测值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'step-response': { title: "阶梯输入 + 响应曲线", xlabel: "时间", ylabel: "归一化响应", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
+    'normalized-stack': { title: "百分比堆叠柱 + 100% 参考线", xlabel: "阶段", ylabel: "贡献 (%)", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
     'bar-line-dual': { title: "柱状图 + 折线双 Y 轴", xlabel: "阶段", ylabel: "累计产量 (mL)", y2label: "CH4浓度 (%)", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
     'stacked-bar-total': { title: "堆叠柱状图 + 合计折线", xlabel: "阶段", ylabel: "气体量 (mL)", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
     'stacked-area': { title: "多组分堆叠面积图", xlabel: "时间 (min)", ylabel: "体积分数 (%)", widthCm: 12, heightCm: 8, legendPosition: 'bottom' },
@@ -308,6 +328,10 @@ export function isDualAxisTemplate(id: TemplateId): boolean {
   return id === 'dual-axis' || id === 'bar-line-dual' || id === 'pareto'
 }
 
+export function isPlotlyTemplate(id: TemplateId): boolean {
+  return id === 'surface-3d' || id === 'surface-contour'
+}
+
 export function isCartesianTemplate(templateId: TemplateId): boolean {
-  return templateId !== 'radar' && templateId !== 'sankey' && templateId !== 'surface-3d'
+  return templateId !== 'radar' && templateId !== 'sankey' && !isPlotlyTemplate(templateId)
 }

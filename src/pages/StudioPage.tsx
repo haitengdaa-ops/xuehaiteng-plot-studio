@@ -91,7 +91,7 @@ export function StudioPage() {
             <button type="button" onClick={() => void figureRef.current?.exportSvg()}>
               导出 SVG
             </button>
-            {studio.templateId === 'surface-3d' && (
+            {(studio.templateId === 'surface-3d' || studio.templateId === 'surface-contour') && (
               <button type="button" onClick={() => figureRef.current?.resetView()}>
                 <RotateCcw size={13} /> 视角复位
               </button>
