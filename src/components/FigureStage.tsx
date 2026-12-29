@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import type { EChartsOption } from 'echarts'
 import { echarts, type EChartsType } from '../charts/echartsSetup'
 import { buildOption, buildSurfacePayload } from '../charts/buildOption'
+import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
 import {
   buildCriticWeightOption,
   buildMcWinrateOption,
@@ -165,7 +166,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       void import('plotly.js-dist-min').then((module) => {
         if (disposed) return
         const Plotly = module.default
-        const payload = buildSurfacePayload(sheet, style, templateId === 'surface-contour')
+        const payload = isScientificPlotly(templateId) ? scientificPayload(templateId,sheet,style) : buildSurfacePayload(sheet, style, templateId === 'surface-contour')
         void Plotly.react(node, payload.data as never, payload.layout as never, {
           responsive: true,
           displaylogo: false,

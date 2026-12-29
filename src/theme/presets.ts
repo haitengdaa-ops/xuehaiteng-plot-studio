@@ -111,6 +111,16 @@ const BASE_STYLE: FigureStyle = {
 export function defaultStyle(templateId: TemplateId): FigureStyle {
   const style = { ...BASE_STYLE }
   const titles: Record<TemplateId, Partial<FigureStyle>> = {
+    'scatter-matrix': { title: "散点矩阵 + 对角直方图", xlabel: "变量", ylabel: "变量", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: false },
+    'ternary-scatter': { title: "三元组成图 + 等比例网格", xlabel: "", ylabel: "", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
+    'spectral-waterfall-3d': { title: "三维瀑布光谱曲线", xlabel: "波数", ylabel: "阶段", y2label: "强度", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
+    'contour-observations': { title: "二维等高线 + 实验测点", xlabel: "压力", ylabel: "时间", y2label: "响应", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
+    'surface-observations': { title: "3D 模型曲面 + 实验散点", xlabel: "压力", ylabel: "时间", y2label: "响应", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
+    'pca-biplot': { title: "PCA 主成分双标图", xlabel: "PC1", ylabel: "PC2", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
+    'correlation-triangle': { title: "三角相关性矩阵：色块 + 气泡", xlabel: "变量", ylabel: "变量", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: false },
+    'sobol-intervals': { title: "Sobol 一阶 / 总效应 + 区间", xlabel: "参数", ylabel: "敏感性指数", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
+    'vector-scalar-field': { title: "矢量场 + 标量云图", xlabel: "X", ylabel: "Y", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
+    'broken-axis-bars': { title: "断轴柱状图（双区间）", xlabel: "工况", ylabel: "响应", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: false },
     'raincloud': { title: "雨云图：半小提琴 + 箱线 + 散点", xlabel: "组别", ylabel: "观测值", widthCm: 14, heightCm: 10, legendPosition: 'bottom' },
     'joint-marginal': { title: "联合分布：散点 + 双边缘直方图", xlabel: "X", ylabel: "Y", widthCm: 17.5, heightCm: 10, legendPosition: 'bottom' },
     'model-residual': { title: "拟合曲线 + 残差子图", xlabel: "时间 (min)", ylabel: "响应", widthCm: 17.5, heightCm: 10, legendPosition: 'bottom' },
@@ -329,7 +339,7 @@ export function isDualAxisTemplate(id: TemplateId): boolean {
 }
 
 export function isPlotlyTemplate(id: TemplateId): boolean {
-  return id === 'surface-3d' || id === 'surface-contour'
+  return id === 'surface-3d' || id === 'surface-contour' || id === 'spectral-waterfall-3d' || id === 'contour-observations' || id === 'surface-observations'
 }
 
 export function isCartesianTemplate(templateId: TemplateId): boolean {

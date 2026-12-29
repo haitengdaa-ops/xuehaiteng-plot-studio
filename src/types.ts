@@ -39,6 +39,16 @@ export type TemplateId =
   | 'rolling-mean'
   | 'step-response'
   | 'normalized-stack'
+  | 'scatter-matrix'
+  | 'ternary-scatter'
+  | 'spectral-waterfall-3d'
+  | 'contour-observations'
+  | 'surface-observations'
+  | 'pca-biplot'
+  | 'correlation-triangle'
+  | 'sobol-intervals'
+  | 'vector-scalar-field'
+  | 'broken-axis-bars'
 
 export type CategoryId = 'paper' | 'compare' | 'distribution' | 'matrix' | 'evaluation'
 
