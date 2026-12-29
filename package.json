@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "verify:engine": "tsx scripts/verify-engine.ts"
+    "verify:engine": "tsx scripts/verify-engine.ts",
+    "verify:combination": "tsx scripts/verify-combination.ts"
   },
   "dependencies": {
     "echarts": "^6.1.0",
