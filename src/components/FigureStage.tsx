@@ -20,7 +20,7 @@ import {
 } from '../charts/elementStyles'
 import { setLayoutViewport } from '../charts/layout'
 import { isPaperTemplate } from '../data/templates'
-import { defaultStyle, isCartesianTemplate } from '../theme/presets'
+import { defaultStyle, isCartesianTemplate, isDualAxisTemplate, isPlotlyTemplate } from '../theme/presets'
 import type { EvaluationResult } from '../engine/evaluate'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 import { downloadDataUrl } from '../data/csv'
@@ -98,7 +98,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
               ? buildMcWinrateOption(evaluation, winrate, style, sampleCount)
               : buildOption(templateId, sheet, style)
     const withAxes = isCartesianTemplate(templateId)
-      ? applyCartesianAxes(built, style, templateId === 'dual-axis')
+      ? applyCartesianAxes(built, style, isDualAxisTemplate(templateId))
       : built
     const styled = applySeriesPresentation(applyGraphicStyles(applyElementStyles(withAxes, style), style), style, sheet)
     if (!formatSession) return styled
@@ -156,7 +156,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   }, [formatSession])
 
   useEffect(() => {
-    if (templateId === 'surface-3d') {
+    if (isPlotlyTemplate(templateId)) {
       chartRef.current?.dispose()
       chartRef.current = null
       const node = plotlyRef.current
@@ -165,7 +165,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       void import('plotly.js-dist-min').then((module) => {
         if (disposed) return
         const Plotly = module.default
-        const payload = buildSurfacePayload(sheet, style)
+        const payload = buildSurfacePayload(sheet, style, templateId === 'surface-contour')
         void Plotly.react(node, payload.data as never, payload.layout as never, {
           responsive: true,
           displaylogo: false,
@@ -469,7 +469,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     async exportPng(dpi) {
       const targetW = Math.round((style.widthCm / 2.54) * dpi)
       const targetH = Math.round((style.heightCm / 2.54) * dpi)
-      if (templateId === 'surface-3d' && plotlyRef.current) {
+      if (isPlotlyTemplate(templateId) && plotlyRef.current) {
         const Plotly = (await import('plotly.js-dist-min')).default
         const url = await Plotly.toImage(plotlyRef.current, {
           format: 'png',
@@ -501,7 +501,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, url)
     },
     async exportSvg() {
-      if (templateId === 'surface-3d' && plotlyRef.current) {
+      if (isPlotlyTemplate(templateId) && plotlyRef.current) {
         const Plotly = (await import('plotly.js-dist-min')).default
         const url = await Plotly.toImage(plotlyRef.current, { format: 'svg' })
         downloadDataUrl(`xuehaiteng-${templateId}.svg`, url)
@@ -527,7 +527,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       URL.revokeObjectURL(url)
     },
     resetView() {
-      if (templateId !== 'surface-3d' || !plotlyRef.current) return
+      if (!isPlotlyTemplate(templateId) || !plotlyRef.current) return
       void import('plotly.js-dist-min').then((module) => {
         void module.default.relayout(plotlyRef.current!, {
           'scene.camera': { eye: { x: 1.5, y: 1.4, z: 1.1 } },
@@ -654,7 +654,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           正在调整：{activeTarget ? TEXT_TARGET_LABEL[activeTarget] : '图形样式'}
         </div>
       )}
-      {templateId === 'surface-3d' ? (
+      {isPlotlyTemplate(templateId) ? (
         <div ref={plotlyRef} style={{ width: '100%', height }} />
       ) : (
         <div
@@ -666,7 +666,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           style={{ width: '100%', height }}
         />
       )}
-      {legendHit && templateId !== 'surface-3d' && onStyleChange && (
+      {legendHit && !isPlotlyTemplate(templateId) && onStyleChange && (
         <div
           className={`legend-hit-overlay${legendDragging ? ' is-dragging' : ''}`}
           data-testid="legend-hit-overlay"
