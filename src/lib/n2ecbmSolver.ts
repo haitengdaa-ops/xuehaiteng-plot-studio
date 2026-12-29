@@ -285,6 +285,25 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
   const yFace=tvdFace(yf,faceFlux.map(v=>v>=0))
   const deadFraction=nd0/Math.max(nd0+nd1,1e-30)
 
+  // Backward Euler shell diffusion: q_new = base + response * q_equilibrium.
+  const shellOperator=(dm: number)=>{
+    const lower=new Array<number>(N_SHELLS).fill(0),diag=new Array<number>(N_SHELLS).fill(1),upper=new Array<number>(N_SHELLS).fill(0),rhs=new Array<number>(N_SHELLS).fill(0)
+    for(let k=0;k<N_SHELLS;k++){
+      const left=k===0?0:dt*dm*G_INT[k-1]/SHELL_W[k]
+      const right=dt*dm*(k===N_SHELLS-1?G_SURF:G_INT[k])/SHELL_W[k]
+      lower[k]=-left;diag[k]+=left+right
+      if(k<N_SHELLS-1)upper[k]=-right
+      else rhs[k]=right
+    }
+    const solve=(q: number[])=>thomas(lower,diag.slice(),upper,q)
+    return {solve,response:solve(rhs)}
+  }
+  const shell=[shellOperator(params.dMEff),shellOperator(params.dMEff*params.rN2)]
+  const macroDecay=1/(1+dt*params.kA),macroMass=(1-params.beta)*layout.mi,microMass=params.beta*layout.mi
+  const K=[rt/va/1e6/PL4,rt/va/1e6/PL2],QL=[QL4,QL2]
+  const responseMass=shell.map(op=>macroMass*(1-macroDecay)+microMass*op.response.reduce((sum,x,k)=>sum+SHELL_W[k]*x,0))
+  const c=responseMass.map((m,j)=>m*QL[j]*K[j])
+
   for (let i = 0; i < nx; i += 1) {
     const b = i * nvar
     const fTotL = i === 0 ? inlet : faceFlux[i - 1]
@@ -315,31 +334,27 @@ function step(t: number, y: Float64Array, dt: number, layout: Layout, params: N2
     y[b+1]-=transfer1; y[b+3]+=transfer1
 
     if (y[b] < 0 || y[b+1] < 0 || y[b+2] < 0 || y[b+3] < 0) return false
-    const [qeq0, qeq1] = eqAdsorption((y[b + 2] * rt) / va, (y[b + 3] * rt) / va)
-    const dqa0 = params.kA * (qeq0 - y[b + 4])
-    const dqa1 = params.kA * (qeq1 - y[b + 5])
-    y[b + 4] += dt * dqa0
-    y[b + 5] += dt * dqa1
-    y[b + 2] -= dt * (1 - params.beta) * layout.mi * dqa0
-    y[b + 3] -= dt * (1 - params.beta) * layout.mi * dqa1
-
-    if (y[b+2] < 0 || y[b+3] < 0 || y[b+4] < 0 || y[b+5] < 0) return false
-    const dm2 = params.dMEff * params.rN2
-    const stepShell = (offset: number, dm: number, qeq: number) => {
-      const q = Array.from({ length: N_SHELLS }, (_, s) => y[b + offset + s])
-      const jInt = G_INT.map((g, s) => dm * g * (q[s + 1] - q[s]))
-      const jSurf = dm * G_SURF * (qeq - q[N_SHELLS - 1])
-      const next = q.slice()
-      next[0] += (dt * jInt[0]) / SHELL_W[0]
-      for (let s = 1; s < N_SHELLS - 1; s += 1) next[s] += (dt * (jInt[s] - jInt[s - 1])) / SHELL_W[s]
-      next[N_SHELLS - 1] += (dt * (jSurf - jInt[N_SHELLS - 2])) / SHELL_W[N_SHELLS - 1]
-      for (let s = 0; s < N_SHELLS; s += 1) y[b + offset + s] = next[s]
-      return jSurf
+    // Conservative implicit competitive adsorption. D solves
+    // 1 = 1/D + sum_j K_j B_j/(D+c_j), D >= 1.
+    const previous=[0,1].map(j=>Array.from({length:N_SHELLS},(_,k)=>y[b+6+j*N_SHELLS+k]))
+    const base=previous.map((q,j)=>shell[j].solve(q))
+    const B=[0,1].map(j=>y[b+2+j]+macroMass*(1-macroDecay)*y[b+4+j]+microMass*previous[j].reduce((sum,q,k)=>sum+SHELL_W[k]*(q-base[j][k]),0))
+    if(B.some(v=>!Number.isFinite(v)||v<0))return false
+    let lo=1,hi=1+K[0]*B[0]+K[1]*B[1]
+    for(let iter=0;iter<52;iter++){
+      const mid=(lo+hi)/2
+      if(mid===lo||mid===hi)break
+      const residual=1/mid+K[0]*B[0]/(mid+c[0])+K[1]*B[1]/(mid+c[1])-1
+      if(residual>0)lo=mid
+      else hi=mid
     }
-    const jSurf0 = stepShell(6, params.dMEff, qeq0)
-    const jSurf1 = stepShell(6 + N_SHELLS, dm2, qeq1)
-    y[b + 2] -= dt * params.beta * layout.mi * jSurf0
-    y[b + 3] -= dt * params.beta * layout.mi * jSurf1
+    const D=(lo+hi)/2
+    for(let j=0;j<2;j++){
+      const gas=B[j]*D/(D+c[j]),qeq=QL[j]*K[j]*gas/D
+      y[b+2+j]=gas
+      y[b+4+j]=macroDecay*y[b+4+j]+(1-macroDecay)*qeq
+      for(let k=0;k<N_SHELLS;k++)y[b+6+j*N_SHELLS+k]=base[j][k]+shell[j].response[k]*qeq
+    }
   }
 
   y[layout.dead] = nd0 + dt * (outCore * yf[last]-outBpr*deadFraction)

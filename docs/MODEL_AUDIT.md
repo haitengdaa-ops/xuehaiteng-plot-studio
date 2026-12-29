@@ -19,3 +19,92 @@ CRITIC signed correlation vs improved absolute correlation; constant columns exc
 ## Verification scope
 
 Short tests run using the solver's JavaScript body with TypeScript annotations stripped (not a TypeScript project build). Full 300 min and grid-convergence runs are not yet verified. Physical parameter calibration, original BDF and neural training remain blocked by missing dependencies/measurements; do not deploy as validated research results.
+
+## Implicit adsorption update
+
+Shared-denominator isotherm unchanged. Macro adsorption and five shell states use backward Euler, preserving both species. With D=1+sum K_j n_a,j, n_a,j=B_j D/(D+c_j); solve the monotone scalar equation 1=1/D+sum K_j B_j/(D+c_j) by bisection. No new parameters. Short tests only: nx=6, 60 s, B1 inlet interpolated from first 4 min archive samples.
+
+```json
+[
+  {
+    "id": "constant",
+    "mb4": 1.4333135273127907e-15,
+    "mb2": 1.2223718414608598e-14,
+    "steps": 875,
+    "rej": 7,
+    "R": 0.009751936508739283,
+    "ch4": 99.99999384343371,
+    "ms": 521
+  },
+  {
+    "id": "cp",
+    "mb4": 1.2285544519823919e-15,
+    "mb2": 2.275661110893702e-15,
+    "steps": 1154,
+    "rej": 8,
+    "R": 0.10223315458566137,
+    "ch4": 98.76773290888205,
+    "ms": 626
+  },
+  {
+    "id": "sin120",
+    "mb4": 1.0237953766519933e-15,
+    "mb2": 2.58572953895447e-15,
+    "steps": 879,
+    "rej": 7,
+    "R": 0.010724784972889334,
+    "ch4": 99.99998983600334,
+    "ms": 502
+  },
+  {
+    "id": "sin100",
+    "mb4": 8.190363013215946e-16,
+    "mb2": 3.3949939822419893e-15,
+    "steps": 879,
+    "rej": 7,
+    "R": 0.010558074454251257,
+    "ch4": 99.9999906325469,
+    "ms": 474
+  },
+  {
+    "id": "sin80",
+    "mb4": 1.6380726026431892e-15,
+    "mb2": 2.1792352922897153e-15,
+    "steps": 878,
+    "rej": 7,
+    "R": 0.010399899675898546,
+    "ch4": 99.99999133084204,
+    "ms": 465
+  },
+  {
+    "id": "ld120",
+    "mb4": 8.190363013215946e-16,
+    "mb2": 4.411212931974971e-15,
+    "steps": 931,
+    "rej": 7,
+    "R": 0.019426264052811327,
+    "ch4": 99.9997321358795,
+    "ms": 480
+  },
+  {
+    "id": "ld100",
+    "mb4": 1.842831677973588e-15,
+    "mb2": 1.6563108376610354e-15,
+    "steps": 918,
+    "rej": 7,
+    "R": 0.016262112224216137,
+    "ch4": 99.99990006986482,
+    "ms": 495
+  },
+  {
+    "id": "ld80",
+    "mb4": 1.2285544519823919e-15,
+    "mb2": 1.9663338184996724e-15,
+    "steps": 901,
+    "rej": 7,
+    "R": 0.013003576325281261,
+    "ch4": 99.99997082797445,
+    "ms": 474
+  }
+]
+```
