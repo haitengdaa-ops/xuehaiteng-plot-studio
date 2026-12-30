@@ -1,6 +1,6 @@
 # 薛海腾绘图室
 
-面向学术论文与工程评价的在线科研绘图工作台。界面全中文，全部计算与绘图在浏览器端完成，无需后端或 API 密钥。
+面向学术论文与工程评价的在线科研绘图工作台。界面全中文。绘图与计算在浏览器端完成；账号、默认字体和已保存作品存放在服务器数据库中。
 
 ## 功能清单
 
@@ -12,7 +12,7 @@
 - Nature / Science / IEEE / 中文核心排版预设，以及 Nature、Science、Lancet、BMJ、Viridis、YlGnBu、灰度配色
 - 导出 PNG（300 / 600 dpi）、SVG，并生成 Matplotlib 复现代码
 - 论文同款模板可下载完整计算脚本 `e_critic_topsis_eval.py`
-- `localStorage` 保存最近项目与自定义配色
+- 服务器保存账号、默认字体、最近项目与自定义配色；主题偏好仍留在当前浏览器
 
 ## 本地开发
 
@@ -40,7 +40,7 @@ npm run preview
 
 ## 部署说明
 
-本项目是纯静态站点，构建产物位于 `dist/`。
+前端构建产物位于 `dist/`。账号接口位于 `api/`，发布时使用 Postgres（`cursor-app.json`）。本地开发由 Vite 提供同一套接口，数据写在 `.pglite/`。
 
 ### GitHub Pages
 

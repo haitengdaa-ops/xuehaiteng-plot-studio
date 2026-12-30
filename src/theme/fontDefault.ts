@@ -1,3 +1,4 @@
+import { clearCachedFontDefault, loadCachedFontDefault, saveCachedFontDefault } from '../storage/local'
 import { clampFontSize } from './fonts'
 
 export type FontDefault = {
@@ -5,30 +6,19 @@ export type FontDefault = {
   fontSize: number
 }
 
-function keyFor(username: string) {
-  return `sci-plot-font-default:${username}`
-}
-
 export function loadFontDefault(username: string): FontDefault | null {
   if (!username) return null
-  try {
-    const raw = localStorage.getItem(keyFor(username))
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as FontDefault
-    if (!parsed?.fontFamily || !Number.isFinite(parsed.fontSize)) return null
-    return { fontFamily: parsed.fontFamily, fontSize: clampFontSize(parsed.fontSize) }
-  } catch {
-    return null
-  }
+  const saved = loadCachedFontDefault()
+  if (!saved?.fontFamily || !Number.isFinite(saved.fontSize)) return null
+  return { fontFamily: saved.fontFamily, fontSize: clampFontSize(saved.fontSize) }
 }
 
 export function saveFontDefault(username: string, value: FontDefault) {
-  localStorage.setItem(
-    keyFor(username),
-    JSON.stringify({ fontFamily: value.fontFamily, fontSize: clampFontSize(value.fontSize) }),
-  )
+  if (!username) return
+  saveCachedFontDefault({ fontFamily: value.fontFamily, fontSize: clampFontSize(value.fontSize) })
 }
 
 export function clearFontDefault(username: string) {
-  localStorage.removeItem(keyFor(username))
+  if (!username) return
+  clearCachedFontDefault()
 }

@@ -87,8 +87,7 @@ export function AppShell() {
             className="logout-btn"
             data-testid="logout-btn"
             onClick={() => {
-              auth.logout()
-              navigate('/', { replace: true })
+              void auth.logout().then(() => navigate('/', { replace: true }))
             }}
           >
             退出
@@ -98,7 +97,7 @@ export function AppShell() {
       <main>
         <Outlet />
       </main>
-      <footer className="site-footer">纯浏览器运行 · 数据保存在本机 · 适用于 SCI 与中文核心期刊投稿排版</footer>
+      <footer className="site-footer">账号与已保存作品存放在服务器 · 绘图计算在浏览器完成 · 适用于 SCI 与中文核心期刊投稿排版</footer>
       {adminOpen && auth.role === 'admin' && <UserAdminModal onClose={() => setAdminOpen(false)} />}
     </div>
   )
