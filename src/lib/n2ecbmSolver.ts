@@ -177,7 +177,9 @@ function layoutOf(params: N2Params, nx: number): Layout {
     af: vfTot / L_CORE,
     mi: MC / nx,
     rt: R_GAS * T_K,
-    kBpr: (AREA * (K_F / 1.5e-5)) / (0.25 * dx),
+    // Freeze the original nx=24 reference outlet resistance during grid refinement.
+    // This is a numerical reference, not an independently measured valve length.
+    kBpr: (AREA * (K_F / 1.5e-5)) / (0.25 * (L_CORE / 24)),
   }
 }
 

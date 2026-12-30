@@ -108,3 +108,8 @@ Shared-denominator isotherm unchanged. Macro adsorption and five shell states us
   }
 ]
 ```
+
+
+## Full-horizon audit follow-up
+
+See [full-horizon report](validation/FULL_HORIZON.md) and completed metrics. BPR grid dependence corrected at nx=24 reference; draft PR remains unmerged.

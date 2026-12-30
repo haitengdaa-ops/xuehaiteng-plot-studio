@@ -23,13 +23,24 @@ assert.ok(zero.ch4Pct.every(x=>Math.abs(x-100)<1e-8))
 assert.ok(zero.rSim.every(x=>Math.abs(x)<1e-8))
 console.log('Model audit smoke checks passed')
 if(process.argv.includes('--full')){
-  // Explicit opt-in: 8 cases × 2 tracks × 3 discretizations. Record metrics, never claim convergence from R² alone.
-  for(const id of N2_CASE_IDS)for(const [track,params] of [['A',N2_PARAMS_A],['B1',N2_PARAMS_B1]] as const){
+  // Fixed outlet conductance, three axial grids and an independent temporal refinement.
+  // Optional selectors: --case=cp --track=B1. Without selectors: all 8 cases and both tracks.
+  const caseArg=process.argv.find(x=>x.startsWith('--case='))?.slice(7)
+  const trackArg=process.argv.find(x=>x.startsWith('--track='))?.slice(8)
+  if(caseArg&&!N2_CASE_IDS.some(id=>id===caseArg))throw new Error('Unknown case')
+  if(trackArg&&trackArg!=='A'&&trackArg!=='B1')throw new Error('Unknown track')
+  const gap=(x:number[],y:number[])=>Math.max(...x.map((v,i)=>Math.abs(v-y[i])))
+  const metric=(x:number[],y:number[])=>{const mean=x.reduce((a,b)=>a+b,0)/x.length;const ss=x.reduce((a,b)=>a+(b-mean)**2,0);return ss?1-x.reduce((a,b,i)=>a+(b-y[i])**2,0)/ss:null}
+  for(const id of N2_CASE_IDS.filter(id=>!caseArg||caseArg===id))for(const [track,params] of [['A',N2_PARAMS_A],['B1',N2_PARAMS_B1]] as const){
+    if(trackArg&&trackArg!==track)continue
     const s=N2_CASES[id],base={tMin:s.tMin,qIn:s.qIn,ch4Exp:s.ch4Exp,rExp:s.rExp,params}
-    const a=solveN2Ecbm({...base,nx:24,maxStep:.1,rtol:1e-3})
-    const b=solveN2Ecbm({...base,nx:24,maxStep:.05,rtol:2.5e-4})
-    const c=solveN2Ecbm({...base,nx:48,maxStep:.05,rtol:2.5e-4})
-    const gap=(x:number[],y:number[])=>Math.max(...x.map((v,i)=>Math.abs(v-y[i])))
-    console.log(JSON.stringify({id,track,r2Ch4:c.r2Ch4,r2R:c.r2R,rmse:c.rmse,mbCh4:c.mbCh4,mbN2:c.mbN2,timeGapCh4:gap(a.ch4Pct,b.ch4Pct),spaceGapCh4:gap(b.ch4Pct,c.ch4Pct),timeGapR:gap(a.rSim,b.rSim),spaceGapR:gap(b.rSim,c.rSim)}))
+    const outputs=[]
+    for(const [nx,maxStep,rtol] of [[24,.1,1e-3],[12,.1,1e-3],[48,.1,1e-3],[24,.05,2.5e-4]]){
+      const a=solveN2Ecbm({...base,nx,maxStep,rtol})
+      outputs.push(a)
+      console.log(JSON.stringify({type:'run',id,track,nx,maxStep,rtol,r2Ch4:a.r2Ch4,r2R:a.r2R,rmse:a.rmse,mbCh4:a.mbCh4,mbN2:a.mbN2,acceptedSteps:a.acceptedSteps,Rfinal:a.rSim.at(-1),ch4Pct:a.ch4Pct,rSim:a.rSim}))
+    }
+    const [a,b,c,d]=outputs
+    console.log(JSON.stringify({type:'convergence',id,track,archiveR2Ch4:metric(s.ch4Exp,track==='A'?s.ch4A:s.ch4B1),archiveR2R:metric(s.rExp,track==='A'?s.rA:s.rB1),space12to24Ch4pp:gap(b.ch4Pct,a.ch4Pct),space24to48Ch4pp:gap(a.ch4Pct,c.ch4Pct),space12to24Rpp:100*gap(b.rSim,a.rSim),space24to48Rpp:100*gap(a.rSim,c.rSim),timeGapCh4pp:gap(a.ch4Pct,d.ch4Pct),timeGapRpp:100*gap(a.rSim,d.rSim)}))
   }
 }
