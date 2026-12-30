@@ -64,8 +64,11 @@ export function readSessionToken(request: Request): string | null {
 }
 
 function cookieSecure(request: Request): boolean {
-  if (request.url.startsWith("https:")) return true;
-  return request.headers.get("x-forwarded-proto") === "https";
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (forwardedProto === "https") return true;
+  const forwarded = request.headers.get("forwarded") ?? "";
+  if (/proto=https/i.test(forwarded)) return true;
+  return request.url.startsWith("https:");
 }
 
 export function sessionCookie(token: string, request: Request): string {

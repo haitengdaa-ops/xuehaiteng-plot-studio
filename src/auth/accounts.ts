@@ -1,3 +1,5 @@
+import { apiRequest } from './apiClient'
+
 export const ADMIN_USERNAME = 'xht1204'
 
 export type AccountRole = 'admin' | 'user'
@@ -39,17 +41,7 @@ export function validatePassword(password: string): string | null {
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    credentials: 'same-origin',
-    ...init,
-    headers: {
-      ...(init?.body ? { 'content-type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  })
-  const payload = (await response.json().catch(() => ({}))) as { error?: string } & T
-  if (!response.ok) throw new Error(payload.error || '请求失败')
-  return payload
+  return apiRequest<T>(path, init)
 }
 
 export function fetchAuthStatus(): Promise<AuthStatus> {

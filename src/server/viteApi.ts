@@ -10,7 +10,7 @@ import {
   handleRegister,
   handleStatus,
   handleStudio,
-} from "./handlers.ts";
+} from "./handlers";
 
 type Handler = (request: Request) => Promise<Response>;
 

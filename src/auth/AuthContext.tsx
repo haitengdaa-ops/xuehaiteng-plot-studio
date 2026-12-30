@@ -45,6 +45,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchAuthStatus()
       .then(async (status) => {
         if (cancelled) return
+        if (typeof status.adminReady !== 'boolean' || typeof status.canActivateAdmin !== 'boolean') {
+          throw new Error('账号服务返回的数据不完整')
+        }
         setAdminReady(status.adminReady)
         setCanActivateAdmin(status.canActivateAdmin)
         if (status.user && status.role) await enter(status.user, status.role)

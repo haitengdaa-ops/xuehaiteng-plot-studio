@@ -1,3 +1,4 @@
+import { apiRequest } from '../auth/apiClient'
 import { normalizeTemplateId } from '../data/templates'
 import { normalizeStyle } from '../theme/presets'
 import type { CustomPalette, ProjectSnapshot } from '../types'
@@ -41,17 +42,7 @@ function normalizeStore(parsed: Partial<StudioStore> | null | undefined): Studio
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    credentials: 'same-origin',
-    ...init,
-    headers: {
-      ...(init?.body ? { 'content-type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  })
-  const payload = (await response.json().catch(() => ({}))) as { error?: string } & T
-  if (!response.ok) throw new Error(payload.error || '请求失败')
-  return payload
+  return apiRequest<T>(path, init)
 }
 
 export async function hydrateUserData(username: string) {

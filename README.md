@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-开发服务默认地址：`http://127.0.0.1:5173`
+开发服务默认地址：`http://127.0.0.1:5174`
 
 ## 构建与类型检查
 
@@ -30,35 +30,17 @@ npm run build
 npm run verify:engine
 ```
 
-`npm run build` 会先执行 TypeScript 项目检查，再由 Vite 产出静态文件到 `dist/`。
+`npm run build` 会执行 Next.js 生产构建。构建时如果设置了 `DATABASE_URL`，会接着应用 `migrations/`。
 
 ## 预览生产构建
 
 ```bash
-npm run preview
+npm run start
 ```
 
 ## 部署说明
 
-前端构建产物位于 `dist/`。账号接口位于 `api/`，发布时使用 Postgres（`cursor-app.json`）。本地开发由 Vite 提供同一套接口，数据写在 `.pglite/`。
-
-### GitHub Pages
-
-1. 将仓库同步到 GitHub。
-2. 执行 `npm run build`。
-3. 将 `dist/` 发布到 `gh-pages` 分支，或在 Pages 设置中选择 GitHub Actions。
-4. 若使用项目站点路径，保持 `vite.config.ts` 中的 `base: './'`。`public/404.html` 用于把未知路径送回单页应用。
-
-### Vercel
-
-1. 导入仓库。
-2. Framework Preset 选择 Vite。
-3. Build Command：`npm run build`
-4. Output Directory：`dist`
-
-### 其他静态托管
-
-任意能托管静态文件的服务均可。将 `dist/` 作为站点根目录即可。
+这是 Next.js 应用。账号接口在 `app/api/`，发布时使用 Postgres（`cursor-app.json`）。服务器启动后如果数据表还不存在，会自动创建。本地开发没有 `DATABASE_URL` 时，数据写在内存中的本地数据库。不要把本仓库当作纯静态站点发布：静态托管不会运行账号接口。
 
 ## 开源技术致谢
 

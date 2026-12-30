@@ -39,7 +39,10 @@ function fail(error: unknown): Response {
   if (status === 401 || status === 403) {
     return errorResponse(error instanceof Error ? error.message : "没有权限", status);
   }
-  console.error("api error", error instanceof Error ? error.message : "unknown");
+  const message = error instanceof Error ? error.message : "";
+  console.error("api error", message || "unknown");
+  if (message.includes("DATABASE_URL is not set")) return errorResponse("账号数据库未连接", 503);
+  if (/relation .* does not exist|schema_migrations/i.test(message)) return errorResponse("账号数据表尚未就绪", 503);
   return errorResponse("服务器暂时不可用", 500);
 }
 
