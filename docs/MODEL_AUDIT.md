@@ -113,3 +113,8 @@ Shared-denominator isotherm unchanged. Macro adsorption and five shell states us
 ## Full-horizon audit follow-up
 
 See [full-horizon report](validation/FULL_HORIZON.md) and completed metrics. BPR grid dependence corrected at nx=24 reference; draft PR remains unmerged.
+
+
+## Injection-history coupling follow-up
+
+See [three-case history audit](validation/HISTORY_COUPLING.md), 33 completed diagnostic runs summarized in CSV. Baseline parameters unchanged. New findings: weak tested waveform sensitivity, opposite stage-dependent recovery bias, strong eta/rN2 response compensation. Independent flow/pressure and N2 inventory measurements still required. Draft PR remains unmerged.
