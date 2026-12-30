@@ -350,7 +350,7 @@ export function buildStageDecayOption(
                 position: 'end',
               },
             },
-          ],
+          ].filter(item=>Number.isFinite(item.yAxis)),
         },
       },
       {

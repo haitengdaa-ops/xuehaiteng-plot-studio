@@ -1,4 +1,4 @@
-import { improvedCriticWeights } from './criticTopsis'
+import { criticWeights, improvedCriticWeights } from './criticTopsis'
 
 export type IndicatorDirection = 1 | -1
 export type GeneralAlgorithm = 'e-critic' | 'entropy' | 'critic'
@@ -41,10 +41,10 @@ export function entropyWeights(matrix: number[][]): number[] {
       const p = value / total
       return sum + p * Math.log(p)
     }, 0)
-    return 1 - -k * entropy
+    return Math.max(0, 1 + k * entropy)
   })
   const sum = diversity.reduce((acc, value) => acc + value, 0)
-  if (sum === 0) return Array<number>(cols).fill(1 / cols)
+  if (sum <= 1e-14) return Array<number>(cols).fill(1 / cols)
   return diversity.map((value) => value / sum)
 }
 
@@ -87,7 +87,7 @@ export function topsisDetail(matrix: number[][], weights: number[]): { dPlus: nu
     const dPlus = Math.sqrt(plus)
     const dMinus = Math.sqrt(minus)
     const denom = dPlus + dMinus
-    return { dPlus, dMinus, closeness: denom === 0 ? 0 : dMinus / denom }
+    return { dPlus, dMinus, closeness: denom === 0 ? 0.5 : dMinus / denom }
   })
 }
 
@@ -109,16 +109,19 @@ export function evaluateGeneral(
   directions: IndicatorDirection[],
   algorithm: GeneralAlgorithm,
 ): GeneralEvalResult {
+  if (!matrix.length || !indicators.length || names.length!==matrix.length || directions.length!==indicators.length || matrix.some(row=>row.length!==indicators.length||row.some(v=>!Number.isFinite(v)))) throw new Error('评价矩阵必须完整、有限且列数一致')
   const oriented = benefitMatrix(matrix, directions)
   const entropy = entropyWeights(oriented)
   const critic = improvedCriticWeights(oriented)
   const combined = combineWeights(entropy, critic)
-  const used = algorithm === 'entropy' ? entropy : algorithm === 'critic' ? critic : combined
+  const used = algorithm === 'entropy' ? entropy : algorithm === 'critic' ? criticWeights(oriented) : combined
   const detail = topsisDetail(oriented, used)
   const order = detail
     .map((item, index) => ({ index, score: item.closeness }))
     .sort((left, right) => right.score - left.score)
-  const rankOf = new Map(order.map((item, rank) => [item.index, rank + 1]))
+  const rankOf = new Map<number,number>()
+  let rank=1
+  order.forEach((item,i)=>{if(i>0&&Math.abs(item.score-order[i-1].score)>1e-12)rank=i+1;rankOf.set(item.index,rank)})
   return {
     weights: indicators.map((name, index) => ({
       name,

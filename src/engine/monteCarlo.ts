@@ -19,10 +19,12 @@ export function monteCarloWinrate(
   matrix: number[][],
   samples = 20000,
   seed = 42,
+  economic?: number[],
 ): number[] {
   const rows = matrix.length
   const cols = matrix[0]?.length ?? 0
   if (rows === 0 || cols === 0) return []
+  if(!Number.isInteger(samples)||samples<=0||matrix.some(r=>r.length!==cols||r.some(v=>!Number.isFinite(v)))||economic&&(economic.length!==rows||economic.some(v=>!Number.isFinite(v)||v<0||v>1)))throw new Error('Monte Carlo 输入无效')
 
   const maxima = Array.from({ length: cols }, (_, col) =>
     Math.max(...matrix.map((row) => row[col])),
@@ -47,7 +49,7 @@ export function monteCarloWinrate(
     })
     const w2 = weights.map((weight) => weight * weight)
 
-    let best = -1
+    let best: number[] = []
     let bestScore = -Infinity
     for (let row = 0; row < rows; row += 1) {
       let plus = 0
@@ -57,13 +59,11 @@ export function monteCarloWinrate(
         minus += minusGap[row][col] * w2[col]
       }
       const denom = Math.sqrt(plus) + Math.sqrt(minus)
-      const score = denom === 0 ? 0 : Math.sqrt(minus) / denom
-      if (score > bestScore) {
-        bestScore = score
-        best = row
-      }
+      const score = (denom === 0 ? 0.5 : Math.sqrt(minus) / denom)*(economic?.[row]??1)
+      if(score>bestScore+1e-12){bestScore=score;best=[row]}
+      else if(Math.abs(score-bestScore)<=1e-12)best.push(row)
     }
-    if (best >= 0) wins[best] += 1
+    for(const row of best)wins[row]+=1/best.length
   }
 
   return wins.map((count) => (count / samples) * 100)

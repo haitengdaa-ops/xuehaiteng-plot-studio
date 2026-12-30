@@ -3,6 +3,7 @@ import { clonePaperStages, PAPER_FINGERPRINT, paperFingerprint, PRESET_WINRATE }
 import { defaultSheet, isPaperTemplate, templateById } from '../data/templates'
 import { evaluatePaper } from '../engine/evaluate'
 import { monteCarloWinrate } from '../engine/monteCarlo'
+import { economicFactor, lossScale } from '../engine/criticTopsis'
 import { clearStore, loadStore, saveStore, setStorageUser, upsertProject } from '../storage/local'
 import { loadFontDefault } from '../theme/fontDefault'
 import { clampFontSize, titleSizeOf, withFontSize } from '../theme/fonts'
@@ -109,8 +110,12 @@ export function StudioProvider({ children, username }: { children: ReactNode; us
       return PRESET_WINRATE
     }
     if (state.liveWinrate) return state.liveWinrate
-    return PRESET_WINRATE
-  }, [state.liveWinrate, state.stages, state.usePresetWinrate])
+    const g0=lossScale(state.stages.flatMap(stage=>stage.gpr))
+    return Object.fromEntries(state.stages.map((stage,index)=>{
+      const rates=monteCarloWinrate(stage.values,state.sampleCount,42+index,stage.gpr.map(v=>economicFactor(v,g0)))
+      return [stage.id,Object.fromEntries(stage.modes.map((mode,i)=>[mode,rates[i]??0]))]
+    }))
+  }, [state.liveWinrate, state.stages, state.usePresetWinrate,state.sampleCount])
 
   useEffect(() => {
     const current = snapshotOf(state, templateById(state.templateId).name)
@@ -142,22 +147,23 @@ export function StudioProvider({ children, username }: { children: ReactNode; us
         ...prev,
         stages,
         usePresetWinrate: same,
-        liveWinrate: same ? null : prev.liveWinrate,
+        liveWinrate: null,
       }))
     },
     setStyle(style) {
       setState((prev) => ({ ...prev, style: normalizeStyle(style) }))
     },
     setSampleCount(count) {
-      setState((prev) => ({ ...prev, sampleCount: count }))
+      setState((prev) => ({ ...prev, sampleCount: count, liveWinrate:null, usePresetWinrate:false }))
     },
     runMonteCarlo() {
       setState((prev) => ({ ...prev, mcBusy: true }))
       window.setTimeout(() => {
         setState((prev) => {
           const live: Record<string, Record<string, number>> = {}
+          const g0=lossScale(prev.stages.flatMap(stage=>stage.gpr))
           prev.stages.forEach((stage, index) => {
-            const rates = monteCarloWinrate(stage.values, prev.sampleCount, 42 + index)
+            const rates = monteCarloWinrate(stage.values, prev.sampleCount, 42 + index, stage.gpr.map(v=>economicFactor(v,g0)))
             live[stage.id] = Object.fromEntries(stage.modes.map((mode, modeIndex) => [mode, rates[modeIndex] ?? 0]))
           })
           return { ...prev, liveWinrate: live, usePresetWinrate: false, mcBusy: false }

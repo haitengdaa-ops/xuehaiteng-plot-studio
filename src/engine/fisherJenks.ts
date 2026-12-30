@@ -9,7 +9,7 @@ export type FisherJenksResult = {
 export function fisherJenks1d(values: number[], k: number): FisherJenksResult {
   const x = [...values].sort((a, b) => a - b)
   const n = x.length
-  if (k < 1 || k > n) {
+  if (values.some(v=>!Number.isFinite(v)) || !Number.isInteger(k) || k < 1 || k > n || k>new Set(x).size) {
     throw new Error(`Fisher-Jenks 分类数 k=${k} 超出样本数 n=${n}`)
   }
 
@@ -37,6 +37,7 @@ export function fisherJenks1d(values: number[], k: number): FisherJenksResult {
   for (let c = 1; c < k; c += 1) {
     for (let j = c; j < n; j += 1) {
       for (let i = c; i <= j; i += 1) {
+        if(x[i]===x[i-1])continue // equal values must not be split across grades
         const cost = dp[c - 1][i - 1] + intervalSse(i, j)
         if (cost < dp[c][j]) {
           dp[c][j] = cost

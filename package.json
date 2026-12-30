@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "verify:engine": "tsx scripts/verify-engine.ts",
-    "verify:combination": "tsx scripts/verify-combination.ts"
+    "verify:combination": "tsx scripts/verify-combination.ts",
+    "verify:model-audit": "tsx scripts/verify-model-audit.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

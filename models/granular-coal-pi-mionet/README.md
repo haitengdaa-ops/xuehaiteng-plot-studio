@@ -73,3 +73,8 @@ python plot_st_clouds.py
 ```
 
 `train_and_eval.py` 写出 1D 零样本结果，`train_st_and_eval.py` 写出 2D 零样本结果。前端展示使用由这两份已验证 JSON 生成的 `src/data/piMionetBenchmark.json`：1D 曲线为每 30 s 的绘图抽样，R² 仍是 1 Hz 全序列指标；二维云图把已保存的 `101×40` 场按端点保留的方式抽成 `51×20`，表中的 R² 与 RMSE 仍对应完整 `101×40` 网格。
+
+
+## 审查补充
+
+当前仓库的“零样本”仅指神经网络未直接使用真实实验标签训练；B1 机理参数曾由 constant + cp 标定，不等同于整个流程零泄漏。新增 physics_audit.py 用于输出端完整时序积分差、边界与单调性诊断；不代表已重新训练或已验证全场 PDE。详见 ../../docs/MODEL_AUDIT.md。

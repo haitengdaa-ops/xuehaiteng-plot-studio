@@ -143,13 +143,13 @@ export function N2EcbmPanel() {
     if (!overlayOp) {
       return lineOption('CH₄% 突破曲线', series.tMin, [
         { name: '实验数据', data: series.ch4Exp },
-        { name: '机理 BDF / 实时求解', data: modelCh4 },
+        { name: '机理基准 / 浏览器数值解', data: modelCh4 },
         { name: 'v3 基准', data: baselineCh4, dashed: true },
       ])
     }
     return overlayOption('CH₄% 突破曲线', [
       { name: '实验数据', t: opCase.plot.tMin, data: opCase.plot.ch4Exp },
-      { name: '机理 BDF / 实时求解', t: series.tMin, data: modelCh4 },
+      { name: '机理基准 / 浏览器数值解', t: series.tMin, data: modelCh4 },
       { name: 'PI-MIONet 零样本', t: opCase.plot.tMin, data: opCase.plot.ch4Op, dashed: true },
     ])
   }, [baselineCh4, modelCh4, opCase, overlayOp, series])
@@ -158,13 +158,13 @@ export function N2EcbmPanel() {
     if (!overlayOp) {
       return lineOption('累计采出率 R(t)', series.tMin, [
         { name: '实验数据', data: series.rExp },
-        { name: '机理 BDF / 实时求解', data: modelR },
+        { name: '机理基准 / 浏览器数值解', data: modelR },
         { name: 'v3 基准', data: baselineR, dashed: true },
       ])
     }
     return overlayOption('累计采出率 R(t)', [
       { name: '实验数据', t: opCase.plot.tMin, data: opCase.plot.rExp },
-      { name: '机理 BDF / 实时求解', t: series.tMin, data: modelR },
+      { name: '机理基准 / 浏览器数值解', t: series.tMin, data: modelR },
       { name: 'PI-MIONet 零样本', t: opCase.plot.tMin, data: opCase.plot.rOp, dashed: true },
     ])
   }, [baselineR, modelR, opCase, overlayOp, series])
@@ -173,7 +173,7 @@ export function N2EcbmPanel() {
     () =>
       lineOption('出口流量 Q_mix', series.tMin, [
         { name: '实验数据', data: series.qMixExp },
-        { name: '机理 BDF / 实时求解', data: modelQ },
+        { name: '机理基准 / 浏览器数值解', data: modelQ },
         { name: 'v3 基准', data: baselineQ, dashed: true },
       ]),
     [baselineQ, modelQ, series],
@@ -183,6 +183,7 @@ export function N2EcbmPanel() {
   const cloudCaseReady = PI_CLOUD_CASES.includes(caseId)
 
   const setParam = (key: keyof N2Params, value: number) => {
+    setLive(null)
     setTrack('custom')
     setParams((prev) => ({ ...prev, [key]: value }))
   }
@@ -342,12 +343,12 @@ export function N2EcbmPanel() {
       <div className="n2-kpi-grid" data-testid="n2-kpis">
         <article className="n2-kpi-card">
           <span>当前突破曲线 R² (CH₄%)</span>
-          <strong data-testid="n2-live-r2">{shownR2.toFixed(4)}</strong>
+          <strong data-testid="n2-live-r2">{Number.isFinite(shownR2)?shownR2.toFixed(4):'—'}</strong>
           <small>RMSE {shownRmse.toFixed(3)} pp</small>
         </article>
         <article className="n2-kpi-card">
           <span>当前采出率 R² (R)</span>
-          <strong>{shownRR.toFixed(4)}</strong>
+          <strong>{Number.isFinite(shownRR)?shownRR.toFixed(4):'—'}</strong>
           <small>工况 {CASE_LABEL[caseId]}</small>
         </article>
         <article className="n2-kpi-card">
@@ -362,6 +363,8 @@ export function N2EcbmPanel() {
         </article>
       </div>
 
+      <p className="physics-note">{live ? '当前结果：浏览器数值求解（非原 Python BDF）。' : track === 'custom' ? '自定义参数尚未运行；曲线和 KPI 仍显示归档 B1 基准，不代表当前参数。' : '当前结果：归档 Python BDF 基准。'}</p>
+      {live && <p className="physics-note">N₂ 质量守恒误差 {live.mbN2.toExponential(2)}；接受步数 {live.acceptedSteps}；拒绝步数 {live.rejectedSteps}；初始 CH₄ 库存 {live.initialCh4Ml.toFixed(2)} mL；累计 N₂ 有效入流 {live.injectedN2Ml.toFixed(2)} mL。</p>}
       <details className="physics-panel" data-testid="n2-physics">
         <summary>物理控制方程与科学假设</summary>
         <ol>
@@ -375,7 +378,7 @@ export function N2EcbmPanel() {
             <code>α_L</code>、Chapman–Enskog 型二元扩散，以及混合气黏度。机理源码通过 <code>mix_viscosity</code> 计算混合黏度。
           </li>
           <li>
-            颗粒内大/中孔与粒间气相以有限速率 <code>k_a</code> 交换；吸附平衡采用热力学一致的双位点竞争 Langmuir。
+            颗粒内大/中孔与粒间气相以有限速率 <code>k_a</code> 交换；当前浏览器求解器采用共享分母的竞争 Langmuir 表达式；与原 BDF 双位点本构的等价性尚未核验。
           </li>
           <li>
             颗粒内微孔按 5 个等体积壳层做球对称 Fick 扩散，特征速率为 <code>D_m/R_m²</code>；
@@ -394,13 +397,14 @@ export function N2EcbmPanel() {
           <div className="n2-param-selects">
             <label className="n2-field">
               <span>实验工况</span>
-              <select data-testid="n2-case" value={caseId} onChange={(event) => { setCaseId(event.target.value as N2CaseId); setLive(null) }}>
+              <select disabled={busy} data-testid="n2-case" value={caseId} onChange={(event) => { setCaseId(event.target.value as N2CaseId); setLive(null) }}>
                 {N2_CASE_IDS.map((id) => <option key={id} value={id}>{CASE_LABEL[id]}</option>)}
               </select>
             </label>
             <label className="n2-field">
               <span>标定模式</span>
               <select
+                disabled={busy}
                 data-testid="n2-track"
                 value={track}
                 onChange={(event) => {
@@ -420,7 +424,7 @@ export function N2EcbmPanel() {
             <button type="button" className="n2-run-btn" data-testid="n2-run" disabled={busy} onClick={() => void run()}>
               {busy ? '正在模拟…' : '运行模拟计算'}
             </button>
-            <button type="button" className="n2-restore-btn" data-testid="n2-restore" onClick={restore}>恢复 v3 标定最优值</button>
+            <button type="button" className="n2-restore-btn" data-testid="n2-restore" disabled={busy} onClick={restore}>恢复 v3 标定最优值</button>
           </div>
         </div>
         <div className="n2-param-grid">
@@ -431,6 +435,7 @@ export function N2EcbmPanel() {
                 <em>{field.unit}</em>
               </span>
               <input
+                disabled={busy}
                 data-testid={`n2-${field.key}`}
                 type="number"
                 step="any"
@@ -582,7 +587,7 @@ export function N2EcbmPanel() {
             <div><span>批量耗时</span><strong>{PI_KPI.batchMsPerCase.toFixed(3)} ms/case</strong></div>
             <div><span>检查点</span><strong>{PI_KPI.checkpointMb.toFixed(1)} MB</strong></div>
           </div>
-          <p className="zero-badge" data-testid="n2-zero-leak">8 组真实实验零样本隔离验证（零数据泄漏）</p>
+          <p className="zero-badge" data-testid="n2-zero-leak">8 组实验标签未直接用于神经网络训练（B1 参数已用部分工况标定）</p>
           <p className="physics-note">
             训练 {PI_SUMMARY_1D.n_train}+{PI_SUMMARY_1D.n_val} 条合成轨迹；2D 训练 {PI_SUMMARY_2D.n_train}+{PI_SUMMARY_2D.n_val}。
             原始均值：PI-MIONet vs BDF R²(CH₄%) = {PI_SUMMARY_1D.mean_op_vs_bdf_r2_ch4.toFixed(6)}，
