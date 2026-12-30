@@ -22,7 +22,8 @@ export function AuthPage() {
   const [importName, setImportName] = useState(legacy.usernames[0] ?? '')
   const [importPassword, setImportPassword] = useState('')
   const [importError, setImportError] = useState('')
-  const adminSetup = mode === 'admin' && !auth.adminReady
+  const adminSetup = mode === 'admin' && !auth.adminReady && auth.canActivateAdmin
+  const adminWaiting = mode === 'admin' && !auth.adminReady && !auth.canActivateAdmin
   const showImport = legacy.usernames.length > 0 || legacy.hasLocalAdmin
 
   const switchMode = (next: AuthMode) => {
@@ -51,6 +52,10 @@ export function AuthPage() {
     }
     if ((mode === 'register' || adminSetup) && password !== confirm) {
       setError('两次输入的密码不一致')
+      return
+    }
+    if (adminWaiting) {
+      setError('管理员尚未激活，请由应用所有者完成激活')
       return
     }
     setBusy(true)
@@ -166,9 +171,10 @@ export function AuthPage() {
             </label>
           )}
           {adminSetup && <p className="auth-note">管理员账号只能在服务器上激活一次。激活后，其他浏览器不能再次激活或注册该账号。</p>}
+          {adminWaiting && <p className="auth-note">管理员尚未激活，请由应用所有者完成激活。</p>}
           {mode === 'admin' && auth.adminReady && <p className="auth-note">管理员已激活，请使用已设置的密码登录。</p>}
           {error && <p className="auth-error" role="alert">{error}</p>}
-          <button type="submit" className="primary auth-submit" disabled={busy} data-testid="auth-submit">
+          <button type="submit" className="primary auth-submit" disabled={busy || adminWaiting} data-testid="auth-submit">
             {submitLabel}
           </button>
           <p className="auth-note">账号保存在服务器，密码经加盐哈希后存储</p>

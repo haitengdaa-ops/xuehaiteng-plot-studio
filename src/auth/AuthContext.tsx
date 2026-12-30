@@ -15,6 +15,7 @@ type AuthApi = {
   user: string | null
   role: AccountRole | null
   adminReady: boolean
+  canActivateAdmin: boolean
   ready: boolean
   login: (username: string, password: string, admin?: boolean) => Promise<void>
   register: (username: string, password: string) => Promise<void>
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<string | null>(null)
   const [role, setRole] = useState<AccountRole | null>(null)
   const [adminReady, setAdminReady] = useState(false)
+  const [canActivateAdmin, setCanActivateAdmin] = useState(false)
   const [ready, setReady] = useState(false)
   const [bootError, setBootError] = useState('')
 
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(async (status) => {
         if (cancelled) return
         setAdminReady(status.adminReady)
+        setCanActivateAdmin(status.canActivateAdmin)
         if (status.user && status.role) await enter(status.user, status.role)
         if (!cancelled) setReady(true)
       })
@@ -62,11 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       role,
       adminReady,
+      canActivateAdmin,
       ready,
       async login(username, password, admin = false) {
         const account = await loginAccount(username, password, admin)
         await enter(account.user, account.role)
-        if (account.role === 'admin') setAdminReady(true)
+        if (account.role === 'admin') {
+          setAdminReady(true)
+          setCanActivateAdmin(false)
+        }
       },
       async register(username, password) {
         const account = await registerAccount(username, password)
@@ -76,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const account = await activateAdmin(password)
         await enter(account.user, account.role)
         setAdminReady(true)
+        setCanActivateAdmin(false)
       },
       async importAccount(username, password) {
         const account = await importLocalAccount(username, password, readLegacyStudio(username), readLegacyFont(username))
@@ -90,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRole(null)
       },
     }),
-    [user, role, adminReady, ready],
+    [user, role, adminReady, canActivateAdmin, ready],
   )
 
   if (!ready) {

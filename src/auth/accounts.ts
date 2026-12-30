@@ -11,6 +11,7 @@ export type AccountSummary = {
 
 export type AuthStatus = {
   adminReady: boolean
+  canActivateAdmin: boolean
   user: string | null
   role: AccountRole | null
 }

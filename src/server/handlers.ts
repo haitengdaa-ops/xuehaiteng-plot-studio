@@ -30,6 +30,7 @@ import {
   writeFont,
   writeStudio,
 } from "./userdata";
+import { canActivateAdmin, requireAdminActivator } from "./owner";
 import { isReservedUsername, normalizeUsername } from "./validate";
 
 function fail(error: unknown): Response {
@@ -50,8 +51,10 @@ async function issueSession(username: string, role: "admin" | "user", request: R
 export async function handleStatus(request: Request): Promise<Response> {
   try {
     const user = await readSessionUser(request);
+    const adminReady = await isAdminReady();
     return json({
-      adminReady: await isAdminReady(),
+      adminReady,
+      canActivateAdmin: !adminReady && (await canActivateAdmin(request)),
       user: user?.username ?? null,
       role: user?.role ?? null,
     });
@@ -92,6 +95,7 @@ export async function handleActivate(request: Request): Promise<Response> {
     const body = await readJson(request);
     const password = stringField(body, "password");
     await enforceRateLimit(`activate:${clientIp(request)}`, 5);
+    await requireAdminActivator(request);
     const account = await activateAdmin(password);
     return issueSession(account.username, account.role, request);
   } catch (error) {
