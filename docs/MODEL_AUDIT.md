@@ -118,3 +118,8 @@ See [full-horizon report](validation/FULL_HORIZON.md) and completed metrics. BPR
 ## Injection-history coupling follow-up
 
 See [three-case history audit](validation/HISTORY_COUPLING.md), 33 completed diagnostic runs summarized in CSV. Baseline parameters unchanged. New findings: weak tested waveform sensitivity, opposite stage-dependent recovery bias, strong eta/rN2 response compensation. Independent flow/pressure and N2 inventory measurements still required. Draft PR remains unmerged.
+
+
+## Necessary physical bounds follow-up
+
+See [physical bounds and thermodynamic audit](validation/PHYSICAL_BOUNDS.md). B1 fixed micro diffusion imposes R(300 min)<=92.7053% irrespective of nonnegative surface history; two LD cases exceed this. No calibration or production source changes. Conditional flow constraints and thermodynamic reciprocity check; full coupled validation remains pending.
