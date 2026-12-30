@@ -123,3 +123,8 @@ See [three-case history audit](validation/HISTORY_COUPLING.md), 33 completed dia
 ## Necessary physical bounds follow-up
 
 See [physical bounds and thermodynamic audit](validation/PHYSICAL_BOUNDS.md). B1 fixed micro diffusion imposes R(300 min)<=92.7053% irrespective of nonnegative surface history; two LD cases exceed this. No calibration or production source changes. Conditional flow constraints and thermodynamic reciprocity check; full coupled validation remains pending.
+
+
+## Active research execution checklist
+
+Use [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) as the single task and acceptance ledger. R00–R02 completed within stated scope; R03 next, blocked on independent kinetic and apparatus evidence. IAST analytic susceptibility passed 396 state checks; unequal diagonal Fick coefficients incompatible with reciprocal mobility in mixed states. No production parameters or solver changed.
