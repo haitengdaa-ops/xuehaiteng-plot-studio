@@ -2,7 +2,7 @@ import type { EChartsOption } from 'echarts'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { boxStats, gaussianKde, mean, parseNumber, pearson, sampleStd } from '../engine/stats'
 import { paletteById } from '../theme/palettes'
-import { legendOption, getLayoutViewport } from './layout'
+import { legendOption, getLayoutViewport, correlationTriangleRects } from './layout'
 
 export const ADVANCED_IDS = ["raincloud","joint-marginal","model-residual","inset-zoom","ridge-density","cluster-heatmap","taylor-diagram","forest-interval","bland-altman","ecdf","qq-normal","waterfall-change","dumbbell","slope-graph","lollipop","control-chart","rolling-mean","step-response","normalized-stack","scatter-matrix","ternary-scatter","pca-biplot","correlation-triangle","sobol-intervals","vector-scalar-field","broken-axis-bars"] as const
 type AdvancedId = typeof ADVANCED_IDS[number]
@@ -313,6 +313,10 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
 export function advancedOption(id:AdvancedId,sheet:Sheet,style:FigureStyle):EChartsOption{
   const model=advancedModel(id,sheet,style)
   const view=getLayoutViewport()
+  if(id==='correlation-triangle' && model.panels.length===2){
+    const rects=correlationTriangleRects(view.width,view.height,style,sheet.columns)
+    model.panels.forEach((p,i)=>{p.rect=rects[i]})
+  }
   const grid=model.panels.map(p=>{
     const [l,b,w,h]=p.rect
     if(p.equal && p.xmin!==undefined&&p.xmax!==undefined&&p.ymin!==undefined&&p.ymax!==undefined){

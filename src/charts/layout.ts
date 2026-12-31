@@ -7,10 +7,10 @@ export type LayoutViewport = { width: number; height: number }
 
 let layoutViewport: LayoutViewport = { width: 1120, height: 640 }
 
-export function setLayoutViewport(width: number, height: number): void {
+export function setLayoutViewport(width: number, height: number, exact = false): void {
   layoutViewport = {
-    width: Math.max(320, Math.round(width) || 1120),
-    height: Math.max(240, Math.round(height) || 640),
+    width: Math.max(exact ? 1 : 320, Math.round(width) || 1120),
+    height: Math.max(exact ? 1 : 240, Math.round(height) || 640),
   }
 }
 
@@ -249,4 +249,27 @@ export function niceAxisMax(peak: number): number {
   if (!Number.isFinite(peak) || peak <= 0) return 1
   const step = peak <= 1 ? 0.1 : peak <= 4 ? 0.5 : peak <= 12 ? 1 : peak <= 30 ? 5 : peak <= 80 ? 10 : 20
   return Number((Math.ceil(peak / step) * step).toPrecision(6))
+}
+
+// Layout the square matrix and its colour scale as one centered group.
+export function correlationTriangleRects(
+  width: number, height: number, style: FigureStyle, labels: string[],
+): [[number, number, number, number], [number, number, number, number]] {
+  const font = Math.max(8, style.fontSize)
+  const labelWidth = Math.max(font * 2, ...labels.map(label =>
+    Array.from(label).reduce((sum, char) => sum + (/[^\x00-\x7F]/.test(char) ? font : font * .62), 0)))
+  const left = Math.min(width * .29, labelWidth + (style.showYAxisName !== false && style.ylabel ? 44 : 12) + 8)
+  const right = Math.min(width * .055, 16)
+  const gap = Math.min(width * .23, Math.max(42, font * 4.5 + 10))
+  const bar = Math.max(8, Math.min(18, width * .026))
+  const top = Math.min(height * .27, style.showTitle !== false ? style.titleSize + (style.subtitle ? font + 22 : 20) : 12)
+  const bottom = Math.min(height * .29, (style.showXAxisName !== false && style.xlabel ? 34 : 8) + font + 14)
+  const side = Math.max(1, Math.min(width - left - gap - bar - right, height - top - bottom))
+  const x = left + Math.max(0, width - left - gap - bar - right - side) / 2
+  const y = top + Math.max(0, height - top - bottom - side) / 2
+  // Matplotlib and ECharts share normalized [left,bottom,width,height].
+  const rect = (x: number, y: number, w: number, h: number): [number, number, number, number] =>
+    [x / width, 1 - (y + h) / height, w / width, h / height]
+  const barHeight = side * .9
+  return [rect(x,y,side,side),rect(x+side+gap,y+(side-barHeight)/2,bar,barHeight)]
 }

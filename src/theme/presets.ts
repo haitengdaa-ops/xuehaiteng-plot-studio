@@ -117,7 +117,7 @@ export function defaultStyle(templateId: TemplateId): FigureStyle {
     'contour-observations': { title: "二维等高线 + 实验测点", xlabel: "压力", ylabel: "时间", y2label: "响应", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
     'surface-observations': { title: "3D 模型曲面 + 实验散点", xlabel: "压力", ylabel: "时间", y2label: "响应", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
     'pca-biplot': { title: "PCA 主成分双标图", xlabel: "PC1", ylabel: "PC2", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
-    'correlation-triangle': { title: "三角相关性矩阵：色块 + 气泡", xlabel: "变量", ylabel: "变量", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: false },
+    'correlation-triangle': { title: "三角相关性矩阵：色块 + 气泡", xlabel: "变量", ylabel: "变量", y2label: "", widthCm: 12, heightCm: 10, legendPosition: 'bottom', showLegend: false },
     'sobol-intervals': { title: "Sobol 一阶 / 总效应 + 区间", xlabel: "参数", ylabel: "敏感性指数", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
     'vector-scalar-field': { title: "矢量场 + 标量云图", xlabel: "X", ylabel: "Y", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: true },
     'broken-axis-bars': { title: "断轴柱状图（双区间）", xlabel: "工况", ylabel: "响应", y2label: "", widthCm: 17.5, heightCm: 11, legendPosition: 'bottom', showLegend: false },

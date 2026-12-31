@@ -54,3 +54,22 @@ const pca=advancedModel('pca-biplot',{columns:['ID','A','B'],rows:[['a','1','2']
 assert.ok(pca.panels[0].x.includes('100.0%'))
 assert.ok(pca.panels[0].y.includes('0.0%'))
 console.log('50-template gallery checks passed')
+
+import { correlationTriangleRects, setLayoutViewport } from '../src/charts/layout'
+const matrixStyle=defaultStyle('correlation-triangle')
+assert.equal(matrixStyle.widthCm/matrixStyle.heightCm,1.2)
+const matrixSheet=defaultSheet('correlation-triangle')
+for (const [width,height] of [[720,600],[1120,933],[264,220],[360,300],[1600,600],[600,800]]) {
+  const [matrix,bar]=correlationTriangleRects(width,height,matrixStyle,matrixSheet.columns)
+  assert.ok(Math.abs(matrix[2]*width-matrix[3]*height)<1e-8,'square matrix')
+  assert.ok(bar[0]>matrix[0]+matrix[2] && (bar[0]-matrix[0]-matrix[2])*width<100,'adjacent colourbar')
+  assert.ok([matrix,bar].every(r=>r[0]>=0&&r[1]>=0&&r[2]>0&&r[3]>0&&r[0]+r[2]<=1&&r[1]+r[3]<=1),'inside canvas')
+  setLayoutViewport(width,height,true)
+  const option=buildOption('correlation-triangle',matrixSheet,matrixStyle)
+  const grids=option.grid as {left:number|string;width:number|string;height:number|string}[]
+  assert.equal(grids.length,2)
+  assert.ok(Math.abs(Number(grids[0].width)-Number(grids[0].height))<1e-8)
+  assert.ok(Math.abs(parseFloat(String(grids[1].left))*width/100-bar[0]*width)<1e-8)
+}
+setLayoutViewport(1120,640)
+console.log('Compact correlation matrix layout checks passed')

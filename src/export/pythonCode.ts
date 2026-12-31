@@ -11,7 +11,7 @@ import {
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
 import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
-import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport } from '../charts/layout'
+import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport, correlationTriangleRects } from '../charts/layout'
 import { matplotlibFontSetup } from '../theme/fonts'
 import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle } from '../theme/presets'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
@@ -520,6 +520,11 @@ plt.show()
 
 function advancedPython(id: Parameters<typeof advancedModel>[0], sheet: Sheet, style: FigureStyle): string {
   const model = advancedModel(id, sheet, style)
+  if (id === 'correlation-triangle' && model.panels.length === 2) {
+    // At Matplotlib's 72 pt/in scale, font and figure dimensions share units.
+    const rects = correlationTriangleRects(style.widthCm/2.54*72, style.heightCm/2.54*72, style, sheet.columns)
+    model.panels.forEach((panel,i) => { panel.rect=rects[i] })
+  }
   const settings = { title: style.title, subtitle: style.subtitle, width: style.widthCm/2.54, height: style.heightCm/2.54,
     opacity: style.seriesOpacity/100, lineWidth: style.lineWidth, symbolSize: style.symbolSize, showGrid: style.showGrid, showLegend: style.showLegend,
     showTitle: style.showTitle !== false, showXTicks: style.showXTicks !== false, showYTicks: style.showYTicks !== false,

@@ -87,7 +87,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   const anchor = formatSession?.anchor ?? { x: 24, y: 24 }
 
   const option = (size = layoutSize): EChartsOption => {
-    setLayoutViewport(size.width, size.height)
+    setLayoutViewport(size.width, size.height, templateId === 'correlation-triangle')
     const built =
       templateId === 'e-critic-heatmap'
         ? buildPaperHeatmapOption(evaluation, stages, style)
@@ -481,9 +481,10 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
         downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, url)
         return
       }
-      const cssW = Math.max(cmToPx(style.widthCm), 1120)
-      const cssH = Math.round(cssW * (style.heightCm / style.widthCm))
-      const exportH = Math.max(cssH, 640)
+      const ratio = style.widthCm / style.heightCm
+      const cssW = Math.max(cmToPx(style.widthCm), 1120, templateId === 'correlation-triangle' ? Math.ceil(640 * ratio) : 0)
+      const cssH = Math.round(cssW / ratio)
+      const exportH = templateId === 'correlation-triangle' ? cssH : Math.max(cssH, 640)
       const node = document.createElement('div')
       node.style.width = `${cssW}px`
       node.style.height = `${exportH}px`
@@ -508,8 +509,9 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
         downloadDataUrl(`xuehaiteng-${templateId}.svg`, url)
         return
       }
-      const cssW = Math.max(cmToPx(style.widthCm), 1120)
-      const cssH = Math.max(Math.round(cssW * (style.heightCm / style.widthCm)), 640)
+      const ratio = style.widthCm / style.heightCm
+      const cssW = Math.max(cmToPx(style.widthCm), 1120, templateId === 'correlation-triangle' ? Math.ceil(640 * ratio) : 0)
+      const cssH = Math.max(Math.round(cssW / ratio), templateId === 'correlation-triangle' ? 1 : 640)
       const node = document.createElement('div')
       node.style.width = `${cssW}px`
       node.style.height = `${cssH}px`
@@ -538,8 +540,10 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   }))
 
   const paper = isPaperTemplate(templateId)
-  const width = '100%'
-  const height = compact
+  const matrixCanvas = templateId === 'correlation-triangle'
+  const ratio = style.widthCm / style.heightCm
+  const width = matrixCanvas ? `min(100%, ${Math.round((compact ? 220 : 600) * ratio)}px)` : '100%'
+  const height = matrixCanvas ? 'auto' : compact
     ? 220
     : paper
       ? `${Math.max(Math.round(760 * (style.heightCm / style.widthCm)), 520)}px`
@@ -664,7 +668,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
             if (node) setChartHost((node.closest('.figure-frame') as HTMLDivElement | null) ?? node)
           }}
           className="chart-canvas-host"
-          style={{ width: '100%', height }}
+          style={{ width: '100%', height, ...(matrixCanvas ? { aspectRatio: `${style.widthCm} / ${style.heightCm}` } : {}) }}
         />
       )}
       {legendHit && !isPlotlyTemplate(templateId) && onStyleChange && (
