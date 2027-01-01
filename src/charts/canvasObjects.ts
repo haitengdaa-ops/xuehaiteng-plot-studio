@@ -39,6 +39,11 @@ export function reorderObject(objects:CanvasObject[],id:string,direction:-1|1):C
 export function objectLines(o:CanvasObject):string[]{
   return o.vertical?o.text.split('\n').flatMap(line=>Array.from(line).length?Array.from(line):['']):o.text.split('\n')
 }
+export function textObjectSize(o:CanvasObject):{w:number;h:number}{
+  const lines=objectLines(o),f=o.fontSize
+  const units=Math.max(1,...lines.map(line=>Array.from(line).reduce((sum,char)=>sum+(/[^\x00-\x7F]/.test(char)?1:.62),0)))
+  return {w:Math.max(16,units*f+8),h:Math.max(16,lines.length*f*1.2+8)}
+}
 export function objectGeometry(o:CanvasObject,width:number,height:number){
   const cx=o.x*width/100,cy=o.y*height/100,w=o.w*width/100,h=o.h*height/100
   const x0=-w/2,y0=h/2,x1=w/2,y1=-h/2,length=Math.hypot(w,h)
@@ -52,8 +57,9 @@ export function objectMarkup(o:CanvasObject,width:number,height:number,interacti
   const fill=o.filled?o.fill:'none',ink=o.color,stroke=o.strokeWidth
   let shape=''
   if(o.kind==='text'){
-    const lines=objectLines(o)
-    shape='<text text-anchor="middle" font-family="'+escape(o.fontFamily)+'" font-size="'+o.fontSize+'" font-weight="'+(o.bold?'bold':'normal')+'" fill="'+ink+'">'+lines.map((line,i)=>'<tspan x="0" y="'+((i-(lines.length-1)/2)*o.fontSize*1.2+o.fontSize*.34)+'">'+escape(line)+'</tspan>').join('')+'</text>'
+    const lines=objectLines(o),bounds=textObjectSize(o)
+    const hit=interactive&&!o.locked?'<rect data-text-hit="true" x="'+(-bounds.w/2)+'" y="'+(-bounds.h/2)+'" width="'+bounds.w+'" height="'+bounds.h+'" fill="transparent" pointer-events="all"/>':''
+    shape=hit+'<text text-anchor="middle" font-family="'+escape(o.fontFamily)+'" font-size="'+o.fontSize+'" font-weight="'+(o.bold?'bold':'normal')+'" fill="'+ink+'">'+lines.map((line,i)=>'<tspan x="0" y="'+((i-(lines.length-1)/2)*o.fontSize*1.2+o.fontSize*.34)+'">'+escape(line)+'</tspan>').join('')+'</text>'
   }else if(o.kind==='rect')shape='<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="'+ink+'" stroke-width="'+stroke+'"/>'
   else if(o.kind==='ellipse')shape='<ellipse cx="0" cy="0" rx="'+w/2+'" ry="'+h/2+'" fill="'+fill+'" stroke="'+ink+'" stroke-width="'+stroke+'"/>'
   else shape='<line x1="'+g.x0+'" y1="'+g.y0+'" x2="'+g.x1+'" y2="'+g.y1+'" stroke="'+ink+'" stroke-width="'+stroke+'"/><polygon points="'+g.x1+','+g.y1+' '+g.ax+','+g.ay+' '+g.bx+','+g.by+'" fill="'+ink+'"/>'

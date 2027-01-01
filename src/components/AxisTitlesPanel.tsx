@@ -11,9 +11,9 @@ export function AxisTitlesPanel({titles,style,selected,onSelect,onChange}:Props)
       <small className="rule-note">点击或拖动图中的轴名；每根轴可单独编辑。三维轴名固定在画布，不随相机旋转。</small>
       <div className="axis-title-list">{titles.map(o=><button key={o.id} type="button" data-testid={'axis-title-select-'+o.id} aria-pressed={selected===o.id} className={selected===o.id?'active':''} onClick={()=>onSelect(o.id)}>{o.name} · {o.text||'空白'}{!o.visible?'（隐藏）':''}</button>)}</div>
       {active&&<>
-        <label>轴名称<textarea rows={2} value={active.text} onChange={e=>patch({text:e.target.value})}/></label>
+        <label>轴名称<textarea data-testid="axis-title-text" rows={2} value={active.text} onChange={e=>patch({text:e.target.value})}/></label>
         <label>字体<input value={active.fontFamily} onChange={e=>patch({fontFamily:e.target.value})}/></label>
-        <div className="segmented"><button type="button" className={!active.vertical?'active':''} onClick={()=>patch({vertical:false,rotation:0})}>横排</button><button type="button" className={active.vertical?'active':''} onClick={()=>patch({vertical:true,rotation:0})}>竖排</button><button type="button" className={active.bold?'active':''} onClick={()=>patch({bold:!active.bold})}>粗体</button></div>
+        <div className="segmented"><button type="button" data-testid="axis-title-horizontal" className={!active.vertical?'active':''} onClick={()=>patch({vertical:false,rotation:0})}>横排</button><button type="button" data-testid="axis-title-vertical" className={active.vertical?'active':''} onClick={()=>patch({vertical:true,rotation:0})}>竖排</button><button type="button" className={active.bold?'active':''} onClick={()=>patch({bold:!active.bold})}>粗体</button></div>
         <div className="two-col">{numeric('中心 X %','x',0,100,.1)}{numeric('中心 Y %','y',0,100,.1)}</div>
         <div className="two-col">{numeric('旋转 °','rotation',-180,180)}{numeric('字号','fontSize',6,64)}</div>
         <label>文字颜色<input type="color" value={active.color} onChange={e=>patch({color:e.target.value})}/></label>
