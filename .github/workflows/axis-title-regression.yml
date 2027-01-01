@@ -1,0 +1,54 @@
+name: Axis title regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/charts/**'
+      - 'src/components/FigureStage.tsx'
+      - 'src/components/CanvasObjectLayer.tsx'
+      - 'src/components/AxisTitlesPanel.tsx'
+      - 'src/export/**'
+      - 'src/theme/**'
+      - 'src/views/StudioPage.tsx'
+      - 'src/types.ts'
+      - 'src/index.css'
+      - 'scripts/verify-axis-title*'
+      - 'scripts/fixtures/axis-title-browser.tsx'
+      - 'package*.json'
+      - '.github/workflows/axis-title-regression.yml'
+  pull_request:
+    paths:
+      - 'src/charts/**'
+      - 'src/components/**'
+      - 'src/export/**'
+      - 'src/theme/**'
+      - 'src/views/StudioPage.tsx'
+      - 'src/types.ts'
+      - 'src/index.css'
+      - 'scripts/verify-axis-title*'
+      - 'scripts/fixtures/axis-title-browser.tsx'
+      - 'package*.json'
+      - '.github/workflows/axis-title-regression.yml'
+permissions:
+  contents: read
+concurrency:
+  group: axis-title-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: All 50 template configurations
+        run: npm run verify:axis-titles
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Actual drag and editing in all templates
+        run: npm run verify:axis-title-browser

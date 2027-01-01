@@ -13,7 +13,7 @@ export function CanvasObjectLayer({style,selected,onSelect,onChange}:Props){
   if(!objects.some(o=>o.visible))return null
   const rendered=objects.map(o=>draft?.id===o.id?draft:o)
   const active=rendered.find(o=>o.id===selected&&o.visible)
-  const interactiveOrder=active&&onChange?[...rendered.filter(o=>o.id!==active.id),active]:rendered
+  const interactiveOrder=active&&onChange&&active.id.startsWith('__axis_title__:')?[...rendered.filter(o=>o.id!==active.id),active]:rendered
   const down=(e:ReactPointerEvent<SVGSVGElement>)=>{
     if(!onChange||e.button!==0)return
     const target=e.target as Element,id=target.closest('[data-object-id]')?.getAttribute('data-object-id')

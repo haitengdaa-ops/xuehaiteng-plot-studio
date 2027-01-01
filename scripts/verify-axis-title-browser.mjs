@@ -9,7 +9,7 @@ import { chromium } from 'playwright'
 const dir=await mkdtemp(join(tmpdir(),'axis-title-browser-'))
 let server,browser
 try{
- await build({entryPoints:['scripts/fixtures/axis-title-browser.tsx'],bundle:true,format:'esm',platform:'browser',target:'es2022',outdir:dir,entryNames:'fixture',loader:{'.woff':'file','.woff2':'file','.png':'file','.svg':'file'},define:{'process.env.NODE_ENV':'"production"'},logLevel:'warning'})
+ await build({entryPoints:['scripts/fixtures/axis-title-browser.tsx'],bundle:true,jsx:'automatic',format:'esm',platform:'browser',target:'es2022',outdir:dir,entryNames:'fixture',loader:{'.woff':'file','.woff2':'file','.png':'file','.svg':'file'},define:{'process.env.NODE_ENV':'"production"'},logLevel:'warning'})
  await writeFile(join(dir,'index.html'),'<meta charset="utf-8"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>')
  server=createServer(async(req,res)=>{
    try{
