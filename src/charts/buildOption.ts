@@ -1,5 +1,6 @@
 import type { EChartsOption } from 'echarts'
 import { isAdvancedChart, advancedOption } from './advancedCharts'
+import { scientificLayout, scientificSceneGeometry, scientificColorbar } from './plotlyLayout'
 import {
   boxStats,
   gaussianKde,
@@ -874,31 +875,16 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
         y,
         z,
         colorscale,
-        colorbar: {
-          title: { text: style.y2label || '响应值', font: { family: style.fontFamily, size: style.fontSize + 1 } },
-          tickfont: { family: style.fontFamily, size: style.fontSize },
-          thickness: 12,
-        },
+        colorbar: scientificColorbar(style),
         contours: { z: { show: true, usecolormap: true, project: { z: true } } },
       },
       ...(combined ? [{ type: 'contour', x, y, z, colorscale, showscale: false, contours: { coloring: 'heatmap', showlabels: true }, connectgaps: false }] : []),
     ],
     layout: {
-      title: {
-        text: style.subtitle ? `${style.title}<br><sup>${style.subtitle}</sup>` : style.title,
-        font: { family: style.fontFamily, size: style.titleSize + 2 },
-      },
-      paper_bgcolor: '#FFFFFF',
-      plot_bgcolor: '#FFFFFF',
-      margin: {
-        l: 8,
-        r: 8,
-        t: (style.subtitle ? 72 : 56) + Math.max(0, style.fontSize - 12) * 2,
-        b: 12 + Math.max(0, style.fontSize - 12),
-      },
-      ...(combined ? { xaxis: { domain: [0.58, 0.98], title: { text: style.xlabel } }, yaxis: { domain: [0.12, 0.92], title: { text: style.ylabel } } } : {}),
+      ...scientificLayout(style,!combined,true,false),
+      ...(combined ? { xaxis: { domain: [0.55, 1], title: { text: style.xlabel } }, yaxis: { domain: [0.02, 0.98], title: { text: style.ylabel } } } : {}),
       scene: {
-        ...(combined ? { domain: { x: [0, 0.46], y: [0.04, 0.98] } } : {}),
+        ...(combined ? { domain: { x: [0, 0.48], y: [0, 1] } } : {}),
         xaxis: {
           title: { text: style.xlabel || 'X', font: { family: style.fontFamily, size: style.fontSize + 1 } },
           tickfont: { family: style.fontFamily, size: style.fontSize },
@@ -917,7 +903,7 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
           backgroundcolor: '#FFFFFF',
           gridcolor: '#E5E5E5',
         },
-        camera: { eye: { x: 1.5, y: 1.4, z: 1.1 } },
+        ...scientificSceneGeometry(combined?'surface-contour':'surface-3d'),
       },
       font: { family: style.fontFamily, size: style.fontSize },
     },

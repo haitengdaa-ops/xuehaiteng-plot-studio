@@ -39,7 +39,7 @@ for(const id of ADVANCED_IDS){
   assert.ok(buildPythonCode(id,sheet,style,[]).includes('Exact transformed geometry'),id)
 }
 assert.equal(buildSurfacePayload(defaultSheet('surface-contour'),defaultStyle('surface-contour'),true).data.length,2)
-assert.ok(buildPythonCode('surface-contour',defaultSheet('surface-contour'),defaultStyle('surface-contour'),[]).includes('contourf'))
+assert.ok(buildPythonCode('surface-contour',defaultSheet('surface-contour'),defaultStyle('surface-contour'),[]).includes('go.Figure'))
 console.log('Advanced template smoke checks passed')
 
 import { SCIENTIFIC_PLOTLY_IDS, scientificPayload } from '../src/charts/scientificPlotly'
@@ -93,3 +93,29 @@ syncMirroredAxes({getOption:()=>separate,getModel:()=>({getComponent:()=>({axis:
 assert.ok(mockUpdates.length>0)
 assert.ok(buildPythonCode('multi-line-ci',defaultSheet('multi-line-ci'),independent,[]).includes('_edge_ticks(ax,'))
 console.log('Independent four-edge tick configuration checks passed')
+
+import { figureAspect, figureRenderSize } from '../src/charts/figureSizing'
+import { scientificCamera } from '../src/charts/plotlyLayout'
+import { layoutAdvancedModel } from '../src/charts/advancedCharts'
+for(const template of TEMPLATES){
+  const style=defaultStyle(template.id)
+  for(const compact of [false,true]){
+    const size=figureRenderSize(style,compact)
+    assert.ok(size.width<= (compact?400:1120) && size.height<= (compact?220:600))
+    assert.ok(Math.abs(size.width-size.height*figureAspect(style))<2,template.id)
+  }
+}
+for(const id of ADVANCED_IDS){
+  const style=defaultStyle(id),sheet=defaultSheet(id),size=figureRenderSize(style)
+  const model=layoutAdvancedModel(id,advancedModel(id,sheet,style),style,size.width,size.height,sheet.columns)
+  assert.ok(model.panels.every(p=>p.rect[0]>=0&&p.rect[1]>=0&&p.rect[2]>0&&p.rect[3]>0&&p.rect[0]+p.rect[2]<=1.000001&&p.rect[1]+p.rect[3]<=1.000001),id)
+}
+for(const id of ['spectral-waterfall-3d','surface-observations','surface-3d','surface-contour'] as const){
+  const style=defaultStyle(id),sheet=defaultSheet(id)
+  const payload=id==='spectral-waterfall-3d'||id==='surface-observations'?scientificPayload(id,sheet,style):buildSurfacePayload(sheet,style,id==='surface-contour')
+  const scene=payload.layout.scene as {camera:{eye:{x:number;y:number;z:number};projection:{type:string}}}
+  assert.deepEqual(scene.camera,scientificCamera(id))
+  assert.ok(Math.hypot(scene.camera.eye.x,scene.camera.eye.y,scene.camera.eye.z)<2)
+  assert.equal(scene.camera.projection.type,'orthographic')
+}
+console.log('All 50 paper aspect ratios, advanced panel bounds, and four 3D cameras checked')

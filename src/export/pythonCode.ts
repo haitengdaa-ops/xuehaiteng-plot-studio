@@ -1,5 +1,7 @@
 import { sheetToCsv } from '../data/csv'
-import { advancedModel, isAdvancedChart } from '../charts/advancedCharts'
+import { advancedModel, isAdvancedChart, layoutAdvancedModel } from '../charts/advancedCharts'
+import { figureRenderSize } from '../charts/figureSizing'
+import { buildSurfacePayload } from '../charts/buildOption'
 import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
 import { paletteById } from '../theme/palettes'
 import {
@@ -11,7 +13,7 @@ import {
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
 import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
-import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport, correlationTriangleRects } from '../charts/layout'
+import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport } from '../charts/layout'
 import { matplotlibFontSetup } from '../theme/fonts'
 import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle, allAxisTicks } from '../theme/presets'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
@@ -508,23 +510,25 @@ export function buildPythonCode(
     return paperWinrateCode(context.winrate ?? {}, evaluation, style, context.sampleCount ?? 20000)
   }
 
-  if (isScientificPlotly(templateId)) {
-    const payload=scientificPayload(templateId,sheet,style)
+  if (isScientificPlotly(templateId) || templateId==='surface-3d' || templateId==='surface-contour') {
+    const payload=isScientificPlotly(templateId)?scientificPayload(templateId,sheet,style):buildSurfacePayload(sheet,style,templateId==='surface-contour')
+    const size=figureRenderSize(style)
+    const scale=style.widthCm/2.54*300/size.width
     return `# -*- coding: utf-8 -*-
 # pip install plotly kaleido  (Kaleido may require Chrome)
 import json
 import plotly.graph_objects as go
 payload = json.loads(${JSON.stringify(JSON.stringify(payload))})
 fig = go.Figure(data=payload["data"], layout=payload["layout"])
+fig.update_layout(width=${size.width}, height=${size.height}, autosize=False)
 fig.write_html("${templateId}.html")
 # WebGL traces are rasterized within vector exports.
-# fig.write_image("${templateId}.png", scale=3)
+# fig.write_image("${templateId}.png", scale=${scale})
 # fig.write_image("${templateId}.svg")
 fig.show()
 `
   }
   if (isAdvancedChart(templateId)) return advancedPython(templateId, sheet, style)
-  if (templateId === 'surface-contour') return surfaceContourPython(sheet, style)
   const csv = sheetToCsv(sheet).replace(/\r/g, '')
   return `${header(style)}
 import io
@@ -556,12 +560,8 @@ plt.show()
 }
 
 function advancedPython(id: Parameters<typeof advancedModel>[0], sheet: Sheet, style: FigureStyle): string {
-  const model = advancedModel(id, sheet, style)
-  if (id === 'correlation-triangle' && model.panels.length === 2) {
-    // At Matplotlib's 72 pt/in scale, font and figure dimensions share units.
-    const rects = correlationTriangleRects(style.widthCm/2.54*72, style.heightCm/2.54*72, style, sheet.columns)
-    model.panels.forEach((panel,i) => { panel.rect=rects[i] })
-  }
+  const size=figureRenderSize(style)
+  const model=layoutAdvancedModel(id,advancedModel(id,sheet,style),style,size.width,size.height,sheet.columns)
   const settings = { title: style.title, subtitle: style.subtitle, width: style.widthCm/2.54, height: style.heightCm/2.54,
     opacity: style.seriesOpacity/100, lineWidth: style.lineWidth, symbolSize: style.symbolSize, showGrid: style.showGrid, showLegend: style.showLegend,
     showTitle: style.showTitle !== false, showXTicks: style.showXTicks !== false, showYTicks: style.showYTicks !== false,
@@ -616,35 +616,6 @@ plt.show()
 `
 }
 
-function surfaceContourPython(sheet: Sheet, style: FigureStyle): string {
-  const csv=sheetToCsv(sheet).replace(/\\r/g,'')
-  return `${header(style)}
-import io
-import pandas as pd
-import numpy as np
-df = pd.read_csv(io.StringIO(${JSON.stringify(csv)}))
-x = np.array([float(c) for c in df.columns[1:]])
-y = pd.to_numeric(df.iloc[:,0], errors="coerce").to_numpy()
-z = df.iloc[:,1:].apply(pd.to_numeric, errors="coerce").to_numpy()
-X,Y = np.meshgrid(x,y)
-fig = plt.figure(figsize=(${style.widthCm/2.54},${style.heightCm/2.54}))
-a = fig.add_subplot(121, projection="3d")
-b = fig.add_subplot(122)
-surface = a.plot_surface(X,Y,z,cmap="viridis")
-filled = b.contourf(X,Y,z,cmap="viridis")
-b.contour(X,Y,z,colors="k",linewidths=0.5)
-for ax in (a,b):
-    ax.set_xlabel(${JSON.stringify(style.xlabel)})
-    ax.set_ylabel(${JSON.stringify(style.ylabel)})
-a.set_zlabel(${JSON.stringify(style.y2label)})
-fig.colorbar(filled, ax=b)
-fig.suptitle(${JSON.stringify(style.title)})
-fig.tight_layout()
-fig.savefig("surface-contour.png",dpi=300,bbox_inches="tight")
-fig.savefig("surface-contour.svg",bbox_inches="tight")
-plt.show()
-`
-}
 
 function groupedBarPython(style: FigureStyle): string {
   const hidden = new Set(style.hiddenSeries ?? [])

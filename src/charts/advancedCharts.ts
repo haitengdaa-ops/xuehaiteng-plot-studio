@@ -2,7 +2,7 @@ import type { EChartsOption } from 'echarts'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { boxStats, gaussianKde, mean, parseNumber, pearson, sampleStd } from '../engine/stats'
 import { paletteById } from '../theme/palettes'
-import { legendOption, getLayoutViewport, correlationTriangleRects } from './layout'
+import { legendOption, getLayoutViewport, correlationTriangleRects, cartesianLayout, setLayoutViewport } from './layout'
 
 export const ADVANCED_IDS = ["raincloud","joint-marginal","model-residual","inset-zoom","ridge-density","cluster-heatmap","taylor-diagram","forest-interval","bland-altman","ecdf","qq-normal","waterfall-change","dumbbell","slope-graph","lollipop","control-chart","rolling-mean","step-response","normalized-stack","scatter-matrix","ternary-scatter","pca-biplot","correlation-triangle","sobol-intervals","vector-scalar-field","broken-axis-bars"] as const
 type AdvancedId = typeof ADVANCED_IDS[number]
@@ -310,13 +310,39 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
   return {panels,traces}
 }
 
-export function advancedOption(id:AdvancedId,sheet:Sheet,style:FigureStyle):EChartsOption{
-  const model=advancedModel(id,sheet,style)
-  const view=getLayoutViewport()
-  if(id==='correlation-triangle' && model.panels.length===2){
-    const rects=correlationTriangleRects(view.width,view.height,style,sheet.columns)
-    model.panels.forEach((p,i)=>{p.rect=rects[i]})
+// Preserve panel topology while adapting single panels, equal-unit plots,
+// scatter matrices and colourbar pairs to the actual paper dimensions.
+export function layoutAdvancedModel(id: AdvancedId, model: Model, style: FigureStyle, width: number, height: number, labels: string[]): Model {
+  const panels=model.panels
+  if((id==='correlation-triangle'||id==='vector-scalar-field')&&panels.length===2){
+    const p=panels[0]
+    const ratio=id==='correlation-triangle'?1:(p.xmax!-p.xmin!)/(p.ymax!-p.ymin!)
+    const rects=correlationTriangleRects(width,height,style,labels,ratio)
+    panels.forEach((p,i)=>{p.rect=rects[i]})
+  }else if(id==='scatter-matrix'&&panels.length>1){
+    const n=Math.round(Math.sqrt(panels.length))
+    const side=Math.min(width*.80,height*.77)
+    const left=(width-side)/2, bottom=(height-side)/2
+    const cell=side/n, gap=Math.min(12,cell*.12)
+    panels.forEach((p,i)=>{const r=Math.floor(i/n),c=i%n
+      p.rect=[(left+c*cell)/width,(bottom+(n-1-r)*cell)/height,(cell-gap)/width,(cell-gap)/height]
+    })
+  }else if(panels.length===1){
+    const old=getLayoutViewport()
+    setLayoutViewport(width,height,true)
+    const p=panels[0]
+    const g=cartesianLayout({...style,showXTicks:!p.hideX&&style.showXTicks!==false,showYTicks:!p.hideY&&style.showYTicks!==false},
+      {legendItems:model.traces.filter(t=>t.legend!==false).length,xName:!!p.x,yName:!!p.y}).grid
+    setLayoutViewport(old.width,old.height,true)
+    const l=Math.min(g.left/width,.30),r=Math.min(g.right/width,.28),b=Math.min(g.bottom/height,.30),t=Math.min(g.top/height,.30)
+    p.rect=[l,b,1-l-r,1-b-t]
   }
+  return model
+}
+
+export function advancedOption(id:AdvancedId,sheet:Sheet,style:FigureStyle):EChartsOption{
+  const view=getLayoutViewport()
+  const model=layoutAdvancedModel(id,advancedModel(id,sheet,style),style,view.width,view.height,sheet.columns)
   const grid=model.panels.map(p=>{
     const [l,b,w,h]=p.rect
     if(p.equal && p.xmin!==undefined&&p.xmax!==undefined&&p.ymin!==undefined&&p.ymax!==undefined){

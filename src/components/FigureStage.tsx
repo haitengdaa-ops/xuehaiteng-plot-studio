@@ -3,6 +3,8 @@ import type { EChartsOption } from 'echarts'
 import { echarts, type EChartsType } from '../charts/echartsSetup'
 import { buildOption, buildSurfacePayload } from '../charts/buildOption'
 import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
+import { figureAspect, figureRenderSize } from '../charts/figureSizing'
+import { scientificCamera } from '../charts/plotlyLayout'
 import {
   buildCriticWeightOption,
   buildMcWinrateOption,
@@ -20,7 +22,6 @@ import {
   patchElementStyle,
 } from '../charts/elementStyles'
 import { setLayoutViewport } from '../charts/layout'
-import { isPaperTemplate } from '../data/templates'
 import { defaultStyle, isCartesianTemplate, isDualAxisTemplate, isPlotlyTemplate } from '../theme/presets'
 import type { EvaluationResult } from '../engine/evaluate'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
@@ -44,10 +45,6 @@ type Props = {
   sampleCount: number
   compact?: boolean
   onStyleChange?: (style: FigureStyle) => void
-}
-
-function cmToPx(cm: number): number {
-  return Math.round((cm / 2.54) * 96)
 }
 
 export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
@@ -87,7 +84,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   const anchor = formatSession?.anchor ?? { x: 24, y: 24 }
 
   const option = (size = layoutSize): EChartsOption => {
-    setLayoutViewport(size.width, size.height, templateId === 'correlation-triangle')
+    setLayoutViewport(size.width, size.height, true)
     const built =
       templateId === 'e-critic-heatmap'
         ? buildPaperHeatmapOption(evaluation, stages, style)
@@ -163,18 +160,23 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       const node = plotlyRef.current
       if (!node) return
       let disposed = false
-      void import('plotly.js-dist-min').then((module) => {
+      let observer: ResizeObserver | undefined
+      void import('plotly.js-dist-min').then(async (module) => {
         if (disposed) return
         const Plotly = module.default
         const payload = isScientificPlotly(templateId) ? scientificPayload(templateId,sheet,style) : buildSurfacePayload(sheet, style, templateId === 'surface-contour')
-        void Plotly.react(node, payload.data as never, payload.layout as never, {
+        await Plotly.react(node, payload.data as never, payload.layout as never, {
           responsive: true,
           displaylogo: false,
           modeBarButtonsToRemove: ['toImage'],
         })
+        if (disposed) return
+        observer = new ResizeObserver(() => { if (!disposed && node.clientWidth && node.clientHeight) void Plotly.Plots.resize(node) })
+        observer.observe(node)
       })
       return () => {
         disposed = true
+        observer?.disconnect()
         void import('plotly.js-dist-min').then((module) => {
           module.default.purge(node)
         })
@@ -471,22 +473,18 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   useImperativeHandle(ref, () => ({
     async exportPng(dpi) {
       const targetW = Math.round((style.widthCm / 2.54) * dpi)
-      const targetH = Math.round((style.heightCm / 2.54) * dpi)
+      const {width: cssW,height: exportH}=figureRenderSize(style)
       if (isPlotlyTemplate(templateId) && plotlyRef.current) {
         const Plotly = (await import('plotly.js-dist-min')).default
         const url = await Plotly.toImage(plotlyRef.current, {
           format: 'png',
-          width: targetW,
-          height: targetH,
-          scale: 1,
+          width: cssW,
+          height: exportH,
+          scale: targetW/cssW,
         })
         downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, url)
         return
       }
-      const ratio = style.widthCm / style.heightCm
-      const cssW = Math.max(cmToPx(style.widthCm), 1120, templateId === 'correlation-triangle' ? Math.ceil(640 * ratio) : 0)
-      const cssH = Math.round(cssW / ratio)
-      const exportH = templateId === 'correlation-triangle' ? cssH : Math.max(cssH, 640)
       const node = document.createElement('div')
       node.style.width = `${cssW}px`
       node.style.height = `${exportH}px`
@@ -506,15 +504,13 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, url)
     },
     async exportSvg() {
+      const {width:cssW,height:cssH}=figureRenderSize(style)
       if (isPlotlyTemplate(templateId) && plotlyRef.current) {
         const Plotly = (await import('plotly.js-dist-min')).default
-        const url = await Plotly.toImage(plotlyRef.current, { format: 'svg' })
+        const url = await Plotly.toImage(plotlyRef.current, { format: 'svg',width:cssW,height:cssH })
         downloadDataUrl(`xuehaiteng-${templateId}.svg`, url)
         return
       }
-      const ratio = style.widthCm / style.heightCm
-      const cssW = Math.max(cmToPx(style.widthCm), 1120, templateId === 'correlation-triangle' ? Math.ceil(640 * ratio) : 0)
-      const cssH = Math.max(Math.round(cssW / ratio), templateId === 'correlation-triangle' ? 1 : 640)
       const node = document.createElement('div')
       node.style.width = `${cssW}px`
       node.style.height = `${cssH}px`
@@ -537,21 +533,16 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       if (!isPlotlyTemplate(templateId) || !plotlyRef.current) return
       void import('plotly.js-dist-min').then((module) => {
         void module.default.relayout(plotlyRef.current!, {
-          'scene.camera': { eye: { x: 1.5, y: 1.4, z: 1.1 } },
+          'scene.camera': scientificCamera(templateId),
         } as never)
       })
     },
   }))
 
-  const paper = isPaperTemplate(templateId)
-  const matrixCanvas = templateId === 'correlation-triangle'
-  const ratio = style.widthCm / style.heightCm
-  const width = matrixCanvas ? `min(100%, ${Math.round((compact ? 220 : 600) * ratio)}px)` : '100%'
-  const height = matrixCanvas ? 'auto' : compact
-    ? 220
-    : paper
-      ? `${Math.max(Math.round(760 * (style.heightCm / style.widthCm)), 520)}px`
-      : `${Math.max(Math.round(720 * (style.heightCm / style.widthCm)), 460)}px`
+  const ratio = figureAspect(style)
+  const paperSize = figureRenderSize(style,Boolean(compact))
+  const width = `min(100%, ${paperSize.width}px)`
+  const plotHostStyle = {position:'absolute' as const,inset:0,width:'100%',height:'100%'}
 
   const applyPatch = (patch: ElementTextStyle) => {
     if (!activeTarget || !onStyleChange) return
@@ -663,8 +654,9 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           正在调整：{activeTarget ? TEXT_TARGET_LABEL[activeTarget] : '图形样式'}
         </div>
       )}
+      <div style={{position:'relative',width:'100%',aspectRatio:ratio}}>
       {isPlotlyTemplate(templateId) ? (
-        <div ref={plotlyRef} style={{ width: '100%', height }} />
+        <div ref={plotlyRef} style={plotHostStyle} />
       ) : (
         <div
           ref={(node) => {
@@ -672,9 +664,10 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
             if (node) setChartHost((node.closest('.figure-frame') as HTMLDivElement | null) ?? node)
           }}
           className="chart-canvas-host"
-          style={{ width: '100%', height, ...(matrixCanvas ? { aspectRatio: `${style.widthCm} / ${style.heightCm}` } : {}) }}
+          style={plotHostStyle}
         />
       )}
+      </div>
       {legendHit && !isPlotlyTemplate(templateId) && onStyleChange && (
         <div
           className={`legend-hit-overlay${legendDragging ? ' is-dragging' : ''}`}

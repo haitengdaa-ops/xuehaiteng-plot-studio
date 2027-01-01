@@ -255,7 +255,7 @@ export function niceAxisMax(peak: number): number {
 
 // Layout the square matrix and its colour scale as one centered group.
 export function correlationTriangleRects(
-  width: number, height: number, style: FigureStyle, labels: string[],
+  width: number, height: number, style: FigureStyle, labels: string[], plotAspect = 1,
 ): [[number, number, number, number], [number, number, number, number]] {
   const font = Math.max(8, style.fontSize)
   const labelWidth = Math.max(font * 2, ...labels.map(label =>
@@ -266,12 +266,14 @@ export function correlationTriangleRects(
   const bar = Math.max(8, Math.min(18, width * .026))
   const top = Math.min(height * .27, style.showTitle !== false ? style.titleSize + (style.subtitle ? font + 22 : 20) : 12)
   const bottom = Math.min(height * .29, (style.showXAxisName !== false && style.xlabel ? 34 : 8) + font + 14)
-  const side = Math.max(1, Math.min(width - left - gap - bar - right, height - top - bottom))
-  const x = left + Math.max(0, width - left - gap - bar - right - side) / 2
-  const y = top + Math.max(0, height - top - bottom - side) / 2
+  const aspect=Number.isFinite(plotAspect)&&plotAspect>0?plotAspect:1
+  const plotW = Math.max(1, Math.min(width - left - gap - bar - right, (height - top - bottom)*aspect))
+  const plotH=plotW/aspect
+  const x = left + Math.max(0, width - left - gap - bar - right - plotW) / 2
+  const y = top + Math.max(0, height - top - bottom - plotH) / 2
   // Matplotlib and ECharts share normalized [left,bottom,width,height].
   const rect = (x: number, y: number, w: number, h: number): [number, number, number, number] =>
     [x / width, 1 - (y + h) / height, w / width, h / height]
-  const barHeight = side * .9
-  return [rect(x,y,side,side),rect(x+side+gap,y+(side-barHeight)/2,bar,barHeight)]
+  const barHeight = plotH * .9
+  return [rect(x,y,plotW,plotH),rect(x+plotW+gap,y+(plotH-barHeight)/2,bar,barHeight)]
 }
