@@ -1080,7 +1080,13 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 .studio-workbench .workbench-import { border-color: var(--wb-accent-edge); color: var(--accent); }
 .workbench-data-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; color: var(--muted); font-size: 11px; }
 .workbench-data-meta > span:first-child { font-variant-numeric: tabular-nums; }
-.studio-workbench .table-scroll { border-radius: 6px; border-color: var(--wb-edge); }
+.studio-workbench .table-scroll { border-radius: 6px; border-color: var(--wb-edge); overflow: auto; }
+/* The side panel sets min-width:0 on every child, which lets a narrow data
+   column squash cell values. Keep each cell readable and scroll sideways. */
+.studio-workbench .studio-data .table-scroll table { width: max-content; min-width: 100%; }
+.studio-workbench .studio-data .table-scroll :is(td, th) input { width: 64px; min-width: 64px; height: 28px; font-variant-numeric: tabular-nums; }
+.studio-workbench .studio-data .th-cell { min-width: 112px; }
+.studio-workbench .studio-data .th-cell input { width: 96px; min-width: 96px; }
 .studio-workbench .data-table :is(td,th) { padding: 3px; }
 .studio-workbench .data-table :is(td,th) input { height: 28px; font-variant-numeric: tabular-nums; }
 .studio-workbench .workbench-style-tabs { margin: 10px 10px 0; gap: 5px; padding: 4px; border-radius: 7px; border-color: var(--wb-edge); }
