@@ -1,4 +1,5 @@
 import { sheetToCsv } from '../data/csv'
+import { matplotlibObjectCode, plotlyObjectCode } from './canvasObjectPython'
 import { advancedModel, isAdvancedChart, layoutAdvancedModel } from '../charts/advancedCharts'
 import { figureRenderSize } from '../charts/figureSizing'
 import { buildSurfacePayload } from '../charts/buildOption'
@@ -362,8 +363,9 @@ ${axisFrameCode(style)}
 ${elementStyleCode(style, 'e-critic-heatmap')}
 fig.tight_layout()
 ${placementCode(style)}
-fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches="tight")
-fig.savefig("e-critic-heatmap.svg", bbox_inches="tight")
+${matplotlibObjectCode(style)}
+fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+fig.savefig("e-critic-heatmap.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -396,8 +398,9 @@ ${elementStyleCode(style, 'stage-mean-decay')}
 fig.tight_layout()
 ${marginCode(style, 2)}
 ${placementCode(style)}
-fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches="tight")
-fig.savefig("stage-mean-decay.svg", bbox_inches="tight")
+${matplotlibObjectCode(style)}
+fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+fig.savefig("stage-mean-decay.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -441,8 +444,9 @@ ${elementStyleCode(style, 'critic-weights')}
 fig.tight_layout()
 ${marginCode(style, 5)}
 ${placementCode(style)}
-fig.savefig("critic-weights.png", dpi=300, bbox_inches="tight")
-fig.savefig("critic-weights.svg", bbox_inches="tight")
+${matplotlibObjectCode(style)}
+fig.savefig("critic-weights.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+fig.savefig("critic-weights.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -486,8 +490,9 @@ ${elementStyleCode(style, 'mc-winrate')}
 fig.tight_layout()
 ${marginCode(style, 8)}
 ${placementCode(style)}
-fig.savefig("mc-winrate.png", dpi=300, bbox_inches="tight")
-fig.savefig("mc-winrate.svg", bbox_inches="tight")
+${matplotlibObjectCode(style)}
+fig.savefig("mc-winrate.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+fig.savefig("mc-winrate.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -523,6 +528,7 @@ import plotly.graph_objects as go
 payload = json.loads(${JSON.stringify(JSON.stringify(payload))})
 fig = go.Figure(data=payload["data"], layout=payload["layout"])
 fig.update_layout(width=${size.width}, height=${size.height}, autosize=False)
+${plotlyObjectCode(style)}
 fig.write_html("${templateId}.html")
 # WebGL traces are rasterized within vector exports.
 # fig.write_image("${templateId}.png", scale=${scale})
@@ -555,8 +561,9 @@ ${elementStyleCode(style, templateId, isDualAxisTemplate(templateId) ? ['ax', 'a
 fig.tight_layout()
 ${isCartesianTemplate(templateId) ? marginCode(style, templateId === 'grouped-bar-error' ? 2 : 4, isDualAxisTemplate(templateId)) : ''}
 ${placementCode(style)}
-fig.savefig("${templateId}.png", dpi=300, bbox_inches="tight")
-fig.savefig("${templateId}.svg", bbox_inches="tight")
+${matplotlibObjectCode(style)}
+fig.savefig("${templateId}.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+fig.savefig("${templateId}.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -612,8 +619,9 @@ for t in model["traces"]:
     if t.get("legend",True): handles.append(artist); labels.append(name)
 ${figureTitleCode(style, model.note??"")}
 if cfg["showLegend"] and handles: fig.legend(handles, labels, loc="lower center", ncol=min(4,len(handles)), frameon=False)
-fig.savefig("${id}.png", dpi=300, bbox_inches="tight")
-fig.savefig("${id}.svg", bbox_inches="tight")
+${matplotlibObjectCode(style)}
+fig.savefig("${id}.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+fig.savefig("${id}.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
 `
 }

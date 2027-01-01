@@ -150,3 +150,16 @@ for(const template of TEMPLATES){
 }
 assert.deepEqual(moveTextAnchor(98,98,100,200,500,500),{leftPct:78,topPct:58})
 console.log('Shared title orientation and position checks across all 50 templates passed')
+
+import { newObject, normalizeObjects, objectGeometry, objectMarkup, objectPosition, objectLines, reorderObject, updateObject, objectsSvg } from '../src/charts/canvasObjects'
+import { matplotlibObjectCode, plotlyObjectCode } from '../src/export/canvasObjectPython'
+const annotationObjects=[newObject('text','t','Arial'),newObject('arrow','a','Arial'),newObject('rect','r','Arial'),newObject('ellipse','e','Arial')]
+assert.equal(normalizeObjects([...annotationObjects,annotationObjects[0]]).length,4)
+assert.deepEqual(reorderObject(annotationObjects,'a',1).map(o=>o.id),['t','r','a','e'])
+assert.deepEqual(objectPosition(annotationObjects[0],20,10,200,100),{x:60,y:55})
+const changed=updateObject(annotationObjects,'t',{text:'<A>&',vertical:true,rotation:45})
+assert.deepEqual(objectLines(changed[0]),['<','A','>','&'])
+assert.ok(objectMarkup(changed[0],720,600).includes('&lt;'))
+assert.equal(objectMarkup({...annotationObjects[0],visible:false},720,600),'')
+for(const t of TEMPLATES){const style={...defaultStyle(t.id),canvasObjects:changed};const svg=objectsSvg(style);assert.ok(svg.includes('<ellipse')&&svg.includes('<polygon')&&svg.includes('<rect')&&svg.includes('<text'));assert.ok(matplotlibObjectCode(style).includes('fig.add_artist'));assert.ok(plotlyObjectCode(style).includes('fig.add_layout_image'));assert.ok(Number.isFinite(objectGeometry(annotationObjects[1],720,600).ax))}
+console.log('Free paper-object geometry, visibility, ordering and export configuration checks passed')

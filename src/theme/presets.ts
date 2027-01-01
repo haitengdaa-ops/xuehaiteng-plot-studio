@@ -1,3 +1,4 @@
+import { normalizeObjects } from '../charts/canvasObjects'
 import { PRESET_FONTS, titleSizeOf } from './fonts'
 import type { AxisSide, AxisTickStyle, AxisSpines, FigureStyle, StylePresetId, TemplateId, TickMode } from '../types'
 
@@ -294,6 +295,7 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
       right: style.spines?.right ?? preset.spines.right,
     },
     elementStyles: style.elementStyles ?? {},
+    canvasObjects: normalizeObjects(style.canvasObjects),
     barWidthPct: clampNumber(style.barWidthPct, 20, 85, 54),
     barBorderRadius: clampNumber(style.barBorderRadius, 0, 10, 0),
     symbolSize: clampNumber(style.symbolSize, 2, 16, 7),

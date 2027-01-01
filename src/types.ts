@@ -120,7 +120,16 @@ export type ChartAnchor = {
   topPct: number
 }
 
+export type CanvasObjectKind = 'text' | 'arrow' | 'rect' | 'ellipse'
+export type CanvasObject = {
+  id: string; kind: CanvasObjectKind; name: string
+  x: number; y: number; w: number; h: number; rotation: number
+  text: string; fontSize: number; fontFamily: string; bold: boolean; vertical: boolean
+  color: string; fill: string; filled: boolean; strokeWidth: number; opacity: number
+  visible: boolean; locked: boolean
+}
 export type FigureStyle = {
+  canvasObjects?: CanvasObject[]
   elementStyles?: Partial<Record<ChartTextTarget, ElementTextStyle>>
   legendDrag?: ChartAnchor
   titlePosition?: ChartAnchor

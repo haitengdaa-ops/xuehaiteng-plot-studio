@@ -29,6 +29,8 @@ import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet,
 import { downloadDataUrl } from '../data/csv'
 import { TextFormatPopover } from './TextFormatPopover'
 import { GraphicStylePopover } from './GraphicStylePopover'
+import { CanvasObjectLayer } from './CanvasObjectLayer'
+import { overlayPng, overlaySvg, overlaySvgUrl } from '../export/canvasObjectExport'
 
 export type FigureHandle = {
   exportPng: (dpi: 300 | 600) => Promise<void>
@@ -47,10 +49,12 @@ type Props = {
   compact?: boolean
   fitViewport?: {width:number;height:number}
   onStyleChange?: (style: FigureStyle) => void
+  selectedObject?: string
+  onSelectObject?: (id:string) => void
 }
 
 export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
-  { templateId, sheet, stages, style, evaluation, winrate, sampleCount, compact, fitViewport, onStyleChange },
+  { templateId, sheet, stages, style, evaluation, winrate, sampleCount, compact, fitViewport, onStyleChange, selectedObject, onSelectObject },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -553,7 +557,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           height: exportH,
           scale: targetW/cssW,
         })
-        downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, url)
+        downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, await overlayPng(url,style))
         return
       }
       const node = document.createElement('div')
@@ -572,14 +576,14 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       })
       chart.dispose()
       node.remove()
-      downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, url)
+      downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, await overlayPng(url,style))
     },
     async exportSvg() {
       const {width:cssW,height:cssH}=figureRenderSize(style)
       if (isPlotlyTemplate(templateId) && plotlyRef.current) {
         const Plotly = (await import('plotly.js-dist-min')).default
         const url = await Plotly.toImage(plotlyRef.current, { format: 'svg',width:cssW,height:cssH })
-        downloadDataUrl(`xuehaiteng-${templateId}.svg`, url)
+        downloadDataUrl(`xuehaiteng-${templateId}.svg`, await overlaySvgUrl(url,style))
         return
       }
       const node = document.createElement('div')
@@ -595,7 +599,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       const markup = svg ? new XMLSerializer().serializeToString(svg) : ''
       chart.dispose()
       node.remove()
-      const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' })
+      const blob = new Blob([overlaySvg(markup,style)], { type: 'image/svg+xml;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       downloadDataUrl(`xuehaiteng-${templateId}.svg`, url)
       URL.revokeObjectURL(url)
@@ -742,6 +746,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           style={plotHostStyle}
         />
       )}
+      <CanvasObjectLayer style={style} selected={selectedObject} onSelect={onSelectObject} onChange={onStyleChange}/>
       </div>
       {legendHit && !isPlotlyTemplate(templateId) && onStyleChange && (
         <div
