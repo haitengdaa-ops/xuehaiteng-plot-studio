@@ -1,3 +1,5 @@
+import { AxisTitlesPanel } from '../components/AxisTitlesPanel'
+import { figureAxisTitles } from '../charts/figureContent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Download, PanelLeft, PanelRight, RotateCcw, Save, Maximize, Minimize, SlidersHorizontal, Table, Expand, FileImage, FileCode, MousePointer2 } from 'lucide-react'
 import { ChartTypeSelect } from '../components/ChartTypeSelect'
@@ -63,6 +65,7 @@ export function StudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studio.stages, paper])
 
+  const axisTitles=useMemo(()=>figureAxisTitles(studio.templateId,studio.sheet,studio.style,{evaluation:studio.evaluation,stages:studio.stages,winrate:studio.winrate,sampleCount:studio.sampleCount}),[studio.templateId,studio.sheet,studio.style,studio.evaluation,studio.stages,studio.winrate,studio.sampleCount])
   const code = useMemo(
     () =>
       buildPythonCode(studio.templateId, studio.sheet, studio.style, studio.stages, {
@@ -173,7 +176,7 @@ export function StudioPage() {
           <div className="canvas-stage-stack">
             <div className="workbench-canvas-head">
               <span className="workbench-canvas-label"><span className="workbench-indicator" aria-hidden="true"/> 绘图区</span>
-              <p className="chart-format-hint" data-testid="chart-format-hint"><MousePointer2 size={13}/> 点击图形调整格式 · 图层自由标注</p>
+              <p className="chart-format-hint" data-testid="chart-format-hint"><MousePointer2 size={13}/> 点击或拖动标题、轴名 · 图层自由标注</p>
               <span className="workbench-paper-size" title="当前图幅尺寸">{studio.style.widthCm} × {studio.style.heightCm} cm</span>
             </div>
             <div className="canvas-paper-area" ref={paperAreaRef} data-testid="studio-paper-area">
@@ -239,7 +242,7 @@ export function StudioPage() {
             </div>
             <div className="side-scroll">
               {tab === 'style' && <StylePanel style={studio.style} templateId={studio.templateId} onChange={changeStyle} />}
-              {tab === 'objects' && <><div className="object-tools object-history"><button type="button" className="inspector-btn" disabled={!history.past.length} onClick={undoObjects}><Undo2 size={14}/> 撤销标注</button><button type="button" className="inspector-btn" disabled={!history.future.length} onClick={redoObjects}><Redo2 size={14}/> 重做标注</button></div><CanvasObjectsPanel style={studio.style} selected={selectedObject} onSelect={setSelectedObject} onChange={changeStyle}/></>}
+              {tab === 'objects' && <><div className="object-tools object-history"><button type="button" className="inspector-btn" disabled={!history.past.length} onClick={undoObjects}><Undo2 size={14}/> 撤销标注</button><button type="button" className="inspector-btn" disabled={!history.future.length} onClick={redoObjects}><Redo2 size={14}/> 重做标注</button></div><AxisTitlesPanel titles={axisTitles} style={studio.style} selected={selectedObject} onSelect={setSelectedObject} onChange={changeStyle}/><CanvasObjectsPanel style={studio.style} selected={selectedObject} onSelect={setSelectedObject} onChange={changeStyle}/></>}
               {tab === 'export' && (
                 <div className="export-panel">
                   <button type="button" className="inspector-btn" onClick={() => void figureRef.current?.exportPng(300)}>

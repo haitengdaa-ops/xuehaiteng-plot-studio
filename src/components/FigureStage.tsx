@@ -1,29 +1,21 @@
+import { figureOption, figurePlotly, figureAxisTitles } from '../charts/figureContent'
+import { axisTitlePatch, isAxisTitle, stripCartesianAxisTitles, stripPlotlyAxisTitles, withAxisObjects } from '../charts/axisTitles'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { EChartsOption } from 'echarts'
 import { echarts, type EChartsType } from '../charts/echartsSetup'
-import { buildOption, buildSurfacePayload } from '../charts/buildOption'
 import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
 import { figureAspect, figureRenderSize, fitFigureWidth } from '../charts/figureSizing'
 import { scientificCamera } from '../charts/plotlyLayout'
 import { moveTextAnchor } from '../charts/titleLayout'
-import {
-  buildCriticWeightOption,
-  buildMcWinrateOption,
-  buildPaperHeatmapOption,
-  buildStageDecayOption,
-} from '../charts/paperOptions'
-import { applyCartesianAxes, syncMirroredAxes } from '../charts/axes'
+import { syncMirroredAxes } from '../charts/axes'
 import { dragTargetAt, hitChartText, isGraphicNode, legendRect, targetFromChartEvent, titleRect } from '../charts/chartHit'
-import { applyGraphicStyles } from '../charts/graphicStyles'
-import { applySeriesPresentation, resolveSeriesKey, visibleSeriesKeys } from '../charts/seriesPresentation'
+import { resolveSeriesKey, visibleSeriesKeys } from '../charts/seriesPresentation'
 import {
   TEXT_TARGET_LABEL,
-  applyElementStyles,
   clearElementStyle,
   patchElementStyle,
 } from '../charts/elementStyles'
-import { setLayoutViewport } from '../charts/layout'
-import { defaultStyle, isCartesianTemplate, isDualAxisTemplate, isPlotlyTemplate } from '../theme/presets'
+import { defaultStyle, isPlotlyTemplate } from '../theme/presets'
 import type { EvaluationResult } from '../engine/evaluate'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 import { downloadDataUrl } from '../data/csv'
@@ -89,22 +81,10 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
   const graphicOpen = formatSession?.templateId === templateId && formatSession.kind === 'graphic'
   const anchor = formatSession?.anchor ?? { x: 24, y: 24 }
 
+  const axisContext={evaluation,stages,winrate,sampleCount}
+  const exportStyle=(size=figureRenderSize(style))=>withAxisObjects(style,figureAxisTitles(templateId,sheet,style,axisContext,size.width>0&&size.height>0?size:figureRenderSize(style)))
   const option = (size = layoutSize): EChartsOption => {
-    setLayoutViewport(size.width, size.height, true)
-    const built =
-      templateId === 'e-critic-heatmap'
-        ? buildPaperHeatmapOption(evaluation, stages, style)
-        : templateId === 'stage-mean-decay'
-          ? buildStageDecayOption(evaluation, stages, style)
-          : templateId === 'critic-weights'
-            ? buildCriticWeightOption(evaluation, style)
-            : templateId === 'mc-winrate'
-              ? buildMcWinrateOption(evaluation, winrate, style, sampleCount)
-              : buildOption(templateId, sheet, style)
-    const withAxes = isCartesianTemplate(templateId)
-      ? applyCartesianAxes(built, style, isDualAxisTemplate(templateId))
-      : built
-    const styled = applySeriesPresentation(applyGraphicStyles(applyElementStyles(withAxes, style), style), style, sheet)
+    const styled=stripCartesianAxisTitles(figureOption(templateId,sheet,style,{evaluation,stages,winrate,sampleCount},size))
     if (!formatSession) return styled
     const tooltip = styled.tooltip && typeof styled.tooltip === 'object' && !Array.isArray(styled.tooltip)
       ? styled.tooltip
@@ -180,7 +160,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     void import('plotly.js-dist-min').then(async module=>{
       if(disposed)return
       const Plotly=module.default
-      const payload=isScientificPlotly(templateId)?scientificPayload(templateId,sheet,style):buildSurfacePayload(sheet,style,templateId==='surface-contour')
+      const payload=stripPlotlyAxisTitles(figurePlotly(templateId,sheet,style))
       await Plotly.react(node,payload.data as never,{...payload.layout,uirevision:templateId} as never,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage']})
       if(disposed)return
       observer=new ResizeObserver(()=>{if(!disposed&&node.clientWidth&&node.clientHeight)void Plotly.Plots.resize(node)})
@@ -557,7 +537,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           height: exportH,
           scale: targetW/cssW,
         })
-        downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, await overlayPng(url,style))
+        downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, await overlayPng(url,exportStyle({width:cssW,height:exportH})))
         return
       }
       const node = document.createElement('div')
@@ -576,14 +556,14 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       })
       chart.dispose()
       node.remove()
-      downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, await overlayPng(url,style))
+      downloadDataUrl(`xuehaiteng-${templateId}-${dpi}dpi.png`, await overlayPng(url,exportStyle({width:cssW,height:exportH})))
     },
     async exportSvg() {
       const {width:cssW,height:cssH}=figureRenderSize(style)
       if (isPlotlyTemplate(templateId) && plotlyRef.current) {
         const Plotly = (await import('plotly.js-dist-min')).default
         const url = await Plotly.toImage(plotlyRef.current, { format: 'svg',width:cssW,height:cssH })
-        downloadDataUrl(`xuehaiteng-${templateId}.svg`, await overlaySvgUrl(url,style))
+        downloadDataUrl(`xuehaiteng-${templateId}.svg`, await overlaySvgUrl(url,exportStyle({width:cssW,height:cssH})))
         return
       }
       const node = document.createElement('div')
@@ -599,7 +579,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       const markup = svg ? new XMLSerializer().serializeToString(svg) : ''
       chart.dispose()
       node.remove()
-      const blob = new Blob([overlaySvg(markup,style)], { type: 'image/svg+xml;charset=utf-8' })
+      const blob = new Blob([overlaySvg(markup,exportStyle({width:cssW,height:cssH}))], { type: 'image/svg+xml;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       downloadDataUrl(`xuehaiteng-${templateId}.svg`, url)
       URL.revokeObjectURL(url)
@@ -746,7 +726,14 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
           style={plotHostStyle}
         />
       )}
-      <CanvasObjectLayer style={style} selected={selectedObject} onSelect={onSelectObject} onChange={onStyleChange}/>
+      <CanvasObjectLayer style={exportStyle(isPlotlyTemplate(templateId)?figureRenderSize(style):layoutSize)} selected={selectedObject} onSelect={onSelectObject} onChange={onStyleChange?next=>{
+        // Selection updates can be batched; compare all generated labels against
+        // their initial values and persist only changed axes, never derived copies.
+        const original=exportStyle(isPlotlyTemplate(templateId)?figureRenderSize(style):layoutSize).canvasObjects??[]
+        let updated:FigureStyle={...style,canvasObjects:(next.canvasObjects??[]).filter(o=>!isAxisTitle(o.id))}
+        for(const o of next.canvasObjects??[]){if(!isAxisTitle(o.id))continue;const old=original.find(a=>a.id===o.id);if(old&&(o.x!==old.x||o.y!==old.y||o.fontSize!==old.fontSize))updated=axisTitlePatch(updated,o.id,{x:o.x,y:o.y,fontSize:o.fontSize})}
+        onStyleChange(updated)
+      }:undefined}/>
       </div>
       {legendHit && !isPlotlyTemplate(templateId) && onStyleChange && (
         <div

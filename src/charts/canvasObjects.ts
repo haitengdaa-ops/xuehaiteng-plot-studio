@@ -17,7 +17,7 @@ export function normalizeObject(raw: CanvasObject): CanvasObject {
 export function normalizeObjects(raw: unknown): CanvasObject[] {
   if(!Array.isArray(raw))return []
   const ids=new Set<string>(),out:CanvasObject[]=[]
-  for(const row of raw.slice(0,200)){
+  for(const row of raw.slice(0,400)){
     if(!row||typeof row!=='object'||typeof row.id!=='string'||!row.id||ids.has(row.id.slice(0,100)))continue
     const o=normalizeObject(row);ids.add(o.id);out.push(o)
   }

@@ -163,3 +163,30 @@ assert.ok(objectMarkup(changed[0],720,600).includes('&lt;'))
 assert.equal(objectMarkup({...annotationObjects[0],visible:false},720,600),'')
 for(const t of TEMPLATES){const style={...defaultStyle(t.id),canvasObjects:changed};const svg=objectsSvg(style);assert.ok(svg.includes('<ellipse')&&svg.includes('<polygon')&&svg.includes('<rect')&&svg.includes('<text'));assert.ok(matplotlibObjectCode(style).includes('fig.add_artist'));assert.ok(plotlyObjectCode(style).includes('fig.add_layout_image'));assert.ok(Number.isFinite(objectGeometry(annotationObjects[1],720,600).ax))}
 console.log('Free paper-object geometry, visibility, ordering and export configuration checks passed')
+
+import { cartesianAxisTitles,plotlyAxisTitles,stripCartesianAxisTitles,stripPlotlyAxisTitles,axisTitlePatch,resetAxisTitle } from '../src/charts/axisTitles'
+import { figureAxisTitles } from '../src/charts/figureContent'
+const axisSize={width:720,height:600}
+const axisStyle=defaultStyle('spectral-waterfall-3d')
+const waterfall=scientificPayload('spectral-waterfall-3d',defaultSheet('spectral-waterfall-3d'),axisStyle)
+const waterfallTitles=plotlyAxisTitles(waterfall,axisStyle,axisSize)
+assert.equal(waterfallTitles.length,3)
+assert.deepEqual(waterfallTitles.map(o=>o.text),[axisStyle.xlabel,axisStyle.ylabel,axisStyle.y2label])
+const changedAxis=axisTitlePatch(axisStyle,waterfallTitles[1].id,{x:42,y:21,text:'阶段名称',vertical:true})
+const changedTitles=plotlyAxisTitles(waterfall,changedAxis,axisSize)
+assert.equal(changedTitles[1].x,42);assert.equal(changedTitles[1].text,'阶段名称')
+assert.deepEqual(changedTitles[0],waterfallTitles[0]);assert.deepEqual(changedTitles[2],waterfallTitles[2])
+assert.deepEqual(plotlyAxisTitles(waterfall,resetAxisTitle(changedAxis,waterfallTitles[1].id),axisSize),waterfallTitles)
+const stripped=stripPlotlyAxisTitles(waterfall).layout as {scene:{xaxis:{title:{text:string}},yaxis:{title:{text:string}},zaxis:{title:{text:string}}}}
+assert.equal(stripped.scene.xaxis.title.text,'');assert.equal(stripped.scene.yaxis.title.text,'');assert.equal(stripped.scene.zaxis.title.text,'')
+const composite={grid:[{left:60,top:30,width:240,height:400},{left:380,top:30,width:240,height:400}],xAxis:[{name:'X1',gridIndex:0},{name:'X2',gridIndex:1}],yAxis:[{name:'Y1',gridIndex:0},{name:'Y2',gridIndex:1},{name:'右轴',position:'right',gridIndex:0}]}
+const compositeTitles=cartesianAxisTitles(composite,axisStyle,axisSize)
+assert.equal(compositeTitles.length,5);assert.equal(new Set(compositeTitles.map(o=>o.id)).size,5)
+assert.ok(stripCartesianAxisTitles(composite).yAxis.every(a=>a.name===''))
+for(const template of TEMPLATES){
+ if(['e-critic-heatmap','stage-mean-decay','critic-weights','mc-winrate'].includes(template.id))continue
+ const titles=figureAxisTitles(template.id,defaultSheet(template.id),defaultStyle(template.id),{stages:[]})
+ assert.equal(new Set(titles.map(o=>o.id)).size,titles.length,template.id)
+ assert.ok(titles.every(o=>Number.isFinite(o.x)&&Number.isFinite(o.y)&&o.x>=0&&o.x<=100&&o.y>=0&&o.y<=100),template.id)
+}
+console.log('Independent axis title extraction, native title suppression and per-axis editing checks passed')

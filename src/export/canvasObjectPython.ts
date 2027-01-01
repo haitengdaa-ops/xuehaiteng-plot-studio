@@ -1,13 +1,16 @@
 import type { FigureStyle } from '../types'
 import { normalizeObjects, objectGeometry, objectLines, objectsSvg } from '../charts/canvasObjects'
 import { figureRenderSize } from '../charts/figureSizing'
+import { isAxisTitle } from '../charts/axisTitles'
 
 export function matplotlibObjectCode(style:FigureStyle):string{
-  const objects=normalizeObjects(style.canvasObjects).filter(o=>o.visible)
-  if(!objects.length)return ''
+  const all=normalizeObjects(style.canvasObjects)
+  const objects=all.filter(o=>o.visible)
+  const native=all.some(o=>isAxisTitle(o.id))?'for _axis in fig.axes:\n    _axis.set_xlabel(\"\")\n    _axis.set_ylabel(\"\")\n':''
+  if(!objects.length)return native
   const {width,height}=figureRenderSize(style)
   const config=objects.map(o=>({...o,...objectGeometry(o,width,height),lines:objectLines(o)}))
-  return `# Paper-relative annotations, independent of data axes.
+  return `${native}# Paper-relative annotations, independent of data axes.
 import json
 from matplotlib.transforms import Affine2D
 from matplotlib.patches import Rectangle, Ellipse, Polygon

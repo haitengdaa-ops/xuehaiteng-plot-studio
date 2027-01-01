@@ -130,6 +130,8 @@ export type CanvasObject = {
 }
 export type FigureStyle = {
   canvasObjects?: CanvasObject[]
+  /** Independent paper-relative axis title overrides, keyed by renderer/axis index. */
+  axisTitleOverrides?: Record<string, Partial<CanvasObject>>
   elementStyles?: Partial<Record<ChartTextTarget, ElementTextStyle>>
   legendDrag?: ChartAnchor
   titlePosition?: ChartAnchor

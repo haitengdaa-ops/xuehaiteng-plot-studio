@@ -1,3 +1,5 @@
+import { figureAxisTitles } from '../charts/figureContent'
+import { stripPlotlyAxisTitles, withAxisObjects } from '../charts/axisTitles'
 import { sheetToCsv } from '../data/csv'
 import { matplotlibObjectCode, plotlyObjectCode } from './canvasObjectPython'
 import { advancedModel, isAdvancedChart, layoutAdvancedModel } from '../charts/advancedCharts'
@@ -504,7 +506,9 @@ export function buildPythonCode(
   stages: PaperStage[],
   context: PythonExportContext = {},
 ): string {
-  const style = normalizeStyle(rawStyle)
+  const normalized=normalizeStyle(rawStyle)
+  const titles=(!isPaperTemplate(templateId)||context.evaluation)?figureAxisTitles(templateId,sheet,normalized,{...context,stages}):[]
+  const style=withAxisObjects(normalized,titles)
   const meta = templateById(templateId)
   if (isPaperTemplate(templateId)) {
     const evaluation = context.evaluation
@@ -518,7 +522,7 @@ export function buildPythonCode(
   }
 
   if (isScientificPlotly(templateId) || templateId==='surface-3d' || templateId==='surface-contour') {
-    const payload=isScientificPlotly(templateId)?scientificPayload(templateId,sheet,style):buildSurfacePayload(sheet,style,templateId==='surface-contour')
+    const payload=stripPlotlyAxisTitles(isScientificPlotly(templateId)?scientificPayload(templateId,sheet,style):buildSurfacePayload(sheet,style,templateId==='surface-contour'))
     const size=figureRenderSize(style)
     const scale=style.widthCm/2.54*300/size.width
     return `# -*- coding: utf-8 -*-
