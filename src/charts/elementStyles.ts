@@ -60,6 +60,9 @@ export function displayDecimals(style:FigureStyle,target:ChartTextTarget='dataLa
   const digits=numberStyle(style,target).decimals
   return typeof digits==='number'?digits:2
 }
+export function formatDataNumber(value: unknown, style: FigureStyle): string {
+  return formatChartNumber(value, numberStyle(style, 'dataLabels'))
+}
 export function formatChartNumber(value: unknown, own: ElementTextStyle = {}): string {
   if(value==null||typeof value==='string'&&!value.trim())return ''
   if(typeof value!=='number'&&typeof value!=='string')return String(value)

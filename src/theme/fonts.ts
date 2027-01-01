@@ -70,7 +70,7 @@ export function matplotlibFontFamilies(family: string): string[] {
   // Chinese/Latin stack to a single Western font.
   const list=(family||DEFAULT_FIGURE_FONT).split(',').map(s=>s.trim().replace(/^["']|["']$/g,'')).filter(Boolean)
   if(list.some(s=>/Times|Songti|SimSun|STSong|serif/i.test(s)&&s!=='sans-serif')){
-    for(const name of ['Songti SC','SimSun','STSong','Noto Serif CJK SC','Liberation Serif','DejaVu Serif'])if(!list.includes(name))list.splice(Math.max(0,list.indexOf('serif')===-1?list.length:list.indexOf('serif')),0,name)
+    for(const name of ['Songti SC','SimSun','STSong','Noto Serif CJK SC','Liberation Serif','DejaVu Serif','Noto Sans CJK SC','WenQuanYi Micro Hei','WenQuanYi Zen Hei','Droid Sans Fallback'])if(!list.includes(name))list.splice(Math.max(0,list.indexOf('serif')===-1?list.length:list.indexOf('serif')),0,name)
   }
   return list
 }
@@ -78,8 +78,8 @@ export function matplotlibFontSetup(style: FigureStyle): string {
   const families=matplotlibFontFamilies(style.fontFamily)
   return `plt.rcParams.update({
     "font.family": ${JSON.stringify(families)},
-    "font.serif": ["Times New Roman", "Songti SC", "SimSun", "STSong", "Noto Serif CJK SC", "Liberation Serif", "DejaVu Serif"],
-    "font.sans-serif": ["Arial", "Helvetica", "PingFang SC", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC"],
+    "font.serif": ["Times New Roman", "Songti SC", "SimSun", "STSong", "Noto Serif CJK SC", "Liberation Serif", "DejaVu Serif", "Noto Sans CJK SC", "WenQuanYi Micro Hei", "WenQuanYi Zen Hei", "Droid Sans Fallback"],
+    "font.sans-serif": ["Arial", "Helvetica", "PingFang SC", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "WenQuanYi Micro Hei", "WenQuanYi Zen Hei", "Droid Sans Fallback"],
     "font.size": ${style.fontSize},
     "axes.titlesize": ${style.titleSize},
     "axes.labelsize": ${style.fontSize + 1},

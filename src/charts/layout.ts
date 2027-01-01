@@ -121,8 +121,12 @@ function layoutForSlot(style: FigureStyle, slot: LegendSlot, options?: LayoutOpt
   const hasXName = options?.xName !== false && style.showXAxisName !== false && Boolean(style.xlabel || style.elementStyles?.xAxisName?.text)
   const hasYName = options?.yName !== false && style.showYAxisName !== false && Boolean(style.ylabel || style.elementStyles?.yAxisName?.text)
   const tickSize = targetFontSize(style, 'xAxisTicks', style.fontSize)
+  const yDecimals = style.elementStyles?.yAxisTicks?.decimals ?? style.numberDecimals ?? 2
+  const xDecimals = style.elementStyles?.xAxisTicks?.decimals ?? style.numberDecimals ?? 2
+  const decimalPad = yDecimals === 'auto' ? 0 : Math.max(0, Number(yDecimals)) * 12
+  const xDecimalPad = !showXTicks || xDecimals === 'auto' ? 0 : Math.max(0, Number(xDecimals)) * 6
   const tickBand = showXTicks
-    ? tickSize + (resolveAxisTicks(style,'bottom').major === 'out' || resolveAxisTicks(style,'bottom').minor === 'out' ? 12 : 8)
+    ? tickSize + (resolveAxisTicks(style,'bottom').major === 'out' || resolveAxisTicks(style,'bottom').minor === 'out' ? 12 : 8) + xDecimalPad
     : 6
   const axisBlock = hasXName
     ? tickBand + targetFontSize(style, 'xAxisName', style.fontSize) + 16
@@ -137,10 +141,10 @@ function layoutForSlot(style: FigureStyle, slot: LegendSlot, options?: LayoutOpt
   const formatPad = yFormat === 'scientific' || yFormat === 'thousands' || yFormat === 'percent' ? 22 : 0
   const verticalTitlePad=style.showTitle!==false && titleOrient(style)==='vertical' && !style.titlePosition ? targetFontSize(style,'title',style.titleSize)+10 : 0
   let left = 14 + (options?.extraLeft ?? 0) + outPad('left') + verticalTitlePad
-  if (showYTicks) left += 30 + fontPad * 2 + formatPad
+  if (showYTicks) left += 30 + fontPad * 2 + formatPad + decimalPad
   if (hasYName) left += 20 + fontPad
-  if (showYTicks) left = Math.max(left, 44 + formatPad)
-  const rightBase = options?.rightAxis ? 62 : 28
+  if (showYTicks) left = Math.max(left, 44 + formatPad + decimalPad)
+  const rightBase = options?.rightAxis ? 62 + decimalPad : 28
   const rightLegend = slot === 'right'
     ? legendBoxSize(style, options?.legendItems ?? 3).width + 18 + fontPad * 2
     : 0

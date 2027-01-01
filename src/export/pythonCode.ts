@@ -1,5 +1,5 @@
 import { figureAxisTitles } from '../charts/figureContent'
-import { stripPlotlyAxisTitles, withAxisObjects } from '../charts/axisTitles'
+import { isAxisTitle, stripPlotlyAxisTitles, withAxisObjects } from '../charts/axisTitles'
 import { sheetToCsv } from '../data/csv'
 import { matplotlibObjectCode, plotlyObjectCode } from './canvasObjectPython'
 import { advancedModel, isAdvancedChart, layoutAdvancedModel } from '../charts/advancedCharts'
@@ -186,6 +186,33 @@ function yAxisIsNumeric(templateId: TemplateId): boolean {
   return templateId !== 'e-critic-heatmap' && templateId !== 'corr-heatmap' && templateId !== 'radar' && templateId !== 'sankey'
 }
 
+// Default axis titles stay as Matplotlib labels so two-decimal ticks and the
+// legend can be fitted. A title the user moved keeps its paper position.
+function pythonCanvasStyle(style: FigureStyle): FigureStyle {
+  const overrides = style.axisTitleOverrides ?? {}
+  return {
+    ...style,
+    canvasObjects: (style.canvasObjects ?? []).filter((object) => {
+      if (!isAxisTitle(object.id)) return true
+      const moved = overrides[object.id]
+      return Boolean(moved && (moved.x !== undefined || moved.y !== undefined || moved.rotation !== undefined || moved.fontSize !== undefined))
+    }),
+  }
+}
+
+function pythonHasCanvas(style: FigureStyle): boolean {
+  return Boolean(pythonCanvasStyle(style).canvasObjects?.some((object) => object.visible))
+}
+
+function pythonLayoutCode(style: FigureStyle, legendItems = 3, rightAxis = false): string {
+  if (pythonHasCanvas(style)) {
+    return `fig.tight_layout()\n${marginCode(style, legendItems, rightAxis)}\n${placementCode(style)}\n${matplotlibObjectCode(pythonCanvasStyle(style))}`
+  }
+  // fig.text titles sit on the axes after tight_layout. Keep the Matplotlib
+  // title unless the user dragged it to a paper position.
+  return `${placementCode(style, 'ax', !titleAnchor(style))}\nfig.tight_layout()`
+}
+
 function marginCode(style: FigureStyle, legendItems = 3, rightAxis = false): string {
   const width = 1120
   const height = Math.max(640, Math.round(width * (style.heightCm / Math.max(style.widthCm, 0.1))))
@@ -207,8 +234,8 @@ function figureTitleCode(style: FigureStyle, fallbackSubtitle=''): string {
   const x=anchor?anchor.leftPct/100:.5, y=anchor?1-anchor.topPct/100:.99
   return `fig.text(${x}, ${y}, ${JSON.stringify(text+(subtitle?'\n'+subtitle:''))}, ha=${JSON.stringify(anchor?'left':'center')}, va="top", ${textProps(style,'title',style.titleSize)})`
 }
-function placementCode(style: FigureStyle, axis = 'ax'): string {
-  const lines: string[] = [`${axis}.set_title("")`,figureTitleCode(style)]
+function placementCode(style: FigureStyle, axis = 'ax', keepNativeTitle = false): string {
+  const lines: string[] = keepNativeTitle ? [] : [`${axis}.set_title("")`,figureTitleCode(style)]
   if (style.showLegend) {
     const orient = resolvedLegendOrient(style)
     const metrics = legendItemMetrics(style)
@@ -366,19 +393,20 @@ ax.axvline(1.5, color="#D95F02", linestyle="--", linewidth=1.6)
 ax.axvline(3.5, color="#4D4D4D", linewidth=1.4)
 ax.set_xticks(range(len(stages)), stages)
 ax.set_yticks(range(len(modes)), modes)
-ax.set_title(${JSON.stringify(style.title || '跨阶段统一综合指数 E 与 Fisher-Jenks 分级')})
-ax.text(0.5, 1.04, "盈利高效区 (GPR > 0)", transform=ax.get_xaxis_transform(), ha="center", color="#1B7837")
-ax.text(2.5, 1.04, "亏损低效区 (GPR ≤ 0)", transform=ax.get_xaxis_transform(), ha="center", color="#B2182B")
-ax.text(4.0, 1.04, "全周期对照", transform=ax.get_xaxis_transform(), ha="center", color="#4D4D4D")
+ax.set_title(${JSON.stringify(style.title || '跨阶段统一综合指数 E 与 Fisher-Jenks 分级')}, pad=28)
+ax.text(0.5, 1.02, "盈利高效区 (GPR > 0)", transform=ax.get_xaxis_transform(), ha="center", va="bottom", color="#1B7837")
+ax.text(2.5, 1.02, "亏损低效区 (GPR ≤ 0)", transform=ax.get_xaxis_transform(), ha="center", va="bottom", color="#B2182B")
+ax.text(4.0, 1.02, "全周期对照", transform=ax.get_xaxis_transform(), ha="center", va="bottom", color="#4D4D4D")
 fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'e-critic-heatmap')}
-fig.tight_layout()
-${placementCode(style)}
-${matplotlibObjectCode(style)}
+ax.set_title(ax.get_title(), pad=28, fontsize=${style.titleSize})
 ${numericAxesCode(style)}
-fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
-fig.savefig("e-critic-heatmap.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+${pythonLayoutCode(style, 3)}
+# Zone captions sit above the axes and are not part of tight_layout.
+fig.subplots_adjust(top=min(0.78, fig.subplotpars.top))
+fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
+fig.savefig("e-critic-heatmap.svg", bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -408,13 +436,10 @@ ax.legend(frameon=False)
 ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'}
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'stage-mean-decay')}
-fig.tight_layout()
-${marginCode(style, 2)}
-${placementCode(style)}
-${matplotlibObjectCode(style)}
 ${numericAxesCode(style)}
-fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
-fig.savefig("stage-mean-decay.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+${pythonLayoutCode(style, 2)}
+fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
+fig.savefig("stage-mean-decay.svg", bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -455,13 +480,10 @@ ax.set_title(${JSON.stringify(style.title || '各阶段改进 CRITIC 客观权�
 ax.legend(frameon=False, ncol=5)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'critic-weights')}
-fig.tight_layout()
-${marginCode(style, 5)}
-${placementCode(style)}
-${matplotlibObjectCode(style)}
 ${numericAxesCode(style)}
-fig.savefig("critic-weights.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
-fig.savefig("critic-weights.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+${pythonLayoutCode(style, 5)}
+fig.savefig("critic-weights.png", dpi=300, bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
+fig.savefig("critic-weights.svg", bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -502,13 +524,10 @@ ax.set_title(${JSON.stringify(style.title || `${sampleCount.toLocaleString('zh-C
 ax.legend(frameon=False, ncol=4)
 ${axisFrameCode(style)}
 ${elementStyleCode(style, 'mc-winrate')}
-fig.tight_layout()
-${marginCode(style, 8)}
-${placementCode(style)}
-${matplotlibObjectCode(style)}
 ${numericAxesCode(style)}
-fig.savefig("mc-winrate.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
-fig.savefig("mc-winrate.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+${pythonLayoutCode(style, 8)}
+fig.savefig("mc-winrate.png", dpi=300, bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
+fig.savefig("mc-winrate.svg", bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -576,13 +595,10 @@ ${plotBody(templateId, style)}
 ${isCartesianTemplate(templateId) ? axisFrameCode(style, isDualAxisTemplate(templateId) ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
 ${elementStyleCode(style, templateId, isDualAxisTemplate(templateId) ? ['ax', 'ax2'] : ['ax'])}
 
-fig.tight_layout()
-${isCartesianTemplate(templateId) ? marginCode(style, templateId === 'grouped-bar-error' ? 2 : 4, isDualAxisTemplate(templateId)) : ''}
-${placementCode(style)}
-${matplotlibObjectCode(style)}
 ${numericAxesCode(style)}
-fig.savefig("${templateId}.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
-fig.savefig("${templateId}.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+${isCartesianTemplate(templateId) ? pythonLayoutCode(style, templateId === 'grouped-bar-error' ? 2 : 4, isDualAxisTemplate(templateId)) : `${placementCode(style, 'ax', !pythonHasCanvas(style) && !titleAnchor(style))}\n${matplotlibObjectCode(pythonCanvasStyle(style))}\nfig.tight_layout()`}
+fig.savefig("${templateId}.png", dpi=300, bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
+fig.savefig("${templateId}.svg", bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 plt.show()
 `
 }
@@ -638,10 +654,10 @@ for t in model["traces"]:
     if t.get("legend",True): handles.append(artist); labels.append(name)
 ${figureTitleCode(style, model.note??"")}
 if cfg["showLegend"] and handles: fig.legend(handles, labels, loc="lower center", ncol=min(4,len(handles)), frameon=False)
-${matplotlibObjectCode(style)}
+${matplotlibObjectCode(pythonCanvasStyle(style))}
 ${numericAxesCode(style)}
-fig.savefig("${id}.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
-fig.savefig("${id}.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
+fig.savefig("${id}.png", dpi=300, bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
+fig.savefig("${id}.svg", bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 plt.show()
 `
 }

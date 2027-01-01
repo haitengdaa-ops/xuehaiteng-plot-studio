@@ -2,6 +2,7 @@ import type { FigureStyle } from '../types'
 import { normalizeObjects, objectGeometry, objectLines, objectsSvg } from '../charts/canvasObjects'
 import { figureRenderSize } from '../charts/figureSizing'
 import { isAxisTitle } from '../charts/axisTitles'
+import { matplotlibFontFamilies } from '../theme/fonts'
 
 export function matplotlibObjectCode(style:FigureStyle):string{
   const all=normalizeObjects(style.canvasObjects)
@@ -15,7 +16,7 @@ export function matplotlibObjectCode(style:FigureStyle):string{
   }).join('\n')+'\n'
   if(!objects.length)return native
   const {width,height}=figureRenderSize(style)
-  const config=objects.map(o=>({...o,...objectGeometry(o,width,height),lines:objectLines(o)}))
+  const config=objects.map(o=>({...o,...objectGeometry(o,width,height),lines:objectLines(o),fontFamily:matplotlibFontFamilies(o.fontFamily).join(', ')}))
   return `${native}# Paper-relative annotations, independent of data axes.
 import json
 from matplotlib.transforms import Affine2D
