@@ -3,11 +3,13 @@ import type { FigureStyle, StylePresetId } from '../types'
 export const FONT_SIZE_MIN = 9
 export const FONT_SIZE_MAX = 22
 
+export const DEFAULT_FIGURE_FONT = '"Times New Roman", "Songti SC", "SimSun", "STSong", "Noto Serif CJK SC", "Liberation Serif", serif'
+
 export const FONT_FAMILIES = [
   {
     id: 'songti-times',
     name: '宋体 + Times',
-    value: '"Times New Roman", "Songti SC", "SimSun", serif',
+    value: DEFAULT_FIGURE_FONT,
   },
   {
     id: 'heiti-arial',
@@ -43,10 +45,10 @@ export const FONT_SIZE_PRESETS = [
 ] as const
 
 export const PRESET_FONTS: Record<StylePresetId, { fontFamily: string; fontSize: number }> = {
-  nature: { fontFamily: FONT_FAMILIES[1].value, fontSize: 10 },
-  science: { fontFamily: FONT_FAMILIES[1].value, fontSize: 10 },
-  ieee: { fontFamily: FONT_FAMILIES[2].value, fontSize: 10 },
-  cncore: { fontFamily: FONT_FAMILIES[0].value, fontSize: 12 },
+  nature: { fontFamily: DEFAULT_FIGURE_FONT, fontSize: 10 },
+  science: { fontFamily: DEFAULT_FIGURE_FONT, fontSize: 10 },
+  ieee: { fontFamily: DEFAULT_FIGURE_FONT, fontSize: 10 },
+  cncore: { fontFamily: DEFAULT_FIGURE_FONT, fontSize: 12 },
 }
 
 export function clampFontSize(size: number): number {
@@ -63,14 +65,20 @@ export function withFontSize(style: FigureStyle, fontSize: number): FigureStyle 
   return { ...style, fontSize: next, titleSize: titleSizeOf(next) }
 }
 
+export function matplotlibFontFamilies(family: string): string[] {
+  // Matplotlib >=3.6 can fall back per glyph. Do not collapse the mixed
+  // Chinese/Latin stack to a single Western font.
+  const list=(family||DEFAULT_FIGURE_FONT).split(',').map(s=>s.trim().replace(/^["']|["']$/g,'')).filter(Boolean)
+  if(list.some(s=>/Times|Songti|SimSun|STSong|serif/i.test(s)&&s!=='sans-serif')){
+    for(const name of ['Songti SC','SimSun','STSong','Noto Serif CJK SC','Liberation Serif','DejaVu Serif'])if(!list.includes(name))list.splice(Math.max(0,list.indexOf('serif')===-1?list.length:list.indexOf('serif')),0,name)
+  }
+  return list
+}
 export function matplotlibFontSetup(style: FigureStyle): string {
-  const family = style.fontFamily
-  const serif = family.includes('Times') || family.includes('Songti') || family.includes('SimSun') || family.includes('KaiTi') || family.includes('Kaiti') || family.includes('FangSong') || family.includes('serif')
-  const sans = family.includes('Arial') || family.includes('Helvetica') || family.includes('PingFang') || family.includes('YaHei') || family.includes('SimHei')
-  const generic = serif && !sans ? 'serif' : serif && family.includes('Times') ? 'serif' : 'sans-serif'
+  const families=matplotlibFontFamilies(style.fontFamily)
   return `plt.rcParams.update({
-    "font.family": ${JSON.stringify(generic)},
-    "font.serif": ["Times New Roman", "Songti SC", "SimSun", "STSong", "KaiTi", "FangSong", "Noto Serif CJK SC"],
+    "font.family": ${JSON.stringify(families)},
+    "font.serif": ["Times New Roman", "Songti SC", "SimSun", "STSong", "Noto Serif CJK SC", "Liberation Serif", "DejaVu Serif"],
     "font.sans-serif": ["Arial", "Helvetica", "PingFang SC", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC"],
     "font.size": ${style.fontSize},
     "axes.titlesize": ${style.titleSize},

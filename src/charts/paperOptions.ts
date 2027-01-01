@@ -1,3 +1,4 @@
+import { formatDataNumber } from './elementStyles'
 import type { EChartsOption } from 'echarts'
 import {
   HEATMAP_ROW_ORDER,
@@ -103,7 +104,7 @@ export function buildPaperHeatmapOption(
           fontSize: cellSize,
           lineHeight: cellSize + 3,
           fontFamily: style.fontFamily,
-          formatter: `${value.toFixed(3)}\n(${grade})`,
+          formatter: `${formatDataNumber(value,style)}\n(${grade})`,
         },
       })
     })
@@ -295,7 +296,7 @@ export function buildStageDecayOption(
           fontSize: labelSize,
           fontFamily: style.fontFamily,
           backgroundColor: 'rgba(255,255,255,0.72)',
-          formatter: (params: { value?: number }) => Number(params.value).toFixed(3),
+          formatter: (params: { value?: number }) => formatDataNumber(params.value,style),
         },
         markArea: {
           silent: true,
@@ -310,7 +311,7 @@ export function buildStageDecayOption(
               yAxis: evaluation.tProfitHigh,
               lineStyle: { color: '#1B7837', type: 'dotted', width: 1.15 },
               label: {
-                formatter: `Ⅰ/Ⅱ级 (${evaluation.tProfitHigh.toFixed(4)})`,
+                formatter: `Ⅰ/Ⅱ级 (${formatDataNumber(evaluation.tProfitHigh,style)})`,
                 color: '#1B7837',
                 fontSize: labelSize,
                 fontFamily: style.fontFamily,
@@ -321,7 +322,7 @@ export function buildStageDecayOption(
               yAxis: evaluation.tProfitLow,
               lineStyle: { color: '#D95F02', type: 'dashed', width: 1.1 },
               label: {
-                formatter: `Ⅱ/Ⅲ级 (${evaluation.tProfitLow.toFixed(4)})`,
+                formatter: `Ⅱ/Ⅲ级 (${formatDataNumber(evaluation.tProfitLow,style)})`,
                 color: '#D95F02',
                 fontSize: labelSize,
                 fontFamily: style.fontFamily,
@@ -332,7 +333,7 @@ export function buildStageDecayOption(
               yAxis: evaluation.tLoss,
               lineStyle: { color: '#B2182B', type: 'dashed', width: 1.1 },
               label: {
-                formatter: `Ⅳ/Ⅴ级 (${evaluation.tLoss.toFixed(4)})`,
+                formatter: `Ⅳ/Ⅴ级 (${formatDataNumber(evaluation.tLoss,style)})`,
                 color: '#B2182B',
                 fontSize: labelSize,
                 fontFamily: style.fontFamily,
@@ -343,7 +344,7 @@ export function buildStageDecayOption(
               yAxis: evaluation.t0Mean,
               lineStyle: { color: '#636363', type: 'dotted', width: 1 },
               label: {
-                formatter: `T0 均值 (${evaluation.t0Mean.toFixed(3)})`,
+                formatter: `T0 均值 (${formatDataNumber(evaluation.t0Mean,style)})`,
                 color: '#636363',
                 fontSize: labelSize,
                 fontFamily: style.fontFamily,
@@ -369,7 +370,7 @@ export function buildStageDecayOption(
           fontSize: labelSize,
           fontFamily: style.fontFamily,
           backgroundColor: 'rgba(255,255,255,0.72)',
-          formatter: (params: { value?: number }) => Number(params.value).toFixed(3),
+          formatter: (params: { value?: number }) => formatDataNumber(params.value,style),
         },
       },
     ],
@@ -421,14 +422,14 @@ export function buildCriticWeightOption(evaluation: EvaluationResult, style: Fig
         fontWeight: 700,
         formatter: (params: { value?: number }) => {
           const value = Number(params.value ?? 0)
-          return value >= 9 ? `${value.toFixed(1)}%` : ''
+          return value >= 9 ? `${formatDataNumber(value,style)}%` : ''
         },
       },
       data: WEIGHT_STAGE_ORDER.map((id) => {
         const stage = evaluation.stages.find((item) => item.id === id)
         if (!stage) return 0
         const aligned = alignedWeights(stage).find((item) => item.name === name)
-        return Number(((aligned?.value ?? 0) * 100).toFixed(2))
+        return (aligned?.value ?? 0) * 100
       }),
     })),
   } as EChartsOption
@@ -485,10 +486,10 @@ export function buildMcWinrateOption(
         lineHeight: labelSize + 3,
         formatter: (params: { value?: number }) => {
           const value = Number(params.value ?? 0)
-          return value >= 9 ? `${mode}\n${value.toFixed(1)}%` : ''
+          return value >= 9 ? `${mode}\n${formatDataNumber(value,style)}%` : ''
         },
       },
-      data: WEIGHT_STAGE_ORDER.map((id) => Number((winrate[id]?.[mode] ?? 0).toFixed(2))),
+      data: WEIGHT_STAGE_ORDER.map((id) => (winrate[id]?.[mode] ?? 0)),
     })),
   } as EChartsOption
 }

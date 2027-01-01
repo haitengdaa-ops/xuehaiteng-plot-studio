@@ -278,7 +278,7 @@ export function TextFormatPopover({
             小数位数
             <select
               data-testid="text-format-decimals"
-              value={own.decimals ?? 'auto'}
+              value={own.decimals ?? style.numberDecimals ?? 2}
               onChange={(event) => {
                 const value = event.target.value
                 onChange({ decimals: value === 'auto' ? 'auto' : Number(value) as 0 | 1 | 2 | 3 | 4 })

@@ -1,6 +1,6 @@
 import { normalizeCustomPalette } from './palettes'
 import { normalizeObjects } from '../charts/canvasObjects'
-import { PRESET_FONTS, titleSizeOf } from './fonts'
+import { DEFAULT_FIGURE_FONT, PRESET_FONTS, titleSizeOf } from './fonts'
 import type { AxisSide, AxisTickStyle, AxisSpines, FigureStyle, StylePresetId, TemplateId, TickMode } from '../types'
 
 const L_SPINES: AxisSpines = { top: false, bottom: true, left: true, right: false }
@@ -103,7 +103,8 @@ const BASE_STYLE: FigureStyle = {
   showSignificance: true,
   widthCm: 14,
   heightCm: 9,
-  fontFamily: STYLE_PRESETS.nature.fontFamily,
+  fontFamily: DEFAULT_FIGURE_FONT,
+  numberDecimals: 2,
   continuousColormap: 'YlGnBu',
   highlightCollinear: true,
   errorType: 'SD',
@@ -283,6 +284,8 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
   const split = style.minorTickSplit === 2 || style.minorTickSplit === 5 ? style.minorTickSplit : 4
   return {
     ...style,
+    fontFamily: style.fontFamily || DEFAULT_FIGURE_FONT,
+    numberDecimals: style.numberDecimals === 'auto' || [0,1,2,3,4].includes(Number(style.numberDecimals)) && typeof style.numberDecimals==='number' ? style.numberDecimals : 2,
     majorTick,
     minorTick,
     minorTickSplit: split,

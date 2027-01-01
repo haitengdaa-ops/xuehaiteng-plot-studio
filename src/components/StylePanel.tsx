@@ -42,8 +42,10 @@ export function StylePanel({ style, templateId, onChange, palettes=[], onAddPale
         <div className="section-body"><PaletteControls style={style} templateId={templateId} palettes={palettes} onChange={onChange} onAddPalette={onAddPalette}/></div>
       </details>
       <details className="style-section" open>
-        <summary><Type size={14} aria-hidden="true"/> <span>字体设置</span></summary>
+        <summary><Type size={14} aria-hidden="true"/> <span>字体与数字格式</span></summary>
         <div className="section-body">
+          <label>全图默认小数位<select data-testid="figure-decimals" value={style.numberDecimals??2} onChange={e=>set('numberDecimals',e.target.value==='auto'?'auto':Number(e.target.value) as 0|1|2|3|4)}><option value="auto">自动</option>{[0,1,2,3,4].map(n=><option key={n} value={n}>{n} 位</option>)}</select></label>
+          <small className="rule-note">仅调整数字显示；单独设置的刻度/数据标签精度优先，分类名称保持原样。</small>
           <div className="font-family-list" role="listbox" aria-label="字体类型">
             {FONT_FAMILIES.map((font) => (
               <button

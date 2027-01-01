@@ -177,6 +177,8 @@ export type FigureStyle = {
   widthCm: number
   heightCm: number
   fontFamily: string
+  /** Display only; does not round sheet data or model values. */
+  numberDecimals?: 'auto' | 0 | 1 | 2 | 3 | 4
   continuousColormap: 'YlGnBu' | 'Viridis' | 'RdBu' | 'PuOr'
   highlightCollinear: boolean
   errorType: 'SD' | 'SE'

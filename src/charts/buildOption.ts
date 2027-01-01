@@ -1,3 +1,5 @@
+import { formatDataNumber } from './elementStyles'
+import { formatPlotlyNumbers } from './numberPresentation'
 import type { EChartsOption } from 'echarts'
 import { isAdvancedChart, advancedOption } from './advancedCharts'
 import { scientificLayout, scientificSceneGeometry, scientificColorbar } from './plotlyLayout'
@@ -235,7 +237,7 @@ function buildMultiLine(sheet: Sheet, style: FigureStyle): EChartsOption {
         show: style.showLabels,
         fontSize: style.fontSize - 1,
         fontFamily: style.fontFamily,
-        formatter: (params) => Number(params.value).toFixed(1),
+        formatter: (params) => formatDataNumber(params.value,style),
       },
     })
   }
@@ -470,13 +472,13 @@ function buildCorr(sheet: Sheet, style: FigureStyle): EChartsOption {
       const value = matrix[y][x]
       const strong = style.highlightCollinear && x !== y && Math.abs(value) >= 0.75
       return {
-        value: [x, y, Number(value.toFixed(3))],
+        value: [x, y, value],
         itemStyle: strong ? { borderColor: '#1A1A1A', borderWidth: 1.6 } : undefined,
         label: {
           color: Math.abs(value) > 0.55 ? '#FFFFFF' : '#1A1A1A',
           fontSize: style.fontSize,
           fontFamily: style.fontFamily,
-          formatter: value.toFixed(2),
+          formatter: formatDataNumber(value,style),
         },
       }
     }),
@@ -494,7 +496,7 @@ function buildCorr(sheet: Sheet, style: FigureStyle): EChartsOption {
     title: titleBlock(style),
     tooltip: { formatter: (params) => {
       const value = (params as { value: number[] }).value
-      return `${labels[value[1]]} × ${labels[value[0]]}<br/>r = ${value[2]}`
+      return `${labels[value[1]]} × ${labels[value[0]]}<br/>r = ${formatDataNumber(value[2],style)}`
     } },
     grid: layout.grid,
     xAxis: {
@@ -580,7 +582,7 @@ function regressionAnnotation(
     type: 'text',
     ...place,
     style: {
-      text: `R² = ${r2.toFixed(3)}`,
+      text: `R² = ${formatDataNumber(r2,style)}`,
       fill: '#0F172A',
       font: `650 ${style.fontSize + 1}px ${style.fontFamily}`,
       backgroundColor: 'rgba(255,255,255,0.9)',
@@ -649,7 +651,7 @@ function buildBubble(sheet: Sheet, style: FigureStyle): EChartsOption {
         },
       },
       {
-        name: `拟合 R²=${fit.r2.toFixed(3)}`,
+        name: `拟合 R²=${formatDataNumber(fit.r2,style)}`,
         type: 'line',
         data: [
           [xMin, fit.intercept + fit.slope * xMin],
@@ -867,7 +869,7 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
   const y = sheet.rows.map((row) => parseNumber(row[0] ?? '') ?? (combined ? NaN : 0))
   const z = sheet.rows.map((row) => sheet.columns.slice(1).map((_, index) => parseNumber(row[index + 1] ?? '') ?? (combined ? null : 0)))
   const colorscale = plotlyColorscale(style.continuousColormap)
-  return {
+  return formatPlotlyNumbers({
     data: [
       {
         type: 'surface',
@@ -907,5 +909,5 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
       },
       font: { family: style.fontFamily, size: style.fontSize },
     },
-  }
+  },style)
 }

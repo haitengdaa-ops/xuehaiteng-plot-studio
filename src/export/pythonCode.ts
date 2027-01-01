@@ -15,10 +15,10 @@ import {
 } from '../data/paper'
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
-import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
+import { elementStyle, targetFontSize, targetText, numberStyle, displayDecimals, formatDataNumber } from '../charts/elementStyles'
 import { titleAnchor, titleContent, titleLines } from '../charts/titleLayout'
 import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport } from '../charts/layout'
-import { matplotlibFontSetup } from '../theme/fonts'
+import { matplotlibFontSetup, matplotlibFontFamilies } from '../theme/fonts'
 import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle, allAxisTicks } from '../theme/presets'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 
@@ -38,7 +38,7 @@ import matplotlib.pyplot as plt
 # Use the union of minor locations and display each side's own subset.
 import numpy as _np
 from matplotlib.lines import TICKUP, TICKDOWN, TICKLEFT, TICKRIGHT
-from matplotlib.ticker import FixedLocator, NullLocator
+from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter, FormatStrFormatter, FuncFormatter
 from matplotlib.category import StrCategoryLocator
 
 def _edge_ticks(ax, cfg, spines, linewidth, sides=("bottom","top","left","right"), hide_x=False, hide_y=False, category_x=False, category_y=False):
@@ -75,6 +75,16 @@ def _edge_ticks(ax, cfg, spines, linewidth, sides=("bottom","top","left","right"
                     line.set_visible(bool(visible))
                     line.set_marker(marks[side][0 if mode=="in" else 1])
                     line.set_markersize(size)
+
+def _format_numeric_axes(fig, x_fmt, y_fmt, data_fmt):
+    for ax in fig.axes:
+        for axis, fmt in ((ax.xaxis, x_fmt), (ax.yaxis, y_fmt)):
+            if getattr(ax, "_colorbar", None) is not None:
+                fmt = data_fmt
+            if fmt is not None and isinstance(axis.get_major_formatter(), ScalarFormatter):
+                axis.set_major_formatter(fmt)
+        if hasattr(ax, "zaxis") and y_fmt is not None and isinstance(ax.zaxis.get_major_formatter(), ScalarFormatter):
+            ax.zaxis.set_major_formatter(y_fmt)
 
 plt.rcParams.update({
     "axes.linewidth": ${style.axisLineWidth},
@@ -114,15 +124,8 @@ bar_edge = ${style.barBorderWidth}
 bar_radius = ${style.barBorderRadius}`
 }
 
-function mplFontName(fontFamily?: string): string | null {
-  if (!fontFamily) return null
-  if (fontFamily.includes('Times')) return 'Times New Roman'
-  if (fontFamily.includes('Helvetica')) return 'Helvetica'
-  if (fontFamily.includes('Arial')) return 'Arial'
-  if (fontFamily.includes('Songti') || fontFamily.includes('SimSun')) return 'SimSun'
-  if (fontFamily.includes('SimHei') || fontFamily.includes('Heiti')) return 'SimHei'
-  if (fontFamily.includes('YaHei') || fontFamily.includes('Microsoft')) return 'Microsoft YaHei'
-  return null
+function mplFontName(fontFamily?: string): string[] | null {
+  return fontFamily ? matplotlibFontFamilies(fontFamily) : null
 }
 
 function textProps(style: FigureStyle, target: ChartTextTarget, fallbackSize: number): string {
@@ -143,7 +146,7 @@ function numberFormatterCode(name: string, own: ElementTextStyle): string {
   if (kind === 'fixed' || (kind === 'auto' && digits !== undefined)) {
     return `${name} = FormatStrFormatter("%.${digits ?? 2}f")`
   }
-  const precision = digits ?? (kind === 'scientific' || kind === 'percent' ? 1 : 2)
+  const precision = digits ?? 2
   if (kind === 'scientific') {
     return `${name} = FuncFormatter(lambda value, _pos: f"{value:.${precision}e}".replace("e+0", "e+").replace("e-0", "e-").replace("e+", "e+"))`
   }
@@ -151,6 +154,13 @@ function numberFormatterCode(name: string, own: ElementTextStyle): string {
     return `${name} = FuncFormatter(lambda value, _pos: f"{value:.${precision}f}%")`
   }
   return `${name} = FuncFormatter(lambda value, _pos: f"{value:,.${digits ?? 2}f}")`
+}
+
+function numericAxesCode(style:FigureStyle):string {
+  const targets=['xAxisTicks','yAxisTicks','dataLabels'] as const
+  const names=['_default_xfmt','_default_yfmt','_default_datafmt']
+  const definitions=targets.map((target,i)=>numberFormatterCode(names[i],numberStyle(style,target))||names[i]+' = None')
+  return definitions.join('\n')+'\n_format_numeric_axes(fig, '+names.join(', ')+')'
 }
 
 function tickLabelCode(axis: string, which: 'x' | 'y', style: FigureStyle, target: 'xAxisTicks' | 'yAxisTicks'): string {
@@ -256,8 +266,8 @@ function elementStyleCode(style: FigureStyle, templateId: TemplateId, axes: stri
   const title = style.showTitle === false ? '' : titleLines(titleContent(style),style)
   const xlabel = style.showXAxisName === false ? '' : targetText(style, 'xAxisName', style.xlabel)
   const ylabel = style.showYAxisName === false ? '' : targetText(style, 'yAxisName', style.ylabel)
-  const xTicks = elementStyle(style, 'xAxisTicks')
-  const yTicks = elementStyle(style, 'yAxisTicks')
+  const xTicks = numberStyle(style, 'xAxisTicks')
+  const yTicks = numberStyle(style, 'yAxisTicks')
   const legend = elementStyle(style, 'legend')
   const lines = [
     'from matplotlib.ticker import FormatStrFormatter, FuncFormatter',
@@ -326,7 +336,7 @@ function paperHeatmapCode(evaluation: EvaluationResult, stages: PaperStage[], st
     HEATMAP_STAGE_ORDER.map((stageId) => {
       const stage = stageMap.get(stageId)
       const modeIndex = stage?.modes.indexOf(mode) ?? -1
-      return Number((stage?.e[modeIndex] ?? 0).toFixed(6))
+      return (stage?.e[modeIndex] ?? 0)
     }),
   )
   const grades = HEATMAP_ROW_ORDER.map((mode) =>
@@ -351,7 +361,7 @@ im = ax.imshow(E, cmap=${JSON.stringify(style.continuousColormap === 'Viridis' ?
 for i in range(E.shape[0]):
     for j in range(E.shape[1]):
         color = "white" if E[i, j] >= 0.44 else "#1A1A1A"
-        ax.text(j, i, f"{E[i, j]:.3f}\\n({grades[i][j]})", ha="center", va="center", color=color, fontsize=${Math.max(8, style.fontSize - 1)})
+        ax.text(j, i, f"{E[i, j]:.${displayDecimals(style)}f}\\n({grades[i][j]})", ha="center", va="center", color=color, fontsize=${Math.max(8, style.fontSize - 1)})
 ax.axvline(1.5, color="#D95F02", linestyle="--", linewidth=1.6)
 ax.axvline(3.5, color="#4D4D4D", linewidth=1.4)
 ax.set_xticks(range(len(stages)), stages)
@@ -366,6 +376,7 @@ ${elementStyleCode(style, 'e-critic-heatmap')}
 fig.tight_layout()
 ${placementCode(style)}
 ${matplotlibObjectCode(style)}
+${numericAxesCode(style)}
 fig.savefig("e-critic-heatmap.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 fig.savefig("e-critic-heatmap.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
@@ -377,18 +388,18 @@ function paperDecayCode(evaluation: EvaluationResult, stages: PaperStage[], styl
   const xLabels = ids.map((id) => stages.find((stage) => stage.id === id)?.shortLabel.replace('\n', ' ') ?? id)
   return `${header(style)}
 stages = ${pyList(xLabels)}
-means = ${pyList(evaluation.stageMeans.map((value) => Number(value.toFixed(6))))}
-emax = ${pyList(evaluation.stageMax.map((value) => Number(value.toFixed(6))))}
+means = ${pyList(evaluation.stageMeans)}
+emax = ${pyList(evaluation.stageMax)}
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
 ax.axvspan(0.5, 2.5, color="#FDE0C2", alpha=0.55, zorder=0)
 ${graphicDefaults(style)}
 ax.plot(stages, emax, marker="s", linestyle="--", color="#2B8CBE", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段最优模式 Emax")
 ax.plot(stages, means, marker="o", color="#084081", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段均值")
-ax.axhline(${evaluation.tProfitHigh}, color="#1B7837", linestyle=":", label=${JSON.stringify(`Ⅰ/Ⅱ级 (${evaluation.tProfitHigh.toFixed(4)})`)})
-ax.axhline(${evaluation.tProfitLow}, color="#D95F02", linestyle="--", label=${JSON.stringify(`Ⅱ/Ⅲ级 (${evaluation.tProfitLow.toFixed(4)})`)})
-ax.axhline(${evaluation.tLoss}, color="#B2182B", linestyle="--", label=${JSON.stringify(`Ⅳ/Ⅴ级 (${evaluation.tLoss.toFixed(4)})`)})
-ax.axhline(${evaluation.t0Mean}, color="#636363", linestyle=":", label=${JSON.stringify(`T0 均值 (${evaluation.t0Mean.toFixed(3)})`)})
+ax.axhline(${evaluation.tProfitHigh}, color="#1B7837", linestyle=":", label=${JSON.stringify(`Ⅰ/Ⅱ级 (${formatDataNumber(evaluation.tProfitHigh,style)})`)})
+ax.axhline(${evaluation.tProfitLow}, color="#D95F02", linestyle="--", label=${JSON.stringify(`Ⅱ/Ⅲ级 (${formatDataNumber(evaluation.tProfitLow,style)})`)})
+ax.axhline(${evaluation.tLoss}, color="#B2182B", linestyle="--", label=${JSON.stringify(`Ⅳ/Ⅴ级 (${formatDataNumber(evaluation.tLoss,style)})`)})
+ax.axhline(${evaluation.t0Mean}, color="#636363", linestyle=":", label=${JSON.stringify(`T0 均值 (${formatDataNumber(evaluation.t0Mean,style)})`)})
 ax.set_ylim(0, 0.9)
 ax.set_yticks([0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90])
 ax.set_ylabel(${JSON.stringify(style.ylabel || '综合评价指数 E')})
@@ -401,6 +412,7 @@ fig.tight_layout()
 ${marginCode(style, 2)}
 ${placementCode(style)}
 ${matplotlibObjectCode(style)}
+${numericAxesCode(style)}
 fig.savefig("stage-mean-decay.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 fig.savefig("stage-mean-decay.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
@@ -420,7 +432,7 @@ function paperWeightCode(evaluation: EvaluationResult, style: FigureStyle): stri
       WEIGHT_STAGE_ORDER.map((id) => {
         const stage = evaluation.stages.find((item) => item.id === id)
         const aligned = stage ? alignedWeights(stage).find((item) => item.name === name) : undefined
-        return Number((((aligned?.value ?? 0) * 100)).toFixed(2))
+        return (aligned?.value ?? 0) * 100
       }),
     ]),
   )
@@ -447,6 +459,7 @@ fig.tight_layout()
 ${marginCode(style, 5)}
 ${placementCode(style)}
 ${matplotlibObjectCode(style)}
+${numericAxesCode(style)}
 fig.savefig("critic-weights.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 fig.savefig("critic-weights.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
@@ -465,7 +478,7 @@ function paperWinrateCode(
     return short ? `${id} ${short}` : id
   })
   const series = Object.fromEntries(
-    MC_MODE_ORDER.map((mode) => [mode, WEIGHT_STAGE_ORDER.map((id) => Number((winrate[id]?.[mode] ?? 0).toFixed(2)))]),
+    MC_MODE_ORDER.map((mode) => [mode, WEIGHT_STAGE_ORDER.map((id) => (winrate[id]?.[mode] ?? 0))]),
   )
   return `${header(style)}
 import numpy as np
@@ -493,6 +506,7 @@ fig.tight_layout()
 ${marginCode(style, 8)}
 ${placementCode(style)}
 ${matplotlibObjectCode(style)}
+${numericAxesCode(style)}
 fig.savefig("mc-winrate.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 fig.savefig("mc-winrate.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
@@ -566,6 +580,7 @@ fig.tight_layout()
 ${isCartesianTemplate(templateId) ? marginCode(style, templateId === 'grouped-bar-error' ? 2 : 4, isDualAxisTemplate(templateId)) : ''}
 ${placementCode(style)}
 ${matplotlibObjectCode(style)}
+${numericAxesCode(style)}
 fig.savefig("${templateId}.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 fig.savefig("${templateId}.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
@@ -624,6 +639,7 @@ for t in model["traces"]:
 ${figureTitleCode(style, model.note??"")}
 if cfg["showLegend"] and handles: fig.legend(handles, labels, loc="lower center", ncol=min(4,len(handles)), frameon=False)
 ${matplotlibObjectCode(style)}
+${numericAxesCode(style)}
 fig.savefig("${id}.png", dpi=300, bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 fig.savefig("${id}.svg", bbox_inches=${style.canvasObjects?.some(o=>o.visible)?'None':'"tight"'})
 plt.show()
@@ -686,7 +702,7 @@ function multiLinePython(style: FigureStyle): string {
   ]
   if (style.showLabels !== false && style.showDataLabels !== false) {
     lines.push('    for idx, value in enumerate(df.iloc[:, i]):')
-    lines.push('        text = overrides.get(f"{name}:{idx}", f"{float(value):.1f}")')
+    lines.push(`        text = overrides.get(f"{name}:{idx}", f"{float(value):.${displayDecimals(style)}f}")`)
     lines.push('        ax.annotate(str(text), (df.iloc[idx, 0], value), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=9)')
   }
   lines.push('if ax.get_legend_handles_labels()[0]:')
@@ -850,7 +866,7 @@ ax.legend(frameon=False)`
 im = ax.imshow(mat, cmap="RdBu_r", vmin=-1, vmax=1, alpha=series_alpha)
 for i in range(mat.shape[0]):
     for j in range(mat.shape[1]):
-        ax.text(j, i, f"{mat.iloc[i, j]:.2f}", ha="center", va="center")
+        ax.text(j, i, f"{mat.iloc[i, j]:.${displayDecimals(style)}f}", ha="center", va="center")
 ax.set_xticks(range(mat.shape[1]), mat.columns, rotation=30)
 ax.set_yticks(range(mat.shape[0]), mat.index)
 fig.colorbar(im, ax=ax, fraction=0.046)`
@@ -862,7 +878,7 @@ coef = np.polyfit(x, y, 1)
 xx = np.linspace(x.min(), x.max(), 50)
 ax.plot(xx, np.polyval(coef, xx), linewidth=line_width, alpha=series_alpha)
 r2 = np.corrcoef(x, y)[0, 1] ** 2
-ax.text(0.98, 0.05, f"R² = {r2:.3f}", transform=ax.transAxes, ha="right")`
+ax.text(0.98, 0.05, f"R² = {r2:.${displayDecimals(style)}f}", transform=ax.transAxes, ha="right")`
     case 'radar':
       return `import numpy as np
 labels = df.iloc[:, 0].tolist()

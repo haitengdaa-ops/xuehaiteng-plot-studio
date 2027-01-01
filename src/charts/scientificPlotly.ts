@@ -1,3 +1,4 @@
+import { formatPlotlyNumbers } from './numberPresentation'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { parseNumber } from '../engine/stats'
 import { figureColors, plotlyColorscale } from '../theme/palettes'
@@ -41,5 +42,5 @@ export function scientificPayload(id:Id,sheet:Sheet,style:FigureStyle){
     }
   }
   if(note)layout.annotations=[{text:note,x:.5,y:.5,xref:'paper',yref:'paper',showarrow:false}]
-  return {data,layout}
+  return formatPlotlyNumbers({data,layout},style)
 }

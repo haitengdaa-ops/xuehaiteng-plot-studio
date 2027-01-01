@@ -1,5 +1,6 @@
 import type { EChartsOption } from 'echarts'
 import type { FigureStyle, Sheet } from '../types'
+import { formatDataNumber } from './elementStyles'
 import { normalizeStyle } from '../theme/presets'
 
 type SeriesLike = Record<string, unknown>
@@ -63,7 +64,7 @@ function applyLabelOverride(series: SeriesLike, style: FigureStyle, key: string)
     if (typeof previous === 'function') return (previous as (value: typeof params) => string)(params)
     if (typeof previous === 'string') return previous
     const value = Array.isArray(params.value) ? params.value[params.value.length - 1] : params.value ?? params.data
-    return value == null ? '' : String(value)
+    return value == null ? '' : formatDataNumber(value,style)
   }
   if (style.showLabels === false || style.showDataLabels === false) label.show = false
   return { ...series, label }

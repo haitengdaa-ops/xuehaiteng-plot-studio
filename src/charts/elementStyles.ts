@@ -43,7 +43,7 @@ export function targetText(style: FigureStyle, target: 'title' | 'xAxisName' | '
 
 function textPaint(style: FigureStyle, target: ChartTextTarget, fallbackSize: number) {
   const own = elementStyle(style, target)
-  const paint: Record<string, unknown> = {}
+  const paint: Record<string, unknown> = {fontFamily:style.fontFamily}
   if (own.fontFamily) paint.fontFamily = own.fontFamily
   if (own.fontSize !== undefined) paint.fontSize = targetFontSize(style, target, fallbackSize)
   if (own.fontWeight) paint.fontWeight = own.fontWeight
@@ -52,21 +52,31 @@ function textPaint(style: FigureStyle, target: ChartTextTarget, fallbackSize: nu
   return paint
 }
 
-export function formatChartNumber(value: unknown, own: ElementTextStyle): string {
-  const raw = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''))
+export function numberStyle(style: FigureStyle,target:ChartTextTarget): ElementTextStyle {
+  const own=elementStyle(style,target)
+  return {...own,decimals:own.decimals??style.numberDecimals??2}
+}
+export function displayDecimals(style:FigureStyle,target:ChartTextTarget='dataLabels'):number {
+  const digits=numberStyle(style,target).decimals
+  return typeof digits==='number'?digits:2
+}
+export function formatChartNumber(value: unknown, own: ElementTextStyle = {}): string {
+  if(value==null||typeof value==='string'&&!value.trim())return ''
+  if(typeof value!=='number'&&typeof value!=='string')return String(value)
+  const raw = typeof value === 'number' ? value : Number(value.replace(/,/g, ''))
   if (!Number.isFinite(raw)) return String(value ?? '')
   const kind = own.numberFormat ?? 'auto'
-  const decimals = own.decimals
+  const decimals = own.decimals ?? 2
   const digits = decimals === undefined || decimals === 'auto' ? undefined : decimals
-  if (kind === 'scientific') return raw.toExponential(digits ?? 1)
-  if (kind === 'percent') return `${raw.toFixed(digits ?? 1)}%`
+  if (kind === 'scientific') return raw.toExponential(digits ?? 2)
+  if (kind === 'percent') return `${raw.toFixed(digits ?? 2)}%`
   if (kind === 'thousands') {
     return raw.toLocaleString('en-US', {
-      minimumFractionDigits: digits ?? 0,
+      minimumFractionDigits: digits ?? 2,
       maximumFractionDigits: digits ?? 2,
     })
   }
-  if (kind === 'fixed' || digits !== undefined) return raw.toFixed(digits ?? 2)
+  if (kind === 'fixed' || digits !== undefined) return (Math.abs(raw)<.5*10**-(digits??2)?0:raw).toFixed(digits ?? 2)
   return String(value)
 }
 
@@ -85,12 +95,13 @@ function decorateAxis(
   nameTarget: 'xAxisName' | 'yAxisName' | null,
   tickTarget: 'xAxisTicks' | 'yAxisTicks',
 ): AxisLike {
-  const ownTicks = elementStyle(style, tickTarget)
+  const ownTicks = numberStyle(style, tickTarget)
   const namePaint = nameTarget ? textPaint(style, nameTarget, style.fontSize + 1) : {}
   const tickPaint = textPaint(style, tickTarget, style.fontSize)
   const axisLabel = { ...((axis.axisLabel as object) ?? {}), ...tickPaint, triggerEvent: true }
   if (ownTicks.rotate !== undefined) (axisLabel as AxisLike).rotate = ownTicks.rotate
-  if (needsNumberFormat(ownTicks)) {
+  // Category/date labels and custom index-to-category formatters are semantic, not numeric.
+  if ((axis.type==='value'||axis.type==='log') && !(axisLabel as AxisLike).formatter && needsNumberFormat(ownTicks)) {
     (axisLabel as AxisLike).formatter = (value: string | number) => formatChartNumber(value, ownTicks)
   }
   const fallbackName = String(axis.name ?? '')
@@ -118,11 +129,11 @@ function decorateSeries(series: unknown, style: FigureStyle): unknown {
   if (!series) return series
   const list = Array.isArray(series) ? series : [series]
   const paint = textPaint(style, 'dataLabels', style.fontSize)
-  const own = elementStyle(style, 'dataLabels')
+  const own = numberStyle(style, 'dataLabels')
   const next = list.map((item) => {
     const row = item as AxisLike
     const label: Record<string, unknown> = { ...((row.label as object) ?? {}), ...paint }
-    if (needsNumberFormat(own)) {
+    if (needsNumberFormat(own) && !label.formatter && row.name!=='显著性' && row.type!=='sankey') {
       label.formatter = (params: { value?: unknown; data?: unknown }) => {
         const value = Array.isArray(params.value) ? params.value[params.value.length - 1] : params.value ?? params.data
         return formatChartNumber(value, own)
@@ -144,6 +155,7 @@ export function applyElementStyles(option: EChartsOption, style: FigureStyle): E
     ...baseTitle, show:true, triggerEvent:true, padding:0,
     text:titleLines(main,style), subtext:titleLines(subtitle,style),
     textStyle:{fontFamily:style.fontFamily,fontSize:style.titleSize,color:'#1A1A1A',...baseTitle?.textStyle,...titlePaint},
+    subtextStyle:{...baseTitle?.subtextStyle,fontFamily:style.fontFamily},
     ...(anchor?{left:`${anchor.leftPct}%`,top:`${anchor.topPct}%`,right:undefined,bottom:undefined,textAlign:'left' as const}:{left:'center',top:6,textAlign:'center' as const}),
   } : {show:false}
 
@@ -172,8 +184,11 @@ export function applyElementStyles(option: EChartsOption, style: FigureStyle): E
       }
     : legendBase
 
+  const visualMaps=asList(option.visualMap).map(v=>({...v,textStyle:{...((v.textStyle as object)??{}),fontFamily:style.fontFamily},...(v.type!=='piecewise'&&v.formatter===undefined?{precision:displayDecimals(style),formatter:(value:number)=>formatChartNumber(value,numberStyle(style,'dataLabels'))}:{})}))
   return {
     ...option,
+    textStyle:{...option.textStyle,fontFamily:style.fontFamily},
+    ...(visualMaps.length?{visualMap:Array.isArray(option.visualMap)?visualMaps:visualMaps[0]}:{}),
     title,
     xAxis: xAxes.length === 0 ? option.xAxis : xAxes.length === 1 ? xAxes[0] : xAxes,
     yAxis: yAxes.length === 0 ? option.yAxis : yAxes.length === 1 ? yAxes[0] : yAxes,
