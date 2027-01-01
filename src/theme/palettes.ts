@@ -98,8 +98,34 @@ export function normalizeCustomPalette(raw: unknown): CustomPalette | undefined 
   if(colors.length<2)return undefined
   return {id:p.id,name:typeof p.name==='string'&&p.name.trim()?p.name.trim().slice(0,80):'自定义配色',colors:[...colors]}
 }
-export function figureColors(style: Pick<FigureStyle,'paletteId'|'customPalette'>): string[] {
+// Automatic series colours must remain readable on the white export paper.
+// Keep the original continuous stops untouched; their light endpoints encode data.
+export function whiteContrast(color: string): number {
+  if(!/^#[0-9a-f]{6}$/i.test(color))return 1
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
+  const linear=rgb.map(c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4))
+  return 1.05/(.2126*linear[0]+.7152*linear[1]+.0722*linear[2]+.05)
+}
+export const AUTO_SERIES_CONTRAST=4.5
+export function readableSeriesColor(color: string): string {
+  if(!/^#[0-9a-f]{6}$/i.test(color))return '#333333'
+  if(whiteContrast(color)>=AUTO_SERIES_CONTRAST)return color
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16))
+  const scaled=(factor:number)=>'#'+rgb.map(c=>Math.floor(c*factor).toString(16).padStart(2,'0')).join('')
+  let lo=0,hi=1
+  for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(whiteContrast(scaled(mid))>=AUTO_SERIES_CONTRAST)lo=mid;else hi=mid}
+  return scaled(lo)
+}
+export function seriesPalette(colors: readonly string[], darkFirst=false): string[] {
+  const ordered=darkFirst?[...colors].sort((a,b)=>whiteContrast(b)-whiteContrast(a)):[...colors]
+  return ordered.map(readableSeriesColor)
+}
+export function rawFigureColors(style: Pick<FigureStyle,'paletteId'|'customPalette'>): string[] {
   return normalizeCustomPalette(style.customPalette)?.colors??paletteById(style.paletteId).colors
+}
+export function figureColors(style: Pick<FigureStyle,'paletteId'|'customPalette'>): string[] {
+  const custom=normalizeCustomPalette(style.customPalette)
+  return seriesPalette(rawFigureColors(style),!custom&&paletteById(style.paletteId).kind==='sequential')
 }
 export function applyBuiltinPalette(style: FigureStyle,id: PaletteId): FigureStyle {
   const next={...style,paletteId:id}

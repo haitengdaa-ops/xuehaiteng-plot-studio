@@ -89,7 +89,7 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
     data: means[seriesIndex],
     barGap: '30%',
     barCategoryGap: '36%',
-    itemStyle: { color: colors[seriesIndex] },
+    itemStyle: { color: colors[seriesIndex % colors.length] },
     label: { show: false },
   }))
 
@@ -794,7 +794,7 @@ function buildCombination(id: TemplateId, sheet: Sheet, style: FigureStyle): ECh
     const pad = (high-low)*0.05 || Math.max(Math.abs(low)*0.05,0.05)
     bounds = { min: low-pad, max: high+pad }
     add({ name: names[0] || '预测值', type: 'scatter', data: points, itemStyle: { color: palette(0) }, z: 5 })
-    add(line('1:1 参考线', [[bounds.min,bounds.min],[bounds.max,bounds.max]], 1, { showSymbol: false, lineStyle: { color: palette(1), type: 'dashed', width: style.lineWidth } }))
+    add(line('1:1 参考线', [[bounds.min,bounds.min],[bounds.max,bounds.max]], 1, { showSymbol: false, lineStyle: { color: '#626A73', type: 'dashed', width: style.lineWidth } }))
   } else if (id === 'pareto') {
     const ranked = rows.flatMap(r => { const v = nonnegative(r,1); return v === null ? [] : [{ name: r[0] ?? '', value: v }] }).sort((a,b) => b.value-a.value)
     categories = ranked.map(r => r.name)

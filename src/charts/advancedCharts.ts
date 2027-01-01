@@ -80,14 +80,14 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
   }else if(id==='ternary-scatter'){
     const h=Math.sqrt(3)/2, to=(a:number,b:number,c:number):Point=>{const s=a+b+c;return [(b+0.5*c)/s,h*c/s]}
     p.xmin=-0.12;p.xmax=1.12;p.ymin=-0.12;p.ymax=h+0.12;p.equal=true;p.hideX=true;p.hideY=true
-    line('组成边界',0,[[0,0],[1,0],[0.5,h],[0,0]],{legend:false})
+    line('组成边界',0,[[0,0],[1,0],[0.5,h],[0,0]],{legend:false,color:style.seriesColors?.['组成边界']??'#343A40'})
     const grid:Point[][]=[]
     for(const q of [0.2,0.4,0.6,0.8]){
       grid.push([to(q,1-q,0),to(q,0,1-q)],[to(1-q,q,0),to(0,q,1-q)],[to(1-q,0,q),to(0,1-q,q)])
     }
-    line('20% 组成网格',0,segments(grid),{opacity:0.35,legend:false})
+    if(style.showGrid!==false)line('20% 组成网格',0,segments(grid),{opacity:0.8,legend:false,color:style.seriesColors?.['20% 组成网格']??'#9AA4AE'})
     const pts=rows.flatMap(r=>{const a=v(r,0),b=v(r,1),c=v(r,2);return finite(a)&&finite(b)&&finite(c)&&a>=0&&b>=0&&c>=0&&a+b+c>0?[to(a,b,c)]:[]})
-    scatter('组成测点',1,pts)
+    scatter('组成测点',0,pts)
     const labels=[name(0)+'（左）',name(1)+'（右）',name(2)+'（顶）']
     p.x=labels.join(' · ')
   }else if(id==='pca-biplot'){
@@ -212,7 +212,7 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
     scatter(name(1),0,xy(1).filter((q):q is Point=>q!==null))
     line(name(2),1,xy(2))
     scatter('残差',2,numericRows.flatMap(r=>{const a=v(r,1),b=v(r,2);return finite(a)&&finite(b)?[[v(r,0)!,a-b] as Point]:[]}),{panel:1})
-    line('零残差',3,[[xb[0],0],[xb[1],0]],{panel:1,dash:true,legend:false})
+    line('零残差',3,[[xb[0],0],[xb[1],0]],{panel:1,dash:true,legend:false,color:style.seriesColors?.['零残差']??'#626A73'})
   }else if(id==='inset-zoom'){
     const x=numericRows.map(r=>v(r,0)!),lo=x[0]??0,hi=x[x.length-1]??1,cut=lo+(hi-lo)/3
     const zoom=numericRows.filter(r=>v(r,0)!<=cut)
@@ -258,8 +258,8 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
     const max=1.15*Math.max(ref,...points.map(a=>a.sd))
     p.xmin=-max;p.xmax=max;p.ymin=0;p.ymax=max;p.equal=true
     const arc=(radius:number,center=0)=>range(0,Math.PI,100).map(a=>[center+radius*Math.cos(a),radius*Math.sin(a)] as Point)
-    line('标准差参考弧',0,segments([0.25,0.5,0.75,1].map(k=>arc(max*k))),{dash:true,opacity:0.4,legend:false})
-    line('相关系数射线',0,segments([-0.9,-0.5,0,0.5,0.9,1].map(r=>[[0,0],[max*r,max*Math.sqrt(1-r*r)]])),{dash:true,opacity:0.35,legend:false})
+    line('标准差参考弧',0,segments([0.25,0.5,0.75,1].map(k=>arc(max*k))),{dash:true,opacity:0.8,legend:false,color:style.seriesColors?.['标准差参考弧']??'#89939D'})
+    line('相关系数射线',0,segments([-0.9,-0.5,0,0.5,0.9,1].map(r=>[[0,0],[max*r,max*Math.sqrt(1-r*r)]])),{dash:true,opacity:0.8,legend:false,color:style.seriesColors?.['相关系数射线']??'#9AA4AE'})
     line('中心化 RMSE 弧',2,segments([0.5,1,1.5].map(k=>arc(ref*k,ref).map(q=>q).filter(q=>q[0]>=-max&&q[0]<=max&&q[1]<=max))),{dash:true,opacity:0.5})
     scatter('实测参考',0,[[ref,0]],{symbol:'diamond'})
     points.forEach((a,i)=>scatter(a.key,i+1,[[a.sd*a.r,a.sd*Math.sqrt(1-a.r*a.r)]]))

@@ -19,7 +19,7 @@ export function ColorPage() {
       <div className="section-head">
         <div>
           <h1>配色实验室</h1>
-          <p>点击色块复制色码，或把方案应用到当前图。</p>
+          <p>点击色块复制原始色码，或把方案应用到当前图。自动系列色会针对白色画布增强可见性；连续色阶保留原色。</p>
         </div>
       </div>
 
