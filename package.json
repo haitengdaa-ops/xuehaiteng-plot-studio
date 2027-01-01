@@ -16,7 +16,9 @@
     "verify:palettes": "tsx scripts/verify-palettes.ts",
     "verify:number-format": "tsx scripts/verify-number-format.ts",
     "verify:line-styles": "tsx scripts/verify-line-styles.ts",
-    "verify:annotation-drag": "tsx scripts/verify-annotation-drag.ts"
+    "verify:annotation-drag": "tsx scripts/verify-annotation-drag.ts",
+    "verify:chart-styles": "tsx scripts/verify-chart-styles.ts",
+    "verify:annotation-families": "tsx scripts/verify-annotation-families.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

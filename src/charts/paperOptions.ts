@@ -157,7 +157,7 @@ export function buildPaperHeatmapOption(
         type: 'heatmap',
         data: heatData,
         label: {
-          show: style.showLabels,
+          show: style.chartOptions?.heatLabels ?? style.showLabels,
           fontSize: cellSize,
           fontFamily: style.fontFamily,
           lineHeight: cellSize + 3,
@@ -290,7 +290,7 @@ export function buildStageDecayOption(
         lineStyle: { color: '#2B8CBE', width: style.lineWidth, type: 'dashed' },
         itemStyle: { color: '#2B8CBE' },
         label: {
-          show: style.showLabels,
+          show: style.chartOptions?.heatLabels ?? style.showLabels,
           position: 'top',
           color: '#2B8CBE',
           fontSize: labelSize,
@@ -363,7 +363,7 @@ export function buildStageDecayOption(
         lineStyle: { color: '#084081', width: style.lineWidth + 0.6 },
         itemStyle: { color: '#084081' },
         label: {
-          show: style.showLabels,
+          show: style.chartOptions?.heatLabels ?? style.showLabels,
           position: 'bottom',
           color: '#084081',
           fontWeight: 700,

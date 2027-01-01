@@ -3,6 +3,8 @@ import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { boxStats, gaussianKde, mean, parseNumber, pearson, sampleStd } from '../engine/stats'
 import { figureColors } from '../theme/palettes'
 import { legendOption, getLayoutViewport, correlationTriangleRects, cartesianLayout, setLayoutViewport } from './layout'
+import { resolvedChartOptions, resolveSeriesChartStyle } from './chartStyles'
+import { echartsDash, echartsMarker } from './lineStyles'
 
 export const ADVANCED_IDS = ["raincloud","joint-marginal","model-residual","inset-zoom","ridge-density","cluster-heatmap","taylor-diagram","forest-interval","bland-altman","ecdf","qq-normal","waterfall-change","dumbbell","slope-graph","lollipop","control-chart","rolling-mean","step-response","normalized-stack","scatter-matrix","ternary-scatter","pca-biplot","correlation-triangle","sobol-intervals","vector-scalar-field","broken-axis-bars"] as const
 type AdvancedId = typeof ADVANCED_IDS[number]
@@ -72,7 +74,7 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
       const k=r*n+c, b=0.17+(n-1-r)*cell
       panels.push({rect:[0.15+c*cell,b,cell-gap,cell-gap],x:r===n-1?name(c):'',y:c===0?name(r):'',xmin:bounds[c][0],xmax:bounds[c][1],...(r===c?{ymin:0}:{ymin:bounds[r][0],ymax:bounds[r][1]}),hideX:r!==n-1,hideY:c!==0})
       if(r===c){
-        const [lo,hi]=bounds[c], count=8, w=(hi-lo)/count, freq=sequence(count).map(()=>0)
+        const [lo,hi]=bounds[c], count=resolvedChartOptions(style).histBins, w=(hi-lo)/count, freq=sequence(count).map(()=>0)
         for(const z of columns[c])freq[Math.min(count-1,Math.max(0,Math.floor((z-lo)/w)))]++
         poly(name(c)+' 频数',c,freq.map((z,i)=>({points:rect(lo+i*w,lo+(i+1)*w,0,z)})),{panel:k,legend:false})
       }else scatter(name(c)+' / '+name(r),0,pairs(c,r),{panel:k,legend:false,size:0.55})
@@ -191,7 +193,8 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
       const b=boxStats(values),x=i+0.10
       poly(key+' 四分位箱',i,[{points:rect(x-0.065,x+0.065,b.q1,b.q3)}],{opacity:0.25,legend:false})
       line(key+' 须/中位数',i,segments([[[x,b.min],[x,b.q1]],[[x,b.q3],[x,b.max]],[[x-0.065,b.median],[x+0.065,b.median]],[[x-0.035,b.min],[x+0.035,b.min]],[[x-0.035,b.max],[x+0.035,b.max]]]),{legend:false})
-      scatter(key+' 原始点',i,values.map((y,j)=>[i+0.24+((j*37%11)-5)*0.014,y]),{size:0.75})
+      if(resolvedChartOptions(style).showPoints)scatter(key+' 原始点',i,values.map((y,j)=>[i+0.24+((j*37%11)-5)*0.014,y]),{size:0.75})
+      if(resolvedChartOptions(style).showMean)scatter(key+' 均值',i,[[i+0.10,mean(values)]],{symbol:'diamond',size:1.1,legend:false})
     })
   }else if(id==='joint-marginal'){
     const pts=pairs(),xx=pts.map(q=>q[0]),yy=pts.map(q=>q[1]),xb=extent(xx),yb=extent(yy)
@@ -199,7 +202,7 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
     panels.push({rect:[0.12,0.72,0.56,0.16],x:'',y:'频数',xmin:xb[0],xmax:xb[1],ymin:0,hideX:true},{rect:[0.72,0.14,0.22,0.54],x:'频数',y:'',ymin:yb[0],ymax:yb[1],xmin:0,hideY:true})
     scatter('配对观测',0,pts)
     const hist=(a:number[],b:[number,number],vertical:boolean)=>{
-      const bins=Math.max(4,Math.min(24,Math.ceil(Math.sqrt(a.length)))),w=(b[1]-b[0])/bins,c=sequence(bins).map(()=>0)
+      const bins=resolvedChartOptions(style).histBins,w=(b[1]-b[0])/bins,c=sequence(bins).map(()=>0)
       a.forEach(z=>{const k=Math.max(0,Math.min(bins-1,Math.floor((z-b[0])/w)));c[k]++})
       return c.map((count,i)=>({points:vertical?rect(b[0]+i*w,b[0]+(i+1)*w,0,count):rect(0,count,b[0]+i*w,b[0]+(i+1)*w)}))
     }
@@ -224,8 +227,8 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
     grouped.forEach(([key,values],i)=>{
       const grid=range(lo,hi,100),dens=gaussianKde(values,grid),peak=Math.max(...dens)||1
       const curve=grid.map((x,j)=>[x,i+0.76*dens[j]/peak] as Point)
-      poly(key,i,[{points:[[lo,i],...curve,[hi,i]]}],{opacity:0.55})
-      line(key+' 轮廓',i,curve,{legend:false})
+      if(resolvedChartOptions(style).histMode!=='step')poly(key,i,[{points:[[lo,i],...curve,[hi,i]]}],{opacity:0.55})
+      if(resolvedChartOptions(style).histDensity||resolvedChartOptions(style).histMode==='step')line(key+' 轮廓',i,curve,{legend:false})
     })
   }else if(id==='cluster-heatmap'){
     const matrix=rows.flatMap(r=>{const a=sheet.columns.slice(1).map((_,i)=>v(r,i+1));return a.length&&a.every(finite)?[{name:r[0]??'',a:a as number[]}]:[]})
@@ -371,8 +374,10 @@ export function advancedOption(id:AdvancedId,sheet:Sheet,style:FigureStyle):ECha
           return {type:'polygon',shape:{points:polygon.points.map(p=>api.coord(p))},style:{fill:polygon.color??t.color,stroke:polygon.color??t.color,lineWidth:0.5,opacity:(t.opacity??0.85)*opacity}}
         },data:polygons.map(p=>p.points.flat()),encode:{x:[],y:[]},itemStyle:{color:t.color}}
     }
-    return {...base,type:t.kind,data:(t.points??[]).map(p=>p??[null,null]),symbol:t.symbol??'circle',symbolSize:style.symbolSize*(t.size??1),showSymbol:t.kind==='scatter',connectNulls:false,
-      lineStyle:{color:t.color,width:style.lineWidth,type:t.dash?'dashed':'solid',opacity:t.opacity??1},itemStyle:{color:t.color,opacity:t.opacity??1},z:5+t.panel*20}
+    const spec=resolveSeriesChartStyle(style,t.name,0)
+    const marker=spec.marker&&spec.marker!=='circle'?echartsMarker(spec.marker):(t.symbol??'circle')
+    return {...base,type:t.kind,data:(t.points??[]).map(p=>p??[null,null]),symbol:marker,symbolSize:(spec.markerSize??style.symbolSize)*(t.size??1),showSymbol:t.kind==='scatter'||spec.marker!=='none'&&style.chartPreset==='markers',connectNulls:false,
+      lineStyle:{color:spec.color||t.color,width:spec.showLine===false?0:(spec.lineWidth??style.lineWidth),type:t.dash?'dashed':echartsDash(spec.lineType),opacity:spec.opacity??t.opacity??1},itemStyle:{color:spec.markerFilled===false?'#ffffff':(spec.color||t.color),borderColor:spec.color||t.color,borderWidth:spec.markerFilled===false||spec.edge?1.4:0,opacity:spec.opacity??t.opacity??1},z:5+t.panel*20}
   })
   // Custom polygons do not automatically contribute all vertices to the axis extent.
   for(let i=0;i<model.panels.length;i++){

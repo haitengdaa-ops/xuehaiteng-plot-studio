@@ -15,6 +15,7 @@ import {
 import { DIVERGING, figureColors, plotlyColorscale } from '../theme/palettes'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { cartesianLayout, legendOption, legendSlot, niceAxisMax, titleBand } from './layout'
+import { groupedBarSeries, resolvedChartOptions, significanceColumn } from './chartStyles'
 
 function colorsOf(style: FigureStyle): string[] {
   return figureColors(style)
@@ -79,24 +80,37 @@ function groupsFromLong(sheet: Sheet): { name: string; values: number[] }[] {
 
 function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
   const categories = sheet.rows.map((row) => row[0] ?? '')
-  const seriesNames = ['对照组', '实验组']
+  const groups = groupedBarSeries(sheet)
+  const seriesNames = groups.map((group) => group.name)
   const colors = colorsOf(style)
-  const means = [numericColumn(sheet, 1), numericColumn(sheet, 3)]
-  const errors = [numericColumn(sheet, 2), numericColumn(sheet, 4)]
+  const means = groups.map((group) => numericColumn(sheet, group.meanCol))
+  const errors = groups.map((group) => numericColumn(sheet, group.errorCol))
   const scale = style.errorType === 'SE' ? 1 / Math.sqrt(3) : 1
+  const opts = resolvedChartOptions(style)
+  const horizontal = opts.barLayout === 'horizontal'
+  const stacked = opts.barLayout === 'stacked' || opts.barLayout === 'percent'
+  const count = Math.max(1, seriesNames.length)
+  const totals = categories.map((_, index) => means.reduce((sum, column) => sum + (column[index] ?? 0), 0))
+  const barValue = (seriesIndex: number, index: number) => {
+    const raw = means[seriesIndex][index] ?? 0
+    if (opts.barLayout !== 'percent') return raw
+    const total = totals[index] || 1
+    return (raw / total) * 100
+  }
 
   const barSeries = seriesNames.map((name, seriesIndex) => ({
     id: name,
     name,
     type: 'bar' as const,
-    data: means[seriesIndex],
-    barGap: '30%',
+    data: categories.map((_, index) => barValue(seriesIndex, index)),
+    barGap: stacked ? '0%' : '30%',
     barCategoryGap: '36%',
+    stack: stacked ? 'groups' : undefined,
     itemStyle: { color: colors[seriesIndex % colors.length] },
-    label: { show: false },
+    label: { show: opts.showValueLabels },
   }))
 
-  const errorSeries = seriesNames.map((name, seriesIndex) => ({
+  const errorSeries = !opts.showErrorBars || stacked ? [] : seriesNames.map((name, seriesIndex) => ({
     name: `${name}误差`,
     type: 'custom' as const,
     silent: true,
@@ -107,12 +121,27 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       const categoryIndex = params.dataIndex
       const value = means[seriesIndex][categoryIndex]
       const err = errors[seriesIndex][categoryIndex] * scale
-      const layout = api.barLayout({ count: 2, barGap: '30%', barCategoryGap: '36%', barWidth: `${Math.max(8, (style.barWidthPct ?? 54) / 2)}%` } as never)
+      const layout = api.barLayout({ count, barGap: '30%', barCategoryGap: '36%', barWidth: `${Math.max(8, (style.barWidthPct ?? 54) / count)}%` } as never)
+      const offset = layout[seriesIndex]?.offsetCenter ?? 0
+      const half = 5
+      if (horizontal) {
+        const center = api.coord([value, categoryIndex])
+        const y = center[1] + offset
+        const high = [api.coord([value + err, categoryIndex])[0], y]
+        const low = [api.coord([value - err, categoryIndex])[0], y]
+        return {
+          type: 'group',
+          children: [
+            { type: 'line', shape: { x1: high[0], y1: high[1], x2: low[0], y2: low[1] }, style: { stroke: '#1A1A1A', lineWidth: 1 } },
+            { type: 'line', shape: { x1: high[0], y1: high[1] - half, x2: high[0], y2: high[1] + half }, style: { stroke: '#1A1A1A', lineWidth: 1 } },
+            { type: 'line', shape: { x1: low[0], y1: low[1] - half, x2: low[0], y2: low[1] + half }, style: { stroke: '#1A1A1A', lineWidth: 1 } },
+          ],
+        }
+      }
       const center = api.coord([categoryIndex, value])
-      const x = center[0] + (layout[seriesIndex]?.offsetCenter ?? 0)
+      const x = center[0] + offset
       const high = [x, api.coord([categoryIndex, value + err])[1]]
       const low = [x, api.coord([categoryIndex, value - err])[1]]
-      const half = 5
       return {
         type: 'group',
         children: [
@@ -146,7 +175,7 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
     itemStyle: { color: 'transparent' },
     label: {
       show: style.showSignificance !== false,
-      formatter: (params: { dataIndex: number }) => style.significanceLabels?.[String(params.dataIndex)] ?? sheet.rows[params.dataIndex]?.[5] ?? '',
+      formatter: (params: { dataIndex: number }) => style.significanceLabels?.[String(params.dataIndex)] ?? sheet.rows[params.dataIndex]?.[significanceColumn(sheet)] ?? '',
       color: '#1A1A1A',
       fontSize: style.fontSize,
       fontFamily: style.fontFamily,
@@ -154,17 +183,14 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       offset: [0, -8],
     },
     data: categories.map((_, index) => {
-      const top = Math.max(means[0][index] + errors[0][index], means[1][index] + errors[1][index])
-      return [index, top + 1.6]
+      const top = Math.max(...means.map((column, seriesIndex) => (column[index] ?? 0) + (errors[seriesIndex][index] ?? 0) * scale))
+      return horizontal ? [top + 1.6, index] : [index, top + 1.6]
     }),
   }
 
   const peak = Math.max(
     0,
-    ...categories.map((_, index) => Math.max(
-      (means[0][index] ?? 0) + (errors[0][index] ?? 0) * scale,
-      (means[1][index] ?? 0) + (errors[1][index] ?? 0) * scale,
-    )),
+    ...categories.map((_, index) => Math.max(...means.map((column, seriesIndex) => (column[index] ?? 0) + (errors[seriesIndex][index] ?? 0) * scale))),
   )
   const headroom = style.showSignificance !== false ? Math.max(peak * 0.08, 1.6) : Math.max(peak * 0.04, 0.6)
   const layout = cartesianLayout(style, { legendItems: seriesNames.length })
@@ -174,7 +200,14 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
     tooltip: { trigger: 'axis' },
     legend: { ...legendBlock(style), data: seriesNames },
     grid: layout.grid,
-    xAxis: {
+    xAxis: horizontal ? {
+      type: 'value',
+      name: style.ylabel,
+      nameLocation: 'middle',
+      nameGap: layout.yNameGap,
+      ...axisCommon(style),
+      max: opts.barLayout === 'percent' ? 100 : niceAxisMax(peak + headroom),
+    } : {
       type: 'category',
       data: categories,
       name: style.xlabel,
@@ -183,13 +216,22 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       ...axisCommon(style),
       splitLine: { show: false },
     },
-    yAxis: {
+    yAxis: horizontal ? {
+      type: 'category',
+      data: categories,
+      inverse: true,
+      name: style.xlabel,
+      nameLocation: 'middle',
+      nameGap: layout.xNameGap,
+      ...axisCommon(style),
+      splitLine: { show: false },
+    } : {
       type: 'value',
       name: style.ylabel,
       nameLocation: 'middle',
       nameGap: layout.yNameGap,
       ...axisCommon(style),
-      max: niceAxisMax(peak + headroom),
+      max: opts.barLayout === 'percent' ? 100 : niceAxisMax(peak + headroom),
     },
     series: [...barSeries, ...errorSeries, starSeries],
   } as EChartsOption
@@ -358,10 +400,11 @@ function buildBox(sheet: Sheet, style: FigureStyle): EChartsOption {
     const stats = boxStats(group.values)
     return [stats.min, stats.q1, stats.median, stats.q3, stats.max]
   })
-  const scatter = groups.flatMap((group, index) =>
+  const opts = resolvedChartOptions(style)
+  const scatter = opts.showPoints ? groups.flatMap((group, index) =>
     group.values.map((value, point) => [index + ((point % 5) - 2) * 0.04, value]),
-  )
-  const means = groups.map((group, index) => [index, mean(group.values)])
+  ) : []
+  const means = opts.showMean ? groups.map((group, index) => [index, mean(group.values)]) : []
   const layout = cartesianLayout(style, { legendItems: 3 })
   return {
     backgroundColor: '#FFFFFF',
@@ -391,7 +434,7 @@ function buildBox(sheet: Sheet, style: FigureStyle): EChartsOption {
         name: '箱线',
         type: 'boxplot',
         data: boxData,
-        itemStyle: { color: colors[1], borderColor: colors[3], borderWidth: 1.2 },
+        itemStyle: { color: colors[1], borderColor: colors[3], borderWidth: opts.notch ? 1.8 : 1.2 },
       },
       {
         name: '观测点',
@@ -421,7 +464,8 @@ function buildKde(sheet: Sheet, style: FigureStyle): EChartsOption {
   const max = Math.max(...all)
   const pad = (max - min) * 0.15 || 1
   const grid = Array.from({ length: 80 }, (_, index) => min - pad + ((max - min + pad * 2) * index) / 79)
-  const bins = 10
+  const opts = resolvedChartOptions(style)
+  const bins = opts.histBins
   const width = (max - min) / bins || 1
   const series: EChartsOption['series'] = []
   groups.forEach((group, index) => {
@@ -432,21 +476,36 @@ function buildKde(sheet: Sheet, style: FigureStyle): EChartsOption {
     })
     const density = counts.map((count) => count / (group.values.length * width))
     const centers = density.map((_, bin) => min + width * (bin + 0.5))
-    series.push({
-      name: `${group.name} 直方图`,
-      type: 'bar',
-      data: centers.map((center, bin) => [center, density[bin]]),
-      barWidth: '70%',
-      itemStyle: { color: colors[index % colors.length], opacity: 0.28 },
-    })
-    series.push({
-      name: `${group.name} 核密度`,
-      type: 'line',
-      data: grid.map((x, point) => [x, gaussianKde(group.values, grid)[point]]),
-      showSymbol: false,
-      smooth: true,
-      lineStyle: { width: style.lineWidth, color: colors[index % colors.length] },
-    })
+    if (opts.histMode === 'step') {
+      const steps = centers.flatMap((center, bin) => [[center - width / 2, density[bin]], [center + width / 2, density[bin]]])
+      series.push({
+        name: `${group.name} 直方图`,
+        type: 'line',
+        data: steps,
+        showSymbol: false,
+        step: 'middle',
+        areaStyle: { color: colors[index % colors.length], opacity: 0.18 },
+        lineStyle: { width: style.lineWidth, color: colors[index % colors.length] },
+      })
+    } else {
+      series.push({
+        name: `${group.name} 直方图`,
+        type: 'bar',
+        data: centers.map((center, bin) => [center, density[bin]]),
+        barWidth: '70%',
+        itemStyle: { color: colors[index % colors.length], opacity: 0.28 },
+      })
+    }
+    if (opts.histDensity) {
+      series.push({
+        name: `${group.name} 核密度`,
+        type: 'line',
+        data: grid.map((x, point) => [x, gaussianKde(group.values, grid)[point]]),
+        showSymbol: false,
+        smooth: true,
+        lineStyle: { width: style.lineWidth, color: colors[index % colors.length] },
+      })
+    }
   })
   const layout = cartesianLayout(style, { legendItems: groups.length * 2 })
   return {
@@ -548,7 +607,8 @@ function buildCorr(sheet: Sheet, style: FigureStyle): EChartsOption {
       {
         type: 'heatmap',
         data,
-        label: { show: style.showLabels, fontSize: style.fontSize, fontFamily: style.fontFamily },
+        label: { show: resolvedChartOptions(style).heatLabels, fontSize: style.fontSize, fontFamily: style.fontFamily },
+        itemStyle: resolvedChartOptions(style).heatBorder ? { borderColor: '#1A1A1A', borderWidth: 1 } : undefined,
       },
     ],
   }
@@ -713,9 +773,11 @@ function buildRadar(sheet: Sheet, style: FigureStyle): EChartsOption {
         data: sheet.columns.slice(1).map((name, index) => ({
           name,
           value: sheet.rows.map((row) => parseNumber(row[index + 1] ?? '') ?? 0),
+          symbol: resolvedChartOptions(style).radarMarkers ? 'circle' : 'none',
+          symbolSize: style.symbolSize,
           lineStyle: { width: style.lineWidth, color: colors[index % colors.length] },
           itemStyle: { color: colors[index % colors.length] },
-          areaStyle: { color: colors[index % colors.length], opacity: 0.12 },
+          areaStyle: resolvedChartOptions(style).radarFill ? { color: colors[index % colors.length], opacity: 0.12 } : undefined,
         })),
       },
     ],
@@ -794,8 +856,23 @@ function buildCombination(id: TemplateId, sheet: Sheet, style: FigureStyle): ECh
         const v = nonnegative(r, i+1)
         return numericX ? [value(r,0),v] : v
       })
-      if (id === 'stacked-area') add(line(name, data, i, { stack: 'components', showSymbol: false, areaStyle: { opacity: 0.55 } }))
-      else add(bar(name, data, i, { stack: 'components' }))
+      if (id === 'stacked-area') {
+        const opts = resolvedChartOptions(style)
+        const values = rows.map((row) => nonnegative(row, i + 1))
+        const totals = rows.map((row) => names.reduce((sum, _, col) => sum + (nonnegative(row, col + 1) ?? 0), 0))
+        const plotted = rows.map((row, rowIndex) => {
+          const raw = values[rowIndex]
+          const value = opts.areaMode === 'percent' && raw != null ? (totals[rowIndex] ? (raw / totals[rowIndex]) * 100 : 0) : raw
+          return numericX ? [parseNumber(row[0] ?? '') , value] : value
+        })
+        add(line(name, plotted, i, {
+          stack: opts.areaMode === 'overlay' ? undefined : 'components',
+          showSymbol: false,
+          areaStyle: { opacity: opts.areaOpacity },
+          lineStyle: { color: palette(i), width: opts.areaLine ? style.lineWidth : 0 },
+        }))
+      }
+      else add(bar(name, data, i, { stack: resolvedChartOptions(style).barLayout === 'grouped' ? undefined : 'components' }))
     })
     if (id === 'stacked-bar-total') {
       const totals = rows.map(r => {
@@ -897,9 +974,9 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
         z,
         colorscale,
         colorbar: scientificColorbar(style),
-        contours: { z: { show: true, usecolormap: true, project: { z: true } } },
+        contours: { z: { show: resolvedChartOptions(style).contourLines, usecolormap: true, project: { z: resolvedChartOptions(style).contourLines } } },
       },
-      ...(combined ? [{ type: 'contour', x, y, z, colorscale, showscale: false, contours: { coloring: 'heatmap', showlabels: true }, connectgaps: false }] : []),
+      ...(combined ? [{ type: 'contour', x, y, z, colorscale, showscale: false, contours: { coloring: 'heatmap', showlabels: resolvedChartOptions(style).contourLabels }, connectgaps: false }] : []),
     ],
     layout: {
       ...scientificLayout(style,!combined,true,false),

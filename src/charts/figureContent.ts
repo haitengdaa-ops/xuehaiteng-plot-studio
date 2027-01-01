@@ -10,6 +10,7 @@ import { applySeriesPresentation } from './seriesPresentation'
 import { setLayoutViewport } from './layout'
 import { isCartesianTemplate, isDualAxisTemplate, isPlotlyTemplate } from '../theme/presets'
 import { applyLineStyles, lineUsesDualAxis } from './lineStyles'
+import { applyChartStyles } from './chartStyles'
 import { isScientificPlotly, scientificPayload } from './scientificPlotly'
 import { cartesianAxisTitles, plotlyAxisTitles } from './axisTitles'
 import { figureRenderSize } from './figureSizing'
@@ -26,7 +27,7 @@ export function figureOption(id:TemplateId,sheet:Sheet,style:FigureStyle,context
   const dual=isDualAxisTemplate(id)||(id==='multi-line-ci'&&lineUsesDualAxis(style))
   const axes=isCartesianTemplate(id)?applyCartesianAxes(built,style,dual):built
   const presented=applySeriesPresentation(applyGraphicStyles(applyElementStyles(axes,style),style),style,sheet)
-  return id==='multi-line-ci'?applyLineStyles(presented,style,sheet):presented
+  return id==='multi-line-ci'?applyLineStyles(presented,style,sheet):applyChartStyles(presented,style,id)
 }
 export function figurePlotly(id:TemplateId,sheet:Sheet,style:FigureStyle){
   return isScientificPlotly(id)?scientificPayload(id,sheet,style):buildSurfacePayload(sheet,style,id==='surface-contour')

@@ -7,6 +7,8 @@ import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFon
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate, patchAxisTicks, resolveAxisTicks } from '../theme/presets'
 import { GraphicStyleControls } from './GraphicStylePopover'
 import { LineStyleControls } from './LineStyleControls'
+import { ChartStyleControls } from './ChartStyleControls'
+import { chartFamily, familyTitle } from '../charts/chartStyles'
 import { LegendLayoutControls } from './LegendLayoutControls'
 import { TitleLayoutControls } from './TitleLayoutControls'
 import type { FigureStyle, CustomPalette, Sheet, StylePresetId, TemplateId, TickMode, AxisSide } from '../types'
@@ -44,6 +46,12 @@ export function StylePanel({ style, templateId, onChange, palettes=[], onAddPale
         <details className="style-section" open>
           <summary><Shapes size={14} aria-hidden="true"/> <span>折线样式</span></summary>
           <div className="section-body"><LineStyleControls style={style} sheet={sheet} onChange={onChange} onSheetChange={onSheetChange} /></div>
+        </details>
+      )}
+      {templateId !== 'multi-line-ci' && (
+        <details className="style-section" open>
+          <summary><Shapes size={14} aria-hidden="true"/> <span>{familyTitle(chartFamily(templateId))}</span></summary>
+          <div className="section-body"><ChartStyleControls style={style} templateId={templateId} sheet={sheet} onChange={onChange} onSheetChange={onSheetChange} /></div>
         </details>
       )}
 

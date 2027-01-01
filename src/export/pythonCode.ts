@@ -21,6 +21,7 @@ import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegen
 import { matplotlibFontSetup, matplotlibFontFamilies } from '../theme/fonts'
 import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle, allAxisTicks } from '../theme/presets'
 import { lineSeriesKeys, lineUsesDualAxis, resolvedLineStyles } from '../charts/lineStyles'
+import { groupedBarSeries, matplotlibHatch, resolvedChartExport, resolvedChartOptions, significanceColumn } from '../charts/chartStyles'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 
 export type PythonExportContext = {
@@ -386,10 +387,11 @@ grades = ${JSON.stringify(grades)}
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
 ${graphicDefaults(style)}
 im = ax.imshow(E, cmap=${JSON.stringify(style.continuousColormap === 'Viridis' ? 'viridis' : 'YlGnBu')}, vmin=0, vmax=0.75, aspect="auto", alpha=series_alpha)
-for i in range(E.shape[0]):
-    for j in range(E.shape[1]):
-        color = "white" if E[i, j] >= 0.44 else "#1A1A1A"
-        ax.text(j, i, f"{E[i, j]:.${displayDecimals(style)}f}\\n({grades[i][j]})", ha="center", va="center", color=color, fontsize=${Math.max(8, style.fontSize - 1)})
+if ${resolvedChartOptions(style).heatLabels ? 'True' : 'False'}:
+    for i in range(E.shape[0]):
+        for j in range(E.shape[1]):
+            color = "white" if E[i, j] >= 0.44 else "#1A1A1A"
+            ax.text(j, i, f"{E[i, j]:.${displayDecimals(style)}f}\\n({grades[i][j]})", ha="center", va="center", color=color, fontsize=${Math.max(8, style.fontSize - 1)})
 ax.axvline(1.5, color="#D95F02", linestyle="--", linewidth=1.6)
 ax.axvline(3.5, color="#4D4D4D", linewidth=1.4)
 ax.set_xticks(range(len(stages)), stages)
@@ -473,7 +475,7 @@ fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.h
 ${graphicDefaults(style)}
 bottom = np.zeros(len(stages))
 for name, values in weights.items():
-    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=bar_width, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
+    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=bar_width, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A", hatch=${JSON.stringify(matplotlibHatch(resolvedChartOptions(style).hatch))})
     bottom += np.array(values)
 ax.set_ylim(0, 100)
 ax.set_ylabel(${JSON.stringify(style.ylabel || '改进 CRITIC 客观权重 (%)')})
@@ -517,7 +519,7 @@ fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.h
 ${graphicDefaults(style)}
 bottom = np.zeros(len(stages))
 for name, values in winrate.items():
-    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=bar_width, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A")
+    ax.bar(stages, values, bottom=bottom, color=colors[name], label=name, width=bar_width, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A", hatch=${JSON.stringify(matplotlibHatch(resolvedChartOptions(style).hatch))})
     bottom += np.array(values)
 ax.set_ylim(0, 100)
 ax.set_ylabel(${JSON.stringify(style.y2label || '全局最优胜率 Popt (%)')})
@@ -583,6 +585,7 @@ import pandas as pd
 DATA = ${JSON.stringify(csv)}
 df = pd.read_csv(io.StringIO(DATA))
 ${graphicDefaults(style)}
+${chartStylePrelude(templateId, sheet, style)}
 
 fig, ax = plt.subplots(figsize=(${(style.widthCm / 2.54).toFixed(2)}, ${(style.heightCm / 2.54).toFixed(2)}))
 ax.set_title(${JSON.stringify(style.title || meta.name)})
@@ -611,6 +614,7 @@ function advancedPython(id: Parameters<typeof advancedModel>[0], sheet: Sheet, s
     opacity: style.seriesOpacity/100, lineWidth: style.lineWidth, symbolSize: style.symbolSize, showGrid: style.showGrid, showLegend: style.showLegend,
     showTitle: style.showTitle !== false, showXTicks: style.showXTicks !== false, showYTicks: style.showYTicks !== false,
     showXName: style.showXAxisName !== false, showYName: style.showYAxisName !== false, names: style.seriesLabels ?? {}, spines: style.spines, axisTicks: allAxisTicks(style), axisLineWidth: style.axisLineWidth, fontSize: style.fontSize }
+  const chartExport = resolvedChartExport(id, sheet, style)
   return `${header(style)}
 # Exact transformed geometry of the current data snapshot (no external data required).
 import json
@@ -619,6 +623,8 @@ from matplotlib.patches import Polygon, Patch
 
 model = json.loads(${JSON.stringify(JSON.stringify(model))})
 cfg = json.loads(${JSON.stringify(JSON.stringify(settings))})
+chart_style = ${pythonLiteral(chartExport)}
+series_chart = chart_style["series"]
 fig = plt.figure(figsize=(cfg["width"], cfg["height"]))
 axes = []
 for panel in model["panels"]:
@@ -641,17 +647,22 @@ for t in model["traces"]:
     ax = axes[t["panel"]]
     name = cfg["names"].get(t["name"], t["name"])
     alpha = t.get("opacity", 0.85 if t["kind"] == "polygon" else 1) * cfg["opacity"]
+    spec = series_chart.get(t["name"]) or next((series_chart[key] for key in series_chart if t["name"] == key or str(t["name"]).startswith(key + " ")), {})
+    color = spec.get("color", t["color"])
     if t["kind"] == "polygon":
+        hatch = chart_style.get("hatches", {}).get(t["name"], "")
         for poly in t.get("polygons", []):
-            c = poly.get("color", t["color"])
-            ax.add_patch(Polygon(poly["points"], closed=True, facecolor=c, edgecolor=c, linewidth=0.5, alpha=alpha))
-        artist = Patch(color=t["color"], alpha=alpha)
+            c = poly.get("color", color)
+            ax.add_patch(Polygon(poly["points"], closed=True, facecolor=c, edgecolor=c, linewidth=0.5, alpha=alpha, hatch=hatch))
+        artist = Patch(facecolor=color, alpha=alpha, hatch=hatch)
     else:
         pts = np.array([p if p is not None else [np.nan,np.nan] for p in t.get("points", [])], dtype=float).reshape(-1,2)
+        marker = chart_style.get("markers", {}).get(t["name"], "D" if t.get("symbol")=="diamond" else "o")
         if t["kind"] == "line":
-            artist, = ax.plot(pts[:,0], pts[:,1], color=t["color"], alpha=alpha, linewidth=cfg["lineWidth"], linestyle="--" if t.get("dash") else "-")
+            artist, = ax.plot(pts[:,0], pts[:,1], color=color, alpha=spec.get("opacity", alpha), linewidth=0 if spec.get("showLine") is False else spec.get("lineWidth", cfg["lineWidth"]), linestyle="--" if t.get("dash") else chart_style.get("dashes", {}).get(t["name"], "-"), marker=None if marker == "None" else marker, markersize=spec.get("markerSize", cfg["symbolSize"]))
         else:
-            artist = ax.scatter(pts[:,0], pts[:,1], color=t["color"], alpha=alpha, s=(cfg["symbolSize"]*t.get("size",1))**2, marker="D" if t.get("symbol")=="diamond" else "o", zorder=5)
+            face = "white" if spec.get("markerFilled") is False else color
+            artist = ax.scatter(pts[:,0], pts[:,1], facecolors=face, edgecolors=color, alpha=spec.get("opacity", alpha), s=(spec.get("markerSize", cfg["symbolSize"])*t.get("size",1))**2, marker=marker if marker != "None" else "o", zorder=5)
     if t.get("legend",True): handles.append(artist); labels.append(name)
 ${figureTitleCode(style, model.note??"")}
 if cfg["showLegend"] and handles: fig.legend(handles, labels, loc="lower center", ncol=min(4,len(handles)), frameon=False)
@@ -664,34 +675,55 @@ plt.show()
 }
 
 
-function groupedBarPython(style: FigureStyle): string {
+function groupedBarPython(style: FigureStyle, sheet: Sheet): string {
   const hidden = new Set(style.hiddenSeries ?? [])
-  const control = style.seriesLabels?.['对照组'] || '对照组'
-  const treatment = style.seriesLabels?.['实验组'] || '实验组'
-  const palette = figureColors(style)
-  const controlColor = style.seriesColors?.['对照组'] ?? palette[0]
-  const treatmentColor = style.seriesColors?.['实验组'] ?? palette[1] ?? palette[0]
-  const lines = ['import numpy as np', 'x = np.arange(len(df))', 'w = bar_width / 2']
-  if (!hidden.has('对照组')) {
-    lines.push(`ax.bar(x - w/2, df.iloc[:, 1], w, yerr=df.iloc[:, 2], capsize=3, label=${JSON.stringify(control)}, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A"${controlColor ? `, color=${JSON.stringify(controlColor)}` : ''})`)
-  }
-  if (!hidden.has('实验组')) {
-    lines.push(`ax.bar(x + w/2, df.iloc[:, 3], w, yerr=df.iloc[:, 4], capsize=3, label=${JSON.stringify(treatment)}, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A"${treatmentColor ? `, color=${JSON.stringify(treatmentColor)}` : ''})`)
-  }
+  const groups = groupedBarSeries(sheet).filter((group) => !hidden.has(group.name))
+  const lines = [
+    'import numpy as np',
+    'x = np.arange(len(df))',
+    `groups = ${pythonLiteral(groups.map((group) => ({ name: group.name, mean: group.meanCol, error: group.errorCol, label: style.seriesLabels?.[group.name] || group.name })))}`,
+    'n = max(1, len(groups))',
+    'w = bar_width / n',
+    'layout = chart_options.get("barLayout", "grouped")',
+    'horizontal = layout == "horizontal"',
+    'stacked = layout in ("stacked", "percent")',
+    'bottom = np.zeros(len(df))',
+    'totals = np.zeros(len(df))',
+    'for group in groups:',
+    '    totals += pd.to_numeric(df.iloc[:, group["mean"]], errors="coerce").fillna(0).to_numpy()',
+    'for i, group in enumerate(groups):',
+    '    spec = series_chart.get(group["name"], {})',
+    '    values = pd.to_numeric(df.iloc[:, group["mean"]], errors="coerce").to_numpy(dtype=float)',
+    '    errors = pd.to_numeric(df.iloc[:, group["error"]], errors="coerce").to_numpy(dtype=float)',
+    '    if layout == "percent":',
+    '        values = np.divide(values, totals, out=np.zeros_like(values), where=totals != 0) * 100',
+    '    color = spec.get("color")',
+    '    hatch = chart_style["hatches"].get(group["name"], "")',
+    '    yerr = errors if chart_options.get("showErrorBars", True) and not stacked else None',
+    '    offset = 0 if stacked else (i - (n - 1) / 2) * w',
+    '    if horizontal:',
+    '        bars = ax.barh(x + offset, values, w if not stacked else bar_width, left=bottom if stacked else None, xerr=yerr, capsize=3, label=group["label"], alpha=spec.get("opacity", series_alpha), linewidth=bar_edge, edgecolor="#1A1A1A", color=color, hatch=hatch)',
+    '    else:',
+    '        bars = ax.bar(x + offset, values, w if not stacked else bar_width, bottom=bottom if stacked else None, yerr=yerr, capsize=3, label=group["label"], alpha=spec.get("opacity", series_alpha), linewidth=bar_edge, edgecolor="#1A1A1A", color=color, hatch=hatch)',
+    '    if chart_options.get("showValueLabels"):',
+    '        ax.bar_label(bars, fmt="%.2f", padding=2)',
+    '    if stacked:',
+    '        bottom += np.nan_to_num(values, nan=0)',
+  ]
   if (style.showSignificance !== false) {
-    lines.push('for i, mark in enumerate(df.iloc[:, 5]):')
-    const tops: string[] = []
-    if (!hidden.has('对照组')) tops.push('df.iloc[i, 1] + df.iloc[i, 2]')
-    if (!hidden.has('实验组')) tops.push('df.iloc[i, 3] + df.iloc[i, 4]')
-    lines.push(`    top = max(${tops.join(', ') || '0'})`)
+    lines.push(`sig_col = ${significanceColumn(sheet)}`)
+    lines.push('for i, mark in enumerate(df.iloc[:, sig_col]):')
+    lines.push('    top = max((float(df.iloc[i, group["mean"]]) + float(df.iloc[i, group["error"]])) for group in groups) if groups else 0')
     const labels = style.significanceLabels ?? {}
-    if (Object.keys(labels).length) {
-      lines.push(`    mark = ${JSON.stringify(labels)}.get(str(i), mark)`)
-    }
-    lines.push('    ax.text(i, top + 0.8, str(mark), ha="center")')
+    if (Object.keys(labels).length) lines.push(`    mark = ${JSON.stringify(labels)}.get(str(i), mark)`)
+    lines.push('    ax.text(top + 0.8, i, str(mark), va="center") if horizontal else ax.text(i, top + 0.8, str(mark), ha="center")')
   }
-  lines.push('ax.set_xticks(x, df.iloc[:, 0])')
-  if (style.showLegend && (!hidden.has('对照组') || !hidden.has('实验组'))) lines.push('ax.legend(frameon=False)')
+  lines.push('if horizontal:')
+  lines.push('    ax.set_yticks(x, df.iloc[:, 0])')
+  lines.push('    ax.invert_yaxis()')
+  lines.push('else:')
+  lines.push('    ax.set_xticks(x, df.iloc[:, 0])')
+  if (style.showLegend && groups.length) lines.push('ax.legend(frameon=False)')
   return lines.join('\n')
 }
 
@@ -701,6 +733,12 @@ function pythonDualAxis(templateId: TemplateId, style: FigureStyle): boolean {
 
 function pythonLiteral(value: unknown): string {
   return JSON.stringify(value).replace(/:true\b/g, ':True').replace(/:false\b/g, ':False').replace(/:null\b/g, ':None')
+}
+
+function chartStylePrelude(templateId: TemplateId, sheet: Sheet, style: FigureStyle): string {
+  return `chart_style = ${pythonLiteral(resolvedChartExport(templateId, sheet, style))}
+chart_options = chart_style["options"]
+series_chart = chart_style["series"]`
 }
 
 function multiLinePython(style: FigureStyle, sheet: Sheet): string {
@@ -795,11 +833,13 @@ function dualAxisPython(style: FigureStyle): string {
     `palette = ${JSON.stringify(figureColors(style))}`,
     'if left_name not in hidden:',
     '    left_label = rename.get(left_name, left_name)',
-    '    ax.plot(df.iloc[:, 0], df.iloc[:, 1], color=colors.get(left_name, palette[0]), linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=left_label)',
+    '    spec = series_chart.get(left_name, {})',
+    '    ax.plot(df.iloc[:, 0], df.iloc[:, 1], color=spec.get("color", colors.get(left_name, palette[0])), linewidth=spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(left_name, "-"), marker=chart_style["markers"].get(left_name, "o"), markersize=spec.get("markerSize", marker_size), alpha=series_alpha, label=left_label, markerfacecolor=("white" if spec.get("markerFilled") is False else spec.get("color", colors.get(left_name, palette[0]))))',
     '    ax.set_ylabel(left_label)',
     'if right_name not in hidden:',
     '    right_label = rename.get(right_name, right_name)',
-    '    ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color=colors.get(right_name, palette[1 % len(palette)]), linestyle="--", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=right_label)',
+    '    spec = series_chart.get(right_name, {})',
+    '    ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color=spec.get("color", colors.get(right_name, palette[1 % len(palette)])), linestyle=chart_style["dashes"].get(right_name, "--"), linewidth=spec.get("lineWidth", line_width), marker=chart_style["markers"].get(right_name, "o"), markersize=spec.get("markerSize", marker_size), alpha=series_alpha, label=right_label)',
     '    ax2.set_ylabel(right_label)',
   ]
   return lines.join('\n')
@@ -827,7 +867,8 @@ function combinationPython(id: TemplateId, style: FigureStyle): string {
   const body = {
     'bar-line-dual': `ax2 = ax.twinx()
 if names[0] not in hidden:
-    ax.bar(pos, numeric(df.iloc[:, 1]), width=bar_width, color=color(names[0], 0), alpha=series_alpha, label=label(names[0]))
+    spec = series_chart.get(names[0], {})
+    ax.bar(pos, numeric(df.iloc[:, 1]), width=bar_width, color=spec.get("color", color(names[0], 0)), alpha=series_alpha, label=label(names[0]), hatch=chart_style["hatches"].get(names[0], ""), edgecolor="#1A1A1A", linewidth=bar_edge)
 if names[1] not in hidden:
     ax2.plot(pos, numeric(df.iloc[:, 2]), color=color(names[1], 1), marker="o", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=label(names[1]))
 ax.set_xticks(pos, categories)
@@ -838,7 +879,8 @@ components = [nonnegative(df.iloc[:, i+1]) for i in range(len(names))]
 for i, name in enumerate(names):
     if name in hidden: continue
     vals = components[i]
-    ax.bar(pos, vals, bottom=bottom, width=bar_width, color=color(name, i), alpha=series_alpha, label=label(name))
+    spec = series_chart.get(name, {})
+    ax.bar(pos, vals, bottom=bottom, width=bar_width, color=spec.get("color", color(name, i)), alpha=series_alpha, label=label(name), hatch=chart_style["hatches"].get(name, ""), edgecolor="#1A1A1A", linewidth=bar_edge)
     bottom += vals.fillna(0).to_numpy()
 if "完整合计" not in hidden and components:
     total = pd.concat(components, axis=1).sum(axis=1, min_count=len(components))
@@ -849,13 +891,24 @@ ax.set_xticks(pos, categories)
 order = np.argsort(x.to_numpy(), kind="stable")
 order = order[np.isfinite(x.to_numpy()[order])]
 x = x.to_numpy()[order]
+mode = chart_options.get("areaMode", "stacked")
+opacity = float(chart_options.get("areaOpacity", 0.55)) * series_alpha
+columns = [nonnegative(df.iloc[:, i+1]).to_numpy()[order] for i in range(len(names))]
+totals = np.nansum(np.vstack(columns), axis=0) if columns else np.zeros(len(x))
 bottom = np.zeros(len(x))
 for i, name in enumerate(names):
     if name in hidden: continue
-    v = nonnegative(df.iloc[:, i+1]).to_numpy()[order]
-    ax.fill_between(x, bottom, bottom+v, color=color(name, i), alpha=0.55*series_alpha, label=label(name))
-    bottom += np.nan_to_num(v, nan=0)
-    ax.plot(x, np.where(np.isfinite(v), bottom, np.nan), color=color(name, i), linewidth=line_width, alpha=series_alpha)
+    v = columns[i]
+    if mode == "percent":
+        v = np.divide(v, totals, out=np.zeros_like(v), where=totals != 0) * 100
+    spec = series_chart.get(name, {})
+    base = np.zeros(len(x)) if mode == "overlay" else bottom
+    ax.fill_between(x, base, base+v, color=spec.get("color", color(name, i)), alpha=opacity, label=label(name))
+    if mode != "overlay":
+        bottom += np.nan_to_num(v, nan=0)
+    if chart_options.get("areaLine", True):
+        top = base + np.nan_to_num(v, nan=0) if mode == "overlay" else bottom
+        ax.plot(x, np.where(np.isfinite(v), top, np.nan), color=spec.get("color", color(name, i)), linewidth=spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(name, "-"), alpha=series_alpha)
 `,
     'observed-model': `x = numeric(df.iloc[:, 0])
 obs = numeric(df.iloc[:, 1])
@@ -863,7 +916,8 @@ model = numeric(df.iloc[:, 2])
 order = np.argsort(x.to_numpy(), kind="stable")
 order = order[np.isfinite(x.to_numpy()[order])]
 if names[0] not in hidden:
-    ax.scatter(x, obs, color=color(names[0], 0), s=marker_size**2, alpha=series_alpha, label=label(names[0]), zorder=5)
+    spec = series_chart.get(names[0], {})
+    ax.scatter(x, obs, color=spec.get("color", color(names[0], 0)), s=(spec.get("markerSize", marker_size)**2), marker=chart_style["markers"].get(names[0], "o"), alpha=series_alpha, label=label(names[0]), zorder=5, facecolors=("white" if spec.get("markerFilled") is False else spec.get("color", color(names[0], 0))), edgecolors=spec.get("color", color(names[0], 0)))
 if names[1] not in hidden:
     ax.plot(x.to_numpy()[order], model.to_numpy()[order], color=color(names[1], 1), linewidth=line_width, alpha=series_alpha, label=label(names[1]))
 `,
@@ -874,7 +928,8 @@ low, high = (min(x.min(), y.min()), max(x.max(), y.max())) if len(x) else (0, 1)
 pad = (high-low)*0.05 or max(abs(low)*0.05, 0.05)
 low, high = low-pad, high+pad
 if names[0] not in hidden:
-    ax.scatter(x, y, color=color(names[0], 0), s=marker_size**2, alpha=series_alpha, label=label(names[0]), zorder=5)
+    spec = series_chart.get(names[0], {})
+    ax.scatter(x, y, s=(spec.get("markerSize", marker_size)**2), marker=chart_style["markers"].get(names[0], "o"), alpha=series_alpha, label=label(names[0]), zorder=5, facecolors=("white" if spec.get("markerFilled") is False else spec.get("color", color(names[0], 0))), edgecolors=spec.get("color", color(names[0], 0)))
 if "1:1 参考线" not in hidden:
     ax.plot([low, high], [low, high], linestyle="--", color=color("1:1 参考线", 1), linewidth=line_width, alpha=series_alpha, label=label("1:1 参考线"))
 ax.set(xlim=(low, high), ylim=(low, high))
@@ -911,7 +966,7 @@ function plotBody(templateId: TemplateId, style: FigureStyle, sheet: Sheet): str
     case 'pareto':
       return combinationPython(templateId, style)
     case 'grouped-bar-error':
-      return groupedBarPython(style)
+      return groupedBarPython(style, sheet)
     case 'multi-line-ci':
       return multiLinePython(style, sheet)
     case 'dual-axis':
@@ -920,34 +975,55 @@ function plotBody(templateId: TemplateId, style: FigureStyle, sheet: Sheet): str
       return `import numpy as np
 groups = [g[df.columns[1]].to_numpy() for _, g in df.groupby(df.columns[0], sort=False)]
 labels = list(dict.fromkeys(df.iloc[:, 0]))
-ax.boxplot(groups, tick_labels=labels, showmeans=True)
-for i, values in enumerate(groups, start=1):
-    ax.scatter(np.full_like(values, i, dtype=float), values, s=marker_size ** 2, alpha=series_alpha)`
+ax.boxplot(groups, tick_labels=labels, showmeans=chart_options.get("showMean", True), notch=chart_options.get("notch", False))
+if chart_options.get("showPoints", True):
+    for i, values in enumerate(groups, start=1):
+        spec = next(iter(series_chart.values()), {})
+        ax.scatter(np.full_like(values, i, dtype=float), values, s=(spec.get("markerSize", marker_size) ** 2), marker=chart_style["markers"].get(next(iter(chart_style["markers"]), ""), "o"), alpha=series_alpha)`
     case 'kde-hist':
       return `from scipy.stats import gaussian_kde
 import numpy as np
+bins = int(chart_options.get("histBins", 10))
+histtype = "step" if chart_options.get("histMode") == "step" else "bar"
 for name, group in df.groupby(df.columns[0], sort=False):
     values = group.iloc[:, 1].to_numpy()
-    ax.hist(values, bins=10, density=True, alpha=0.28 * series_alpha, linewidth=bar_edge, label=f"{name} 直方图")
-    grid = np.linspace(values.min(), values.max(), 120)
-    ax.plot(grid, gaussian_kde(values)(grid), linewidth=line_width, alpha=series_alpha, label=f"{name} 核密度")
+    if chart_style.get("preset") != "curve":
+        ax.hist(values, bins=bins, density=True, histtype=histtype, alpha=0.28 * series_alpha, linewidth=bar_edge, label=f"{name} 直方图")
+    if chart_options.get("histDensity", True):
+        grid = np.linspace(values.min(), values.max(), 120)
+        ax.plot(grid, gaussian_kde(values)(grid), linewidth=line_width, alpha=series_alpha, label=f"{name} 核密度")
 ax.legend(frameon=False)`
     case 'corr-heatmap':
-      return `mat = df.set_index(df.columns[0])
-im = ax.imshow(mat, cmap="RdBu_r", vmin=-1, vmax=1, alpha=series_alpha)
-for i in range(mat.shape[0]):
-    for j in range(mat.shape[1]):
-        ax.text(j, i, f"{mat.iloc[i, j]:.${displayDecimals(style)}f}", ha="center", va="center")
+      return `import numpy as np
+mat = df.set_index(df.columns[0])
+cmap = {"YlGnBu": "YlGnBu", "Viridis": "viridis", "RdBu": "RdBu_r", "PuOr": "PuOr"}.get(${JSON.stringify(style.continuousColormap)}, "RdBu_r")
+im = ax.imshow(mat, cmap=cmap, vmin=-1, vmax=1, alpha=series_alpha)
+if chart_options.get("heatBorder"):
+    ax.set_xticks(np.arange(-0.5, mat.shape[1], 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, mat.shape[0], 1), minor=True)
+    ax.grid(which="minor", color="#1A1A1A", linestyle="-", linewidth=0.6)
+    ax.tick_params(which="minor", bottom=False, left=False)
+if chart_options.get("heatLabels", True):
+    for i in range(mat.shape[0]):
+        for j in range(mat.shape[1]):
+            ax.text(j, i, f"{mat.iloc[i, j]:.${displayDecimals(style)}f}", ha="center", va="center")
 ax.set_xticks(range(mat.shape[1]), mat.columns, rotation=30)
 ax.set_yticks(range(mat.shape[0]), mat.index)
 fig.colorbar(im, ax=ax, fraction=0.046)`
     case 'bubble-regression':
       return `import numpy as np
 x, y, s = df.iloc[:, 1], df.iloc[:, 2], df.iloc[:, 3]
-ax.scatter(x, y, s=s * (marker_size ** 2) / 3, alpha=series_alpha)
+spec = next(iter(series_chart.values()), {})
+marker = next(iter(chart_style["markers"].values()), "o")
+face = "white" if spec.get("markerFilled") is False else None
+ax.scatter(x, y, s=s * ((spec.get("markerSize", marker_size) ** 2) / 3), marker=marker, facecolors=face or spec.get("color"), edgecolors=spec.get("color"), alpha=series_alpha)
+if chart_options.get("scatterConnect"):
+    order = np.argsort(x.to_numpy())
+    ax.plot(x.to_numpy()[order], y.to_numpy()[order], linewidth=spec.get("lineWidth", line_width), alpha=series_alpha)
 coef = np.polyfit(x, y, 1)
 xx = np.linspace(x.min(), x.max(), 50)
-ax.plot(xx, np.polyval(coef, xx), linewidth=line_width, alpha=series_alpha)
+if chart_options.get("scatterFit", True) or chart_style.get("preset") in ("", "fit"):
+    ax.plot(xx, np.polyval(coef, xx), linewidth=line_width, alpha=series_alpha)
 r2 = np.corrcoef(x, y)[0, 1] ** 2
 ax.text(0.98, 0.05, f"R² = {r2:.${displayDecimals(style)}f}", transform=ax.transAxes, ha="right")`
     case 'radar':
@@ -958,8 +1034,11 @@ angles += angles[:1]
 ax = plt.subplot(111, polar=True)
 for col in df.columns[1:]:
     values = df[col].tolist(); values += values[:1]
-    ax.plot(angles, values, linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=col)
-    ax.fill(angles, values, alpha=0.08 * series_alpha)
+    spec = series_chart.get(str(col), {})
+    marker = chart_style["markers"].get(str(col), "o") if chart_options.get("radarMarkers", True) else None
+    ax.plot(angles, values, linewidth=spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(str(col), "-"), marker=marker, markersize=spec.get("markerSize", marker_size), alpha=series_alpha, color=spec.get("color"), label=col, markerfacecolor=("white" if spec.get("markerFilled") is False else spec.get("color")))
+    if chart_options.get("radarFill", True):
+        ax.fill(angles, values, alpha=0.08 * series_alpha, color=spec.get("color"))
 ax.set_xticks(angles[:-1], labels)
 ax.legend(frameon=False, loc="upper right")`
     case 'sankey':
@@ -975,7 +1054,10 @@ xs = [float("".join(ch for ch in c if ch.isdigit() or ch == ".")) for c in df.co
 ys = df.iloc[:, 0].astype(float).to_numpy()
 X, Y = np.meshgrid(xs, ys)
 Z = df.iloc[:, 1:].astype(float).to_numpy()
-ax.plot_surface(X, Y, Z, cmap="viridis")
+cmap = {"YlGnBu": "YlGnBu", "Viridis": "viridis", "RdBu": "RdBu_r", "PuOr": "PuOr"}.get(${JSON.stringify(style.continuousColormap)}, "viridis")
+surf = ax.plot_surface(X, Y, Z, cmap=cmap)
+if chart_options.get("contourLines", True):
+    ax.contour(X, Y, Z, zdir="z", offset=float(np.nanmin(Z)), cmap=cmap)
 ax.set_zlabel("响应值")`
     default:
       return 'print(df.head())'

@@ -86,7 +86,8 @@ export function applySeriesPresentation(option: EChartsOption, rawStyle: FigureS
       label.show = true
       label.formatter = (params: { dataIndex?: number }) => {
         const index = params.dataIndex ?? 0
-        return style.significanceLabels?.[String(index)] ?? sheet?.rows[index]?.[5] ?? ''
+        const sigCol = sheet ? Math.max(0, sheet.columns.indexOf('显著性')) : 5
+        return style.significanceLabels?.[String(index)] ?? sheet?.rows[index]?.[sigCol >= 0 ? sigCol : 5] ?? ''
       }
       kept.push({ ...raw, id: '显著性', name: '显著性', label })
       continue

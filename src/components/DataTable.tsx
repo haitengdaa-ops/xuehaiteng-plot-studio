@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Download, Plus, Trash2, Upload } from 'lucide-react'
 import { downloadText, parseDelimited, readTableFile, sheetToCsv } from '../data/csv'
 import { addLineSeries, lineSeriesKeys, removeLineSeries } from '../charts/lineStyles'
+import { addChartSeries, chartSeriesKeys, removeChartSeries, seriesEditKind } from '../charts/chartStyles'
 import type { Sheet, TemplateId } from '../types'
 
 type Props = {
@@ -13,7 +14,8 @@ type Props = {
 
 export function DataTable({ sheet, filename, templateId, onChange }: Props) {
   const lineChart = templateId === 'multi-line-ci'
-  const seriesCount = lineChart ? lineSeriesKeys(sheet).length : 0
+  const seriesKind = templateId ? seriesEditKind(templateId) : null
+  const seriesCount = lineChart ? lineSeriesKeys(sheet).length : templateId && seriesKind ? chartSeriesKeys(templateId, sheet).length : 0
   const fileRef = useRef<HTMLInputElement>(null)
 
   const updateCell = (row: number, col: number, value: string) => {
@@ -63,12 +65,12 @@ export function DataTable({ sheet, filename, templateId, onChange }: Props) {
         <button type="button" className="inspector-btn" onClick={addCol}>
           <Plus size={13} /> 增列
         </button>
-        {lineChart && (
+        {seriesKind && templateId && (
           <>
-            <button type="button" className="inspector-btn" data-testid="table-add-series" onClick={() => onChange(addLineSeries(sheet))}>
+            <button type="button" className="inspector-btn" data-testid="table-add-series" onClick={() => onChange(lineChart ? addLineSeries(sheet) : addChartSeries(templateId, sheet))}>
               <Plus size={13} /> 增序列
             </button>
-            <button type="button" className="inspector-btn" data-testid="table-remove-series" disabled={seriesCount <= 1} onClick={() => onChange(removeLineSeries(sheet))}>
+            <button type="button" className="inspector-btn" data-testid="table-remove-series" disabled={seriesCount <= 1} onClick={() => onChange(lineChart ? removeLineSeries(sheet) : removeChartSeries(templateId, sheet))}>
               <Trash2 size={13} /> 删序列
             </button>
           </>

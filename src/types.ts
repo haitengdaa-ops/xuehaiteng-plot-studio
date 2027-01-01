@@ -137,6 +137,61 @@ export type SeriesLineStyle = {
   yAxisIndex?: 0 | 1
 }
 
+export type ChartFamily =
+  | 'line'
+  | 'scatter'
+  | 'bar'
+  | 'area'
+  | 'box'
+  | 'histogram'
+  | 'radar'
+  | 'heatmap'
+  | 'contour'
+  | 'flow'
+
+export type BarLayout = 'grouped' | 'stacked' | 'percent' | 'horizontal'
+export type AreaMode = 'stacked' | 'percent' | 'overlay'
+export type HistMode = 'filled' | 'step'
+export type HatchPattern = 'none' | 'slash' | 'backslash' | 'cross' | 'dot'
+
+export type ChartOptions = {
+  barLayout?: BarLayout
+  showErrorBars?: boolean
+  showValueLabels?: boolean
+  hatch?: HatchPattern
+  areaMode?: AreaMode
+  areaOpacity?: number
+  areaLine?: boolean
+  showPoints?: boolean
+  notch?: boolean
+  showMean?: boolean
+  histBins?: number
+  histMode?: HistMode
+  histDensity?: boolean
+  radarFill?: boolean
+  radarMarkers?: boolean
+  contourLines?: boolean
+  contourLabels?: boolean
+  heatLabels?: boolean
+  heatBorder?: boolean
+  scatterConnect?: boolean
+  scatterFit?: boolean
+  sankeyGradient?: boolean
+}
+
+export type SeriesChartStyle = {
+  color?: string
+  marker?: MarkerShape
+  markerSize?: number
+  markerFilled?: boolean
+  edge?: boolean
+  lineWidth?: number
+  lineType?: LineDash
+  showLine?: boolean
+  opacity?: number
+  hatch?: HatchPattern
+}
+
 export type CanvasObjectKind = 'text' | 'arrow' | 'rect' | 'ellipse'
 export type CanvasObject = {
   id: string; kind: CanvasObjectKind; name: string
@@ -192,6 +247,9 @@ export type FigureStyle = {
   linePreset?: LinePresetId
   lineDualAxis?: boolean
   seriesLineStyles?: Record<string, SeriesLineStyle>
+  chartPreset?: string
+  chartOptions?: ChartOptions
+  seriesChartStyles?: Record<string, SeriesChartStyle>
   significanceLabels?: Record<string, string>
   dataLabelOverrides?: Record<string, string>
   widthCm: number
