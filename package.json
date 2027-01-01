@@ -12,7 +12,8 @@
     "verify:engine": "tsx scripts/verify-engine.ts",
     "verify:combination": "tsx scripts/verify-combination.ts",
     "verify:axis-titles": "tsx scripts/verify-axis-titles.ts",
-    "verify:axis-title-browser": "node scripts/verify-axis-title-browser.mjs"
+    "verify:axis-title-browser": "node scripts/verify-axis-title-browser.mjs",
+    "verify:palettes": "tsx scripts/verify-palettes.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

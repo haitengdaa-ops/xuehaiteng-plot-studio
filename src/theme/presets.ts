@@ -1,3 +1,4 @@
+import { normalizeCustomPalette } from './palettes'
 import { normalizeObjects } from '../charts/canvasObjects'
 import { PRESET_FONTS, titleSizeOf } from './fonts'
 import type { AxisSide, AxisTickStyle, AxisSpines, FigureStyle, StylePresetId, TemplateId, TickMode } from '../types'
@@ -321,6 +322,7 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
     seriesLabels: style.seriesLabels ?? {},
     hiddenSeries: Array.isArray(style.hiddenSeries) ? style.hiddenSeries.filter((item) => typeof item === 'string') : [],
     seriesColors: style.seriesColors ?? {},
+    customPalette: normalizeCustomPalette(style.customPalette),
     significanceLabels: style.significanceLabels ?? {},
     dataLabelOverrides: style.dataLabelOverrides ?? {},
   }

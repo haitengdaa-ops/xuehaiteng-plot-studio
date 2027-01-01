@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { COLOR_RULES, DIVERGING, PALETTES } from '../theme/palettes'
+import { COLOR_RULES, DIVERGING, PALETTES, useBuiltinPalette, useCustomPalette } from '../theme/palettes'
 import { useStudio } from '../state/StudioContext'
 
 export function ColorPage() {
@@ -43,7 +43,7 @@ export function ColorPage() {
               <button
                 type="button"
                 onClick={() => {
-                  studio.setStyle({ ...studio.style, paletteId: palette.id })
+                  studio.setStyle(useBuiltinPalette(studio.style,palette.id))
                 }}
               >
                 应用到当前图
@@ -102,7 +102,7 @@ export function ColorPage() {
             {studio.palettes.map((palette) => (
               <li key={palette.id}>
                 <strong>{palette.name}</strong>
-                <span>{palette.colors.join('  ')}</span>
+                <span>{palette.colors.join('  ')}</span><button type="button" onClick={()=>studio.setStyle(useCustomPalette(studio.style,palette))}>应用到当前图</button>
               </li>
             ))}
           </ul>

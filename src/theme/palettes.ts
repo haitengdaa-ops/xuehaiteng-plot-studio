@@ -1,4 +1,4 @@
-import type { CustomPalette, PaletteId } from '../types'
+import type { CustomPalette, FigureStyle, PaletteId } from '../types'
 
 export type Palette = {
   id: PaletteId
@@ -89,3 +89,30 @@ export const COLOR_RULES = [
   '发散色阶用于有明确中点的量（相关系数、偏差），中点应对齐 0。',
   '灰度印刷稿请检查色块在去色后是否仍可区分，并保留数值标注。',
 ]
+
+export function normalizeCustomPalette(raw: unknown): CustomPalette | undefined {
+  if(!raw||typeof raw!=='object')return undefined
+  const p=raw as Partial<CustomPalette>
+  if(typeof p.id!=='string'||!p.id||!Array.isArray(p.colors))return undefined
+  const colors=p.colors.filter((c):c is string=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)).slice(0,64)
+  if(colors.length<2)return undefined
+  return {id:p.id,name:typeof p.name==='string'&&p.name.trim()?p.name.trim().slice(0,80):'自定义配色',colors:[...colors]}
+}
+export function figureColors(style: Pick<FigureStyle,'paletteId'|'customPalette'>): string[] {
+  return normalizeCustomPalette(style.customPalette)?.colors??paletteById(style.paletteId).colors
+}
+export function useBuiltinPalette(style: FigureStyle,id: PaletteId): FigureStyle {
+  const next={...style,paletteId:id}
+  delete next.customPalette
+  return next
+}
+export function useCustomPalette(style: FigureStyle,palette: CustomPalette): FigureStyle {
+  const customPalette=normalizeCustomPalette(palette)
+  return customPalette?{...style,customPalette}:style
+}
+export const CONTINUOUS_PALETTES=[
+  {id:'YlGnBu',colors:paletteById('ylgnbu').colors},
+  {id:'Viridis',colors:paletteById('viridis').colors},
+  {id:'RdBu',colors:DIVERGING.RdBu},
+  {id:'PuOr',colors:DIVERGING.PuOr},
+] as const

@@ -6,7 +6,7 @@ import { advancedModel, isAdvancedChart, layoutAdvancedModel } from '../charts/a
 import { figureRenderSize } from '../charts/figureSizing'
 import { buildSurfacePayload } from '../charts/buildOption'
 import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
-import { paletteById } from '../theme/palettes'
+import { figureColors } from '../theme/palettes'
 import {
   HEATMAP_ROW_ORDER,
   HEATMAP_STAGE_ORDER,
@@ -731,7 +731,7 @@ function combinationPython(id: TemplateId, style: FigureStyle): string {
     'names = list(df.columns[1:])',
     'categories = df.iloc[:, 0].fillna("").astype(str)',
     'pos = np.arange(len(df))',
-    `palette = ${JSON.stringify(paletteById(style.paletteId).colors)}`,
+    `palette = ${JSON.stringify(figureColors(style))}`,
     `hidden = ${JSON.stringify(style.hiddenSeries ?? [])}`,
     `rename = ${JSON.stringify(style.seriesLabels ?? {})}`,
     `colors = ${JSON.stringify(style.seriesColors ?? {})}`,

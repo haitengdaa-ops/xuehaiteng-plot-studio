@@ -241,7 +241,7 @@ export function StudioPage() {
               </button>
             </div>
             <div className="side-scroll">
-              {tab === 'style' && <StylePanel style={studio.style} templateId={studio.templateId} onChange={changeStyle} />}
+              {tab === 'style' && <StylePanel style={studio.style} templateId={studio.templateId} onChange={changeStyle} palettes={studio.palettes} onAddPalette={studio.addPalette}/>}
               {tab === 'objects' && <><div className="object-tools object-history"><button type="button" className="inspector-btn" disabled={!history.past.length} onClick={undoObjects}><Undo2 size={14}/> 撤销标注</button><button type="button" className="inspector-btn" disabled={!history.future.length} onClick={redoObjects}><Redo2 size={14}/> 重做标注</button></div><AxisTitlesPanel titles={axisTitles} style={studio.style} selected={selectedObject} onSelect={setSelectedObject} onChange={changeStyle}/><CanvasObjectsPanel style={studio.style} selected={selectedObject} onSelect={setSelectedObject} onChange={changeStyle}/></>}
               {tab === 'export' && (
                 <div className="export-panel">

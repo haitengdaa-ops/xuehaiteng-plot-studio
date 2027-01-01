@@ -1,13 +1,13 @@
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { parseNumber } from '../engine/stats'
-import { paletteById } from '../theme/palettes'
+import { figureColors } from '../theme/palettes'
 import { scientificLayout, scientificSceneGeometry, scientificColorbar } from './plotlyLayout'
 export const SCIENTIFIC_PLOTLY_IDS = ["spectral-waterfall-3d","contour-observations","surface-observations"] as const
 type Id=typeof SCIENTIFIC_PLOTLY_IDS[number]
 export function isScientificPlotly(id:TemplateId):id is Id{return (SCIENTIFIC_PLOTLY_IDS as readonly string[]).includes(id)}
 export function scientificPayload(id:Id,sheet:Sheet,style:FigureStyle){
   const data:Record<string,unknown>[]=[]
-  const palette=paletteById(style.paletteId).colors
+  const palette=figureColors(style)
   const layout:Record<string,unknown>=scientificLayout(style,id!=='contour-observations',id!=='spectral-waterfall-3d',true)
   const axis=(text:string)=>({title:{text},showgrid:style.showGrid,zeroline:false})
   const color=(key:string,i:number)=>style.seriesColors?.[key]??palette[i%palette.length]

@@ -1157,3 +1157,17 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
 .object-properties .object-check { display:flex; align-items:center; gap:6px; }
 
 .axis-titles-panel{margin-bottom:10px}.axis-title-list{display:grid;gap:5px}.axis-title-list button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.axis-titles-panel textarea{width:100%;resize:vertical;padding:6px;background:var(--control);color:var(--ink);border:1px solid var(--line);border-radius:5px}
+
+.studio-palette-controls{display:grid;gap:9px;min-width:0}
+.studio-palette-current{display:grid;gap:6px;padding:7px;border:1px solid var(--wb-accent-edge,var(--line));border-radius:6px;color:var(--ink);font-size:11px}
+.studio-palette-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.studio-workbench .style-panel .studio-palette-choice{min-width:0;display:grid;gap:6px;padding:6px;text-align:left;min-height:48px;align-content:center}
+.studio-palette-name{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;white-space:nowrap}
+.studio-palette-strip{display:flex;height:14px;overflow:hidden;border-radius:3px;border:1px solid var(--line)}
+.studio-palette-strip>span{flex:1;min-width:0}
+.studio-palette-gradient{height:14px;border-radius:3px;border:1px solid var(--line)}
+.studio-palette-heading{color:var(--ink);font-size:12px;font-weight:600;padding-top:6px;border-top:1px solid var(--line)}
+.studio-palette-add,.studio-palette-override button{display:flex;align-items:center;justify-content:center;gap:5px}
+.studio-palette-form,.studio-palette-override{display:grid;gap:6px}
+.studio-palette-form textarea{width:100%;resize:vertical;background:var(--control);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:6px;font-family:var(--mono)}
+.studio-palette-form small[role="alert"]{color:#e07b68}

@@ -1,19 +1,21 @@
 import { useState } from 'react'
 import { Type, Grid2X2, BookOpen, Palette, List, Shapes, Ruler } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { PALETTES } from '../theme/palettes'
+import { PaletteControls } from './PaletteControls'
 import { clearFontDefault, loadFontDefault, saveFontDefault } from '../theme/fontDefault'
 import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFontSize } from '../theme/fonts'
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate, patchAxisTicks, resolveAxisTicks } from '../theme/presets'
 import { GraphicStyleControls } from './GraphicStylePopover'
 import { LegendLayoutControls } from './LegendLayoutControls'
 import { TitleLayoutControls } from './TitleLayoutControls'
-import type { FigureStyle, PaletteId, StylePresetId, TemplateId, TickMode, AxisSide } from '../types'
+import type { FigureStyle, CustomPalette, StylePresetId, TemplateId, TickMode, AxisSide } from '../types'
 
 type Props = {
   style: FigureStyle
   templateId: TemplateId
   onChange: (style: FigureStyle) => void
+  palettes?: CustomPalette[]
+  onAddPalette?: (palette:CustomPalette)=>void
 }
 
 const TICK_MODES: { id: TickMode; name: string }[] = [
@@ -22,7 +24,7 @@ const TICK_MODES: { id: TickMode; name: string }[] = [
   { id: 'none', name: '无' },
 ]
 
-export function StylePanel({ style, templateId, onChange }: Props) {
+export function StylePanel({ style, templateId, onChange, palettes=[], onAddPalette }: Props) {
   const auth = useAuth()
   const [fontStatus, setFontStatus] = useState('')
   const [hasFontDefault, setHasFontDefault] = useState(() => Boolean(auth.user && loadFontDefault(auth.user)))
@@ -35,6 +37,10 @@ export function StylePanel({ style, templateId, onChange }: Props) {
 
   return (
     <div className="style-panel">
+      <details className="style-section" open>
+        <summary><Palette size={14} aria-hidden="true"/> <span>科研配色</span></summary>
+        <div className="section-body"><PaletteControls style={style} templateId={templateId} palettes={palettes} onChange={onChange} onAddPalette={onAddPalette}/></div>
+      </details>
       <details className="style-section" open>
         <summary><Type size={14} aria-hidden="true"/> <span>字体设置</span></summary>
         <div className="section-body">
@@ -247,33 +253,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
         </div>
       </details>
 
-      <details className="style-section" open>
-        <summary><Palette size={14} aria-hidden="true"/> <span>配色与线宽</span></summary>
-        <div className="section-body">
-          <label>
-            配色方案
-            <select value={style.paletteId} onChange={(event) => set('paletteId', event.target.value as PaletteId)}>
-              {PALETTES.map((palette) => (
-                <option key={palette.id} value={palette.id}>
-                  {palette.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            连续色阶
-            <select
-              value={style.continuousColormap}
-              onChange={(event) => set('continuousColormap', event.target.value as FigureStyle['continuousColormap'])}
-            >
-              <option value="YlGnBu">YlGnBu</option>
-              <option value="Viridis">Viridis</option>
-              <option value="RdBu">RdBu</option>
-              <option value="PuOr">PuOr</option>
-            </select>
-          </label>
-        </div>
-      </details>
+
 
       <details className="style-section" open>
         <summary><List size={14} aria-hidden="true"/> <span>图例与标题</span></summary>

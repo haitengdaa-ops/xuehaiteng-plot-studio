@@ -1,7 +1,7 @@
 import type { EChartsOption } from 'echarts'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { boxStats, gaussianKde, mean, parseNumber, pearson, sampleStd } from '../engine/stats'
-import { paletteById } from '../theme/palettes'
+import { figureColors } from '../theme/palettes'
 import { legendOption, getLayoutViewport, correlationTriangleRects, cartesianLayout, setLayoutViewport } from './layout'
 
 export const ADVANCED_IDS = ["raincloud","joint-marginal","model-residual","inset-zoom","ridge-density","cluster-heatmap","taylor-diagram","forest-interval","bland-altman","ecdf","qq-normal","waterfall-change","dumbbell","slope-graph","lollipop","control-chart","rolling-mean","step-response","normalized-stack","scatter-matrix","ternary-scatter","pca-biplot","correlation-triangle","sobol-intervals","vector-scalar-field","broken-axis-bars"] as const
@@ -35,7 +35,7 @@ const hue = (t:number) => {
   return '#'+[Math.round(239-208*u),Math.round(246-156*u),Math.round(255-83*u)].map(v=>v.toString(16).padStart(2,'0')).join('')
 }
 export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model {
-  const colors=paletteById(style.paletteId).colors
+  const colors=figureColors(style)
   const traces:Trace[]=[]
   const panels:Panel[]=[{rect:[0.13,0.17,0.80,0.66],x:style.xlabel,y:style.ylabel}]
   const p=panels[0]

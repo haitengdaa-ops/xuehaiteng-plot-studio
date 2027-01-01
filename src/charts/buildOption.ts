@@ -9,12 +9,12 @@ import {
   parseNumber,
   pearson,
 } from '../engine/stats'
-import { DIVERGING, paletteById } from '../theme/palettes'
+import { DIVERGING, figureColors } from '../theme/palettes'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { cartesianLayout, legendOption, legendSlot, niceAxisMax, titleBand } from './layout'
 
 function colorsOf(style: FigureStyle): string[] {
-  return paletteById(style.paletteId).colors
+  return figureColors(style)
 }
 
 function axisCommon(style: FigureStyle) {
@@ -866,7 +866,7 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
   const x = sheet.columns.slice(1).map((name) => combined ? (parseNumber(name) ?? NaN) : Number(String(name).replace(/[^\d.]/g, '')) || 0)
   const y = sheet.rows.map((row) => parseNumber(row[0] ?? '') ?? (combined ? NaN : 0))
   const z = sheet.rows.map((row) => sheet.columns.slice(1).map((_, index) => parseNumber(row[index + 1] ?? '') ?? (combined ? null : 0)))
-  const colorscale = style.continuousColormap === 'YlGnBu' ? 'YlGnBu' : 'Viridis'
+  const colorscale = style.continuousColormap
   return {
     data: [
       {

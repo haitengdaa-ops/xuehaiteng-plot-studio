@@ -138,6 +138,7 @@ export type FigureStyle = {
   titleOrient?: 'horizontal' | 'vertical'
   preset: StylePresetId
   paletteId: PaletteId
+  customPalette?: CustomPalette
   title: string
   subtitle: string
   xlabel: string
