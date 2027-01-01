@@ -5,6 +5,7 @@ import { buildOption, buildSurfacePayload } from '../charts/buildOption'
 import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
 import { figureAspect, figureRenderSize, fitFigureWidth } from '../charts/figureSizing'
 import { scientificCamera } from '../charts/plotlyLayout'
+import { moveTextAnchor } from '../charts/titleLayout'
 import {
   buildCriticWeightOption,
   buildMcWinrateOption,
@@ -154,35 +155,102 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     if (formatSession) chart.dispatchAction({ type: 'hideTip' })
   }, [formatSession])
 
+  // Dispose only when changing renderer/template, not on a title edit.
   useEffect(() => {
-    if (isPlotlyTemplate(templateId)) {
-      chartRef.current?.dispose()
-      chartRef.current = null
-      const node = plotlyRef.current
-      if (!node) return
-      let disposed = false
-      let observer: ResizeObserver | undefined
-      void import('plotly.js-dist-min').then(async (module) => {
-        if (disposed) return
-        const Plotly = module.default
-        const payload = isScientificPlotly(templateId) ? scientificPayload(templateId,sheet,style) : buildSurfacePayload(sheet, style, templateId === 'surface-contour')
-        await Plotly.react(node, payload.data as never, payload.layout as never, {
-          responsive: true,
-          displaylogo: false,
-          modeBarButtonsToRemove: ['toImage'],
-        })
-        if (disposed) return
-        observer = new ResizeObserver(() => { if (!disposed && node.clientWidth && node.clientHeight) void Plotly.Plots.resize(node) })
-        observer.observe(node)
-      })
-      return () => {
-        disposed = true
-        observer?.disconnect()
-        void import('plotly.js-dist-min').then((module) => {
-          module.default.purge(node)
+    if (!isPlotlyTemplate(templateId)) return
+    const node=plotlyRef.current
+    if (!node) return
+    return () => { void import('plotly.js-dist-min').then(module=>module.default.purge(node)) }
+  },[templateId])
+
+  useEffect(() => {
+    if (!isPlotlyTemplate(templateId)) return
+    chartRef.current?.dispose()
+    chartRef.current=null
+    const node=plotlyRef.current
+    if(!node)return
+    let disposed=false
+    let observer:ResizeObserver|undefined
+    let detach=()=>{}
+    setChartHost((node.closest('.figure-frame') as HTMLDivElement|null)??node)
+    void import('plotly.js-dist-min').then(async module=>{
+      if(disposed)return
+      const Plotly=module.default
+      const payload=isScientificPlotly(templateId)?scientificPayload(templateId,sheet,style):buildSurfacePayload(sheet,style,templateId==='surface-contour')
+      await Plotly.react(node,payload.data as never,{...payload.layout,uirevision:templateId} as never,{responsive:true,displaylogo:false,modeBarButtonsToRemove:['toImage']})
+      if(disposed)return
+      observer=new ResizeObserver(()=>{if(!disposed&&node.clientWidth&&node.clientHeight)void Plotly.Plots.resize(node)})
+      observer.observe(node)
+      type Session={kind:'title'|'legend';pointerId:number;x:number;y:number;left:number;top:number;width:number;height:number;moved:boolean}
+      let drag:Session|null=null
+      let frame=0
+      const hit=(event:PointerEvent)=>{
+        for(const [kind,selector] of [['title','.gtitle'],['legend','.legend']] as const){
+          const element=node.querySelector(selector)
+          const rect=element?.getBoundingClientRect()
+          if(rect&&rect.width>0&&rect.height>0&&event.clientX>=rect.left-4&&event.clientX<=rect.right+4&&event.clientY>=rect.top-4&&event.clientY<=rect.bottom+4)return {kind,rect}
+        }
+        return null
+      }
+      const position=(event:PointerEvent,s:Session)=>{
+        const box=node.getBoundingClientRect()
+        return moveTextAnchor(s.left+(event.clientX-s.x)*100/Math.max(1,box.width),s.top+(event.clientY-s.y)*100/Math.max(1,box.height),s.width,s.height,box.width,box.height)
+      }
+      const stop=(event:PointerEvent)=>{event.preventDefault();event.stopImmediatePropagation()}
+      const move=(event:PointerEvent)=>{
+        if(!drag||event.pointerId!==drag.pointerId)return
+        stop(event)
+        if(!drag.moved&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<=4)return
+        drag.moved=true
+        node.style.cursor='grabbing'
+        const pos=position(event,drag),kind=drag.kind
+        cancelAnimationFrame(frame)
+        frame=requestAnimationFrame(()=>{
+          if(disposed||!drag)return
+          void Plotly.relayout(node,{[kind+'.xref']:'container',[kind+'.yref']:'container',[kind+'.x']:pos.leftPct/100,[kind+'.y']:1-pos.topPct/100,[kind+'.xanchor']:'left',[kind+'.yanchor']:'top'} as never)
         })
       }
-    }
+      const clear=()=>{
+        cancelAnimationFrame(frame);frame=0;node.style.cursor=''
+        window.removeEventListener('pointermove',move,true)
+        window.removeEventListener('pointerup',up,true)
+        window.removeEventListener('pointercancel',cancel,true)
+      }
+      const up=(event:PointerEvent)=>{
+        if(!drag||event.pointerId!==drag.pointerId)return
+        stop(event);const s=drag;drag=null;clear()
+        if(!changeRef.current)return
+        if(s.moved){
+          const pos=position(event,s)
+          changeRef.current({...styleRef.current,[s.kind==='title'?'titlePosition':'legendDrag']:pos})
+        }else setFormatSession({templateId,kind:'text',target:s.kind,anchor:{x:event.clientX,y:event.clientY}})
+      }
+      const cancel=(event:PointerEvent)=>{
+        if(!drag||event.pointerId!==drag.pointerId)return
+        const kind=drag.kind;drag=null;clear()
+        void Plotly.relayout(node,{[kind]:(payload.layout as Record<string,unknown>)[kind]} as never)
+      }
+      const down=(event:PointerEvent)=>{
+        if(!changeRef.current||event.button!==0)return
+        const found=hit(event)
+        if(!found)return
+        stop(event)
+        const box=node.getBoundingClientRect()
+        drag={kind:found.kind,pointerId:event.pointerId,x:event.clientX,y:event.clientY,left:100*(found.rect.left-box.left)/Math.max(1,box.width),top:100*(found.rect.top-box.top)/Math.max(1,box.height),width:found.rect.width,height:found.rect.height,moved:false}
+        window.addEventListener('pointermove',move,true)
+        window.addEventListener('pointerup',up,true)
+        window.addEventListener('pointercancel',cancel,true)
+      }
+      const hover=(event:PointerEvent)=>{if(!drag&&changeRef.current)node.style.cursor=hit(event)?'grab':''}
+      node.addEventListener('pointerdown',down,true)
+      node.addEventListener('pointermove',hover)
+      detach=()=>{drag=null;clear();node.removeEventListener('pointerdown',down,true);node.removeEventListener('pointermove',hover)}
+    })
+    return ()=>{disposed=true;observer?.disconnect();detach()}
+  },[templateId,sheet,style])
+
+  useEffect(() => {
+    if (isPlotlyTemplate(templateId)) return
 
     const node = hostRef.current
     if (!node) return
@@ -343,8 +411,9 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       node.style.cursor = 'grabbing'
       const width = Math.max(chart.getWidth(), 1)
       const height = Math.max(chart.getHeight(), 1)
-      const leftPct = clampPct(drag.originLeft + (dx / width) * 100)
-      const topPct = clampPct(drag.originTop + (dy / height) * 100)
+      const bounded=moveTextAnchor(drag.originLeft+(dx/width)*100,drag.originTop+(dy/height)*100,drag.width,drag.height,width,height)
+      const leftPct=drag.kind==='title'?bounded.leftPct:clampPct(drag.originLeft+(dx/width)*100)
+      const topPct=drag.kind==='title'?bounded.topPct:clampPct(drag.originTop+(dy/height)*100)
       if (dragFrame) cancelAnimationFrame(dragFrame)
       dragFrame = requestAnimationFrame(() => applyDrag(leftPct, topPct))
     }
@@ -367,8 +436,9 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       }, 80)
       const width = Math.max(chart.getWidth(), 1)
       const height = Math.max(chart.getHeight(), 1)
-      const leftPct = clampPct(session.originLeft + ((event.clientX - session.startX) / width) * 100)
-      const topPct = clampPct(session.originTop + ((event.clientY - session.startY) / height) * 100)
+      const bounded=moveTextAnchor(session.originLeft+(event.clientX-session.startX)/width*100,session.originTop+(event.clientY-session.startY)/height*100,session.width,session.height,width,height)
+      const leftPct=session.kind==='title'?bounded.leftPct:clampPct(session.originLeft+(event.clientX-session.startX)/width*100)
+      const topPct=session.kind==='title'?bounded.topPct:clampPct(session.originTop+(event.clientY-session.startY)/height*100)
       const next = { ...styleRef.current }
       if (session.kind === 'legend') next.legendDrag = { leftPct, topPct }
       else next.titlePosition = { leftPct, topPct }
@@ -575,8 +645,10 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     const next = clearElementStyle(style, activeTarget)
     if (activeTarget === 'title') {
       next.title = defaults.title
+      next.subtitle = defaults.subtitle
       next.showTitle = true
       delete next.titlePosition
+      delete next.titleOrient
     }
     if (activeTarget === 'legend') {
       delete next.legendDrag
@@ -631,7 +703,8 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     setFormatSession(null)
   }
 
-  const seriesItems = visibleSeriesKeys(option(), style).map((key) => ({
+  const seriesKeys=isScientificPlotly(templateId)?[...new Set(scientificPayload(templateId,sheet,{...style,seriesLabels:{}}).data.flatMap(trace=>typeof trace.name==='string'?[trace.name]:[]))]:isPlotlyTemplate(templateId)?[]:visibleSeriesKeys(option(),style)
+  const seriesItems = seriesKeys.map((key) => ({
     key,
     label: style.seriesLabels?.[key] || key,
   }))

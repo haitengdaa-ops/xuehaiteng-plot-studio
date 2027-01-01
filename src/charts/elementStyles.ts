@@ -1,5 +1,6 @@
 import type { EChartsOption } from 'echarts'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle } from '../types'
+import { titleAnchor, titleContent, titleLines } from './titleLayout'
 
 export const TEXT_TARGET_LABEL: Record<ChartTextTarget, string> = {
   title: '图标题',
@@ -134,37 +135,17 @@ function decorateSeries(series: unknown, style: FigureStyle): unknown {
 
 export function applyElementStyles(option: EChartsOption, style: FigureStyle): EChartsOption {
   const titlePaint = textPaint(style, 'title', style.titleSize)
-  const titleText = targetText(style, 'title', style.title)
-  const rawTitle = option.title
-    ? {
-        ...(Array.isArray(option.title) ? option.title[0] : option.title),
-        triggerEvent: true,
-        text: elementStyle(style, 'title').text !== undefined
-          ? titleText
-          : (titleText || (Array.isArray(option.title) ? option.title[0]?.text : option.title.text)),
-        textStyle: {
-          ...((Array.isArray(option.title) ? option.title[0]?.textStyle : option.title.textStyle) ?? {}),
-          ...titlePaint,
-        },
-      }
-    : titleText
-      ? { text: titleText, left: 'center', top: 6, triggerEvent: true, textStyle: titlePaint }
-      : option.title
-  const positionedTitle = rawTitle && style.titlePosition
-    ? {
-        ...(Array.isArray(rawTitle) ? rawTitle[0] : rawTitle),
-        left: `${style.titlePosition.leftPct}%`,
-        top: `${style.titlePosition.topPct}%`,
-        right: undefined,
-        bottom: undefined,
-        textAlign: 'left' as const,
-      }
-    : rawTitle
-  const resolvedTitle = positionedTitle && typeof positionedTitle === 'object' && !Array.isArray(positionedTitle)
-    ? positionedTitle as AxisLike
-    : null
-  const titleVisible = style.showTitle !== false && Boolean(titleText || resolvedTitle?.text || resolvedTitle?.subtext)
-  const title = titleVisible ? positionedTitle : { show: false }
+  const baseTitle=Array.isArray(option.title)?option.title[0]:option.title
+  const main=titleContent(style)
+  const subtitle=style.subtitle || baseTitle?.subtext || ''
+  const anchor=titleAnchor(style)
+  const titleVisible=style.showTitle!==false && Boolean(main||subtitle)
+  const title=titleVisible ? {
+    ...baseTitle, show:true, triggerEvent:true, padding:0,
+    text:titleLines(main,style), subtext:titleLines(subtitle,style),
+    textStyle:{fontFamily:style.fontFamily,fontSize:style.titleSize,color:'#1A1A1A',...baseTitle?.textStyle,...titlePaint},
+    ...(anchor?{left:`${anchor.leftPct}%`,top:`${anchor.topPct}%`,right:undefined,bottom:undefined,textAlign:'left' as const}:{left:'center',top:6,textAlign:'center' as const}),
+  } : {show:false}
 
   const xAxes = asList(option.xAxis).map((axis, index) => decorateAxis(axis, style, index === 0 ? 'xAxisName' : null, 'xAxisTicks'))
   const yAxes = asList(option.yAxis).map((axis, index) => decorateAxis(axis, style, index === 0 ? 'yAxisName' : null, 'yAxisTicks'))

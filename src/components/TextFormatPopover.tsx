@@ -6,6 +6,7 @@ import {
   elementStyle,
 } from '../charts/elementStyles'
 import { LegendLayoutControls } from './LegendLayoutControls'
+import { TitleLayoutControls } from './TitleLayoutControls'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle } from '../types'
 
 type Props = {
@@ -141,6 +142,8 @@ export function TextFormatPopover({
           />
         </label>
       )}
+
+      {target === 'title' && onStyleChange && <TitleLayoutControls style={style} onChange={onStyleChange} compact />}
 
       {target === 'legend' && seriesItems.length > 0 && (
         <div className="text-format-series" data-testid="legend-series-editors">

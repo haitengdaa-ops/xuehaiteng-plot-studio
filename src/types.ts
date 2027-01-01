@@ -124,6 +124,7 @@ export type FigureStyle = {
   elementStyles?: Partial<Record<ChartTextTarget, ElementTextStyle>>
   legendDrag?: ChartAnchor
   titlePosition?: ChartAnchor
+  titleOrient?: 'horizontal' | 'vertical'
   preset: StylePresetId
   paletteId: PaletteId
   title: string

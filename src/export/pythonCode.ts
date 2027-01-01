@@ -13,6 +13,7 @@ import {
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import { isPaperTemplate, templateById } from '../data/templates'
 import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
+import { titleAnchor, titleContent, titleLines } from '../charts/titleLayout'
 import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport } from '../charts/layout'
 import { matplotlibFontSetup } from '../theme/fonts'
 import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle, allAxisTicks } from '../theme/presets'
@@ -184,16 +185,17 @@ function marginCode(style: FigureStyle, legendItems = 3, rightAxis = false): str
   return `fig.subplots_adjust(left=${left}, right=${right}, top=${top}, bottom=${bottom})`
 }
 
+// Position the title in figure coordinates, matching the stored paper anchor.
+function figureTitleCode(style: FigureStyle, fallbackSubtitle=''): string {
+  if(style.showTitle===false)return ''
+  const text=titleLines(titleContent(style),style), subtitle=titleLines(style.subtitle||fallbackSubtitle,style)
+  if(!text&&!subtitle)return ''
+  const anchor=titleAnchor(style)
+  const x=anchor?anchor.leftPct/100:.5, y=anchor?1-anchor.topPct/100:.99
+  return `fig.text(${x}, ${y}, ${JSON.stringify(text+(subtitle?'\n'+subtitle:''))}, ha=${JSON.stringify(anchor?'left':'center')}, va="top", ${textProps(style,'title',style.titleSize)})`
+}
 function placementCode(style: FigureStyle, axis = 'ax'): string {
-  const lines: string[] = []
-  if (style.titlePosition) {
-    const x = (style.titlePosition.leftPct / 100).toFixed(3)
-    const y = (1 - style.titlePosition.topPct / 100).toFixed(3)
-    lines.push(`${axis}.title.set_transform(fig.transFigure)`)
-    lines.push(`${axis}.title.set_ha("left")`)
-    lines.push(`${axis}.title.set_va("top")`)
-    lines.push(`${axis}.title.set_position((${x}, ${y}))`)
-  }
+  const lines: string[] = [`${axis}.set_title("")`,figureTitleCode(style)]
   if (style.showLegend) {
     const orient = resolvedLegendOrient(style)
     const metrics = legendItemMetrics(style)
@@ -248,7 +250,7 @@ function placementCode(style: FigureStyle, axis = 'ax'): string {
 
 function elementStyleCode(style: FigureStyle, templateId: TemplateId, axes: string[] = ['ax']): string {
   const axis = axes[0] ?? 'ax'
-  const title = style.showTitle === false ? '' : targetText(style, 'title', style.title)
+  const title = style.showTitle === false ? '' : titleLines(titleContent(style),style)
   const xlabel = style.showXAxisName === false ? '' : targetText(style, 'xAxisName', style.xlabel)
   const ylabel = style.showYAxisName === false ? '' : targetText(style, 'yAxisName', style.ylabel)
   const xTicks = elementStyle(style, 'xAxisTicks')
@@ -608,7 +610,7 @@ for t in model["traces"]:
         else:
             artist = ax.scatter(pts[:,0], pts[:,1], color=t["color"], alpha=alpha, s=(cfg["symbolSize"]*t.get("size",1))**2, marker="D" if t.get("symbol")=="diamond" else "o", zorder=5)
     if t.get("legend",True): handles.append(artist); labels.append(name)
-if cfg["showTitle"]: fig.suptitle(cfg["title"] + ("\\n"+(model.get("note") or cfg["subtitle"]) if model.get("note") or cfg["subtitle"] else ""))
+${figureTitleCode(style, model.note??"")}
 if cfg["showLegend"] and handles: fig.legend(handles, labels, loc="lower center", ncol=min(4,len(handles)), frameon=False)
 fig.savefig("${id}.png", dpi=300, bbox_inches="tight")
 fig.savefig("${id}.svg", bbox_inches="tight")

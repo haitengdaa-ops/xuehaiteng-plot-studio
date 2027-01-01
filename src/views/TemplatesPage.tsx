@@ -19,7 +19,7 @@ export function TemplatesPage() {
       <div className="section-head">
         <div>
           <h1>模板中心</h1>
-          <p>{TEMPLATES.length} 个可交互模板，载入后即可改数、重绘与导出。</p>
+          <p>{TEMPLATES.length} 个可交互模板，载入后可拖动、编辑图标题，切换横排/竖排并导出。</p>
         </div>
       </div>
       <div className="chips">

@@ -302,6 +302,7 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
     lineWidth: clampNumber(style.lineWidth, 1, 6, 2.2),
     legendDrag: normalizeAnchor(style.legendDrag),
     titlePosition: normalizeAnchor(style.titlePosition),
+    titleOrient: style.titleOrient === 'vertical' ? 'vertical' : 'horizontal',
     legendOrient: style.legendOrient === 'vertical' || style.legendOrient === 'horizontal' ? style.legendOrient : undefined,
     legendItemGap: clampNumber(style.legendItemGap, 4, 40, 14),
     legendItemSize: clampNumber(style.legendItemSize, 8, 24, 12),

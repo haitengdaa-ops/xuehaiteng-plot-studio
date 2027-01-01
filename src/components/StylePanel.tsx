@@ -7,6 +7,7 @@ import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFon
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate, patchAxisTicks, resolveAxisTicks } from '../theme/presets'
 import { GraphicStyleControls } from './GraphicStylePopover'
 import { LegendLayoutControls } from './LegendLayoutControls'
+import { TitleLayoutControls } from './TitleLayoutControls'
 import type { FigureStyle, PaletteId, StylePresetId, TemplateId, TickMode, AxisSide } from '../types'
 
 type Props = {
@@ -277,17 +278,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
       <details className="style-section" open>
         <summary><List size={14} aria-hidden="true"/> <span>图例与标题</span></summary>
         <div className="section-body">
-          <label>
-            主标题
-            <input
-              value={style.title}
-              onChange={(event) => onChange({ ...style, title: event.target.value, showTitle: true })}
-            />
-          </label>
-          <label>
-            副标题
-            <input value={style.subtitle} onChange={(event) => set('subtitle', event.target.value)} />
-          </label>
+          <TitleLayoutControls style={style} onChange={onChange} />
           <label>
             X 轴标签
             <input

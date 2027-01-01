@@ -130,3 +130,23 @@ for(const template of TEMPLATES){
  }
 }
 console.log('Workbench fit checks passed for every template and four viewport sizes')
+
+import { applyElementStyles } from '../src/charts/elementStyles'
+import { editTitle, titleLines, moveTextAnchor } from '../src/charts/titleLayout'
+import { isPlotlyTemplate } from '../src/theme/presets'
+import { isScientificPlotly } from '../src/charts/scientificPlotly'
+for(const template of TEMPLATES){
+ const id=template.id,sheet=defaultSheet(id),style={...editTitle(defaultStyle(id),'科研图'),titleOrient:'vertical' as const,titlePosition:{leftPct:12,topPct:18}}
+ assert.equal(titleLines(style.title,style),'科\n研\n图')
+ if(isPlotlyTemplate(id)){
+  const payload=isScientificPlotly(id)?scientificPayload(id,sheet,style):buildSurfacePayload(sheet,style,id==='surface-contour')
+  const title=payload.layout.title as {text:string;x:number;y:number}
+  assert.ok(title.text.includes('科<br>研<br>图'),id);assert.equal(title.x,.12);assert.ok(Math.abs(title.y-.82)<1e-12)
+ }else{
+  const option=applyElementStyles({title:{text:'old'}},style)
+  const title=option.title as {text:string;left:string;top:string}
+  assert.equal(title.text,'科\n研\n图',id);assert.equal(title.left,'12%');assert.equal(title.top,'18%')
+ }
+}
+assert.deepEqual(moveTextAnchor(98,98,100,200,500,500),{leftPct:78,topPct:58})
+console.log('Shared title orientation and position checks across all 50 templates passed')

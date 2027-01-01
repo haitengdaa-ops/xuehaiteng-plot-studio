@@ -1,6 +1,7 @@
 import type { FigureStyle } from '../types'
 import { resolveAxisTicks } from '../theme/presets'
 import { targetFontSize } from './elementStyles'
+import { titleOrient } from './titleLayout'
 
 export type LegendSlot = 'top' | 'bottom' | 'right' | 'inside' | 'none'
 
@@ -60,13 +61,14 @@ function titleText(style: FigureStyle): string {
 export function titleOccupiesTopMargin(style: FigureStyle): boolean {
   if (style.showTitle === false) return false
   if (!titleText(style) && !style.subtitle) return false
-  if (!style.titlePosition) return true
+  if (!style.titlePosition) return titleOrient(style) !== 'vertical'
   return style.titlePosition.topPct < 15
 }
 
 export function titleBand(style: FigureStyle): number {
   if (!titleOccupiesTopMargin(style)) return 22
   const titleSize = targetFontSize(style, 'title', style.titleSize)
+  if (titleOrient(style) === 'vertical') return 22
   let band = 6 + titleSize + 18
   if (style.subtitle) band += style.fontSize + 8
   return Math.min(Math.max(band, 48), style.subtitle ? 74 : 56)
@@ -133,7 +135,8 @@ function layoutForSlot(style: FigureStyle, slot: LegendSlot, options?: LayoutOpt
   const fontPad = Math.max(0, Math.max(style.fontSize, targetFontSize(style, 'yAxisTicks', style.fontSize), targetFontSize(style, 'yAxisName', style.fontSize)) - 9)
   const yFormat = style.elementStyles?.yAxisTicks?.numberFormat
   const formatPad = yFormat === 'scientific' || yFormat === 'thousands' || yFormat === 'percent' ? 22 : 0
-  let left = 14 + (options?.extraLeft ?? 0) + outPad('left')
+  const verticalTitlePad=style.showTitle!==false && titleOrient(style)==='vertical' && !style.titlePosition ? targetFontSize(style,'title',style.titleSize)+10 : 0
+  let left = 14 + (options?.extraLeft ?? 0) + outPad('left') + verticalTitlePad
   if (showYTicks) left += 30 + fontPad * 2 + formatPad
   if (hasYName) left += 20 + fontPad
   if (showYTicks) left = Math.max(left, 44 + formatPad)
