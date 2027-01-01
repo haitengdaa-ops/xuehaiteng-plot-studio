@@ -9,7 +9,7 @@ import {
   buildPaperHeatmapOption,
   buildStageDecayOption,
 } from '../charts/paperOptions'
-import { applyCartesianAxes } from '../charts/axes'
+import { applyCartesianAxes, syncMirroredAxes } from '../charts/axes'
 import { dragTargetAt, hitChartText, isGraphicNode, legendRect, targetFromChartEvent, titleRect } from '../charts/chartHit'
 import { applyGraphicStyles } from '../charts/graphicStyles'
 import { applySeriesPresentation, resolveSeriesKey, visibleSeriesKeys } from '../charts/seriesPresentation'
@@ -188,6 +188,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     const initialSize = { width: chart.getWidth(), height: chart.getHeight() }
     setLayoutSize(initialSize)
     chart.setOption({ ...option(initialSize), animation: false }, true)
+      syncMirroredAxes(chart)
     if (formatSession) chart.dispatchAction({ type: 'hideTip' })
     const canvas = node.querySelector('canvas')
     if (canvas) canvas.style.touchAction = 'none'
@@ -445,6 +446,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       const nextSize = { width: chart.getWidth(), height: chart.getHeight() }
       setLayoutSize(nextSize)
       chart.setOption({ ...option(nextSize), animation: false }, true)
+      syncMirroredAxes(chart)
       syncLegendHit()
     })
     observer.observe(node)
@@ -493,6 +495,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       document.body.appendChild(node)
       const chart = echarts.init(node, undefined, { renderer: 'canvas' })
       chart.setOption({ ...option({ width: cssW, height: exportH }), animation: false }, true)
+      syncMirroredAxes(chart)
       const url = chart.getDataURL({
         type: 'png',
         pixelRatio: targetW / cssW,
@@ -520,6 +523,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
       document.body.appendChild(node)
       const chart = echarts.init(node, undefined, { renderer: 'svg' })
       chart.setOption({ ...option({ width: cssW, height: cssH }), animation: false }, true)
+      syncMirroredAxes(chart)
       const svg = node.querySelector('svg')
       const markup = svg ? new XMLSerializer().serializeToString(svg) : ''
       chart.dispose()

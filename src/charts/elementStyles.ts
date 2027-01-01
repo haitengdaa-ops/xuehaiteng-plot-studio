@@ -99,7 +99,7 @@ function decorateAxis(
     : !nameTarget || fallbackName === ''
       ? fallbackName
       : targetText(style, nameTarget, fallbackName)
-  const ticksHidden = tickTarget === 'xAxisTicks' ? style.showXTicks === false : style.showYTicks === false
+  const ticksHidden = tickTarget === 'xAxisTicks' ? axis.position !== 'top' && style.showXTicks === false : axis.position !== 'right' && style.showYTicks === false
   if (ticksHidden) (axisLabel as AxisLike).show = false
   const axisTick = { ...((axis.axisTick as object) ?? {}) } as AxisLike
   if (ticksHidden) axisTick.show = false

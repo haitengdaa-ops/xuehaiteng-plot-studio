@@ -13,7 +13,7 @@ import { isPaperTemplate, templateById } from '../data/templates'
 import { elementStyle, targetFontSize, targetText } from '../charts/elementStyles'
 import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport, correlationTriangleRects } from '../charts/layout'
 import { matplotlibFontSetup } from '../theme/fonts'
-import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle } from '../theme/presets'
+import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle, allAxisTicks } from '../theme/presets'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 
 export type PythonExportContext = {
@@ -28,6 +28,47 @@ function header(style: FigureStyle): string {
 # -*- coding: utf-8 -*-
 """薛海腾绘图室导出的 Matplotlib / SciencePlots 复现代码。"""
 import matplotlib.pyplot as plt
+# Per-edge marks: opposing Matplotlib sides share a locator.
+# Use the union of minor locations and display each side's own subset.
+import numpy as _np
+from matplotlib.lines import TICKUP, TICKDOWN, TICKLEFT, TICKRIGHT
+from matplotlib.ticker import FixedLocator, NullLocator
+from matplotlib.category import StrCategoryLocator
+
+def _edge_ticks(ax, cfg, spines, linewidth, sides=("bottom","top","left","right"), hide_x=False, hide_y=False, category_x=False, category_y=False):
+    marks = {"bottom": (TICKUP,TICKDOWN), "top": (TICKDOWN,TICKUP), "left": (TICKRIGHT,TICKLEFT), "right": (TICKLEFT,TICKRIGHT)}
+    for side in ("bottom","top","left","right"):
+        ax.spines[side].set_visible(bool(spines[side] and side in sides))
+        ax.spines[side].set_linewidth(linewidth)
+    for axis, pair, hidden, categorical in ((ax.xaxis,("bottom","top"),hide_x,category_x),(ax.yaxis,("left","right"),hide_y,category_y)):
+        active = {side: bool(spines[side] and side in sides and not hidden) for side in pair}
+        major = _np.asarray(axis.get_majorticklocs(),dtype=float)
+        positions = {}
+        for side in pair:
+            mode = cfg[side]["minor"]
+            if not active[side] or mode == "none" or categorical or isinstance(axis.get_major_locator(),StrCategoryLocator):
+                positions[side] = _np.array([])
+                continue
+            n = cfg[side]["split"]
+            values=[]
+            for a,b in zip(major[:-1],major[1:]):
+                if _np.isfinite(a) and _np.isfinite(b) and b>a:
+                    values.extend(a+(b-a)*_np.arange(1,n)/n)
+            positions[side]=_np.unique(values)
+        # A twin axes' invisible shared x-axis must not reset the primary locator.
+        if not any(side in sides for side in pair):
+            continue
+        union=_np.unique(_np.concatenate([positions[side] for side in pair]))
+        axis.set_minor_locator(FixedLocator(union) if len(union) else NullLocator())
+        for which, locs, ticks, size in (("major",axis.get_majorticklocs(),axis.get_major_ticks(),4),("minor",axis.get_minorticklocs(),axis.get_minor_ticks(),2.4)):
+            for value,tick in zip(locs,ticks):
+                for i,side in enumerate(pair):
+                    line=tick.tick1line if i==0 else tick.tick2line
+                    mode=cfg[side][which]
+                    visible=active[side] and mode!="none" and (which=="major" or _np.any(_np.isclose(positions[side],value,rtol=1e-9,atol=1e-12)))
+                    line.set_visible(bool(visible))
+                    line.set_marker(marks[side][0 if mode=="in" else 1])
+                    line.set_markersize(size)
 
 plt.rcParams.update({
     "axes.linewidth": ${style.axisLineWidth},
@@ -42,17 +83,13 @@ ${matplotlibFontSetup(style)}
 }
 
 function axisFrameCode(style: FigureStyle, axes: string[] = ['ax']): string {
-  const majorDirection = style.majorTick === 'none' ? 'in' : style.majorTick
-  const majorLength = style.majorTick === 'none' ? 0 : 4
-  const lines = axes.flatMap((axis) => [
-    `for side, visible in {"top": ${style.spines.top ? 'True' : 'False'}, "bottom": ${style.spines.bottom ? 'True' : 'False'}, "left": ${style.spines.left ? 'True' : 'False'}, "right": ${style.spines.right ? 'True' : 'False'}}.items():`,
-    `    ${axis}.spines[side].set_visible(visible)`,
-    `    ${axis}.spines[side].set_linewidth(${style.axisLineWidth})`,
-    `${axis}.tick_params(which="major", direction=${JSON.stringify(majorDirection)}, length=${majorLength}, top=${style.spines.top ? 'True' : 'False'}, bottom=${style.spines.bottom ? 'True' : 'False'}, left=${style.spines.left ? 'True' : 'False'}, right=${style.spines.right ? 'True' : 'False'})`,
-    style.minorTick === 'none'
-      ? `${axis}.minorticks_off()`
-      : `${axis}.minorticks_on()\n${axis}.tick_params(which="minor", direction=${JSON.stringify(style.minorTick)}, length=2.4)`,
-  ])
+  const config=JSON.stringify(JSON.stringify(allAxisTicks(style)))
+  const spines=JSON.stringify(JSON.stringify(style.spines))
+  const lines=['import json']
+  axes.forEach((axis,i)=>{
+    const sides=axes.length===1?'("bottom","top","left","right")':i===0?'("bottom","top","left")':'("right",)'
+    lines.push(`_edge_ticks(${axis}, json.loads(${config}), json.loads(${spines}), ${style.axisLineWidth}, sides=${sides})`)
+  })
   return lines.join('\n')
 }
 
@@ -528,7 +565,7 @@ function advancedPython(id: Parameters<typeof advancedModel>[0], sheet: Sheet, s
   const settings = { title: style.title, subtitle: style.subtitle, width: style.widthCm/2.54, height: style.heightCm/2.54,
     opacity: style.seriesOpacity/100, lineWidth: style.lineWidth, symbolSize: style.symbolSize, showGrid: style.showGrid, showLegend: style.showLegend,
     showTitle: style.showTitle !== false, showXTicks: style.showXTicks !== false, showYTicks: style.showYTicks !== false,
-    showXName: style.showXAxisName !== false, showYName: style.showYAxisName !== false, names: style.seriesLabels ?? {}, spines: style.spines, fontSize: style.fontSize }
+    showXName: style.showXAxisName !== false, showYName: style.showYAxisName !== false, names: style.seriesLabels ?? {}, spines: style.spines, axisTicks: allAxisTicks(style), axisLineWidth: style.axisLineWidth, fontSize: style.fontSize }
   return `${header(style)}
 # Exact transformed geometry of the current data snapshot (no external data required).
 import json
@@ -552,7 +589,7 @@ for panel in model["panels"]:
     if panel.get("hideX") or not cfg["showXTicks"]: ax.tick_params(axis="x", labelbottom=False, bottom=False)
     if panel.get("hideY") or not cfg["showYTicks"]: ax.tick_params(axis="y", labelleft=False, left=False)
     ax.tick_params(labelsize=cfg["fontSize"])
-    for side, visible in cfg["spines"].items(): ax.spines[side].set_visible(visible)
+    _edge_ticks(ax,cfg["axisTicks"],cfg["spines"],cfg["axisLineWidth"],hide_x=panel.get("hideX",False),hide_y=panel.get("hideY",False),category_x="xticks" in panel,category_y="yticks" in panel)
     ax.grid(cfg["showGrid"], linestyle=":", alpha=0.3) if cfg["showGrid"] else ax.grid(False)
 handles, labels = [], []
 for t in model["traces"]:

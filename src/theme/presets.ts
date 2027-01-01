@@ -1,5 +1,5 @@
 import { PRESET_FONTS, titleSizeOf } from './fonts'
-import type { AxisSpines, FigureStyle, StylePresetId, TemplateId, TickMode } from '../types'
+import type { AxisSide, AxisTickStyle, AxisSpines, FigureStyle, StylePresetId, TemplateId, TickMode } from '../types'
 
 const L_SPINES: AxisSpines = { top: false, bottom: true, left: true, right: false }
 const BOX_SPINES: AxisSpines = { top: true, bottom: true, left: true, right: true }
@@ -255,6 +255,25 @@ export function defaultStyle(templateId: TemplateId): FigureStyle {
   return { ...style, ...titles[templateId] }
 }
 
+export function resolveAxisTicks(style: FigureStyle, side: AxisSide): AxisTickStyle {
+  const own = style.axisTicks?.[side]
+  const mode = (value: unknown, fallback: TickMode): TickMode =>
+    value === 'in' || value === 'out' || value === 'none' ? value : fallback
+  const split = own?.split ?? style.minorTickSplit
+  return {
+    major: mode(own?.major, mode(style.majorTick, style.tickDirection === 'out' ? 'out' : 'in')),
+    minor: mode(own?.minor, mode(style.minorTick, 'none')),
+    split: split === 2 || split === 5 ? split : 4,
+  }
+}
+export function patchAxisTicks(style: FigureStyle, side: AxisSide, patch: Partial<AxisTickStyle>): FigureStyle {
+  return { ...style, axisTicks: { ...style.axisTicks, [side]: { ...resolveAxisTicks(style, side), ...patch } } }
+}
+export function allAxisTicks(style: FigureStyle): Record<AxisSide, AxisTickStyle> {
+  return { top: resolveAxisTicks(style,'top'), bottom: resolveAxisTicks(style,'bottom'),
+    left: resolveAxisTicks(style,'left'), right: resolveAxisTicks(style,'right') }
+}
+
 export function normalizeStyle(style: FigureStyle): FigureStyle {
   const preset = STYLE_PRESETS[style.preset] ?? STYLE_PRESETS.nature
   const majorTick: TickMode = style.majorTick ?? (style.tickDirection === 'out' ? 'out' : 'in')
@@ -265,6 +284,7 @@ export function normalizeStyle(style: FigureStyle): FigureStyle {
     majorTick,
     minorTick,
     minorTickSplit: split,
+    axisTicks: allAxisTicks(style),
     tickDirection: majorTick === 'out' ? 'out' : 'in',
     axisLineWidth: Number.isFinite(style.axisLineWidth) ? style.axisLineWidth : preset.axisLineWidth,
     spines: {
@@ -329,6 +349,7 @@ export function applyPreset(style: FigureStyle, preset: StylePresetId): FigureSt
     lineWidth: spec.lineWidth,
     tickDirection: spec.tickDirection,
     majorTick: spec.tickDirection,
+    axisTicks: undefined,
     spines: { ...spec.spines },
     axisLineWidth: spec.axisLineWidth,
   })

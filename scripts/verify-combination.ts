@@ -73,3 +73,23 @@ for (const [width,height] of [[720,600],[1120,933],[264,220],[360,300],[1600,600
 }
 setLayoutViewport(1120,640)
 console.log('Compact correlation matrix layout checks passed')
+
+import { patchAxisTicks, resolveAxisTicks } from '../src/theme/presets'
+import { syncMirroredAxes } from '../src/charts/axes'
+let independent={...defaultStyle('multi-line-ci'),spines:{top:true,bottom:true,left:true,right:true}}
+const before=resolveAxisTicks(independent,'top')
+independent=patchAxisTicks(independent,'bottom',{major:'out',minor:'in',split:2}) as typeof independent
+independent=patchAxisTicks(independent,'right',{major:'none',minor:'out',split:5}) as typeof independent
+assert.deepEqual(resolveAxisTicks(independent,'top'),before)
+assert.deepEqual(resolveAxisTicks(independent,'left'),before)
+const separate=applyCartesianAxes(buildOption('multi-line-ci',defaultSheet('multi-line-ci'),independent),independent)
+const xa=separate.xAxis as unknown as {position:string;axisTick:{inside:boolean;show:boolean};minorTick?:{length:number;splitNumber:number}}[]
+const ya=separate.yAxis as unknown as typeof xa
+assert.equal(xa[0].axisTick.inside,false);assert.equal(xa[1].axisTick.inside,true)
+assert.equal(ya[0].axisTick.show,true);assert.equal(ya[1].axisTick.show,false)
+assert.equal(ya[1].minorTick?.splitNumber,5)
+const mockUpdates:unknown[]=[]
+syncMirroredAxes({getOption:()=>separate,getModel:()=>({getComponent:()=>({axis:{scale:{getExtent:()=>[10,20],getTicks:()=>[{value:10},{value:15},{value:20}],getInterval:()=>5}}})}),setOption:(o:unknown)=>mockUpdates.push(o)})
+assert.ok(mockUpdates.length>0)
+assert.ok(buildPythonCode('multi-line-ci',defaultSheet('multi-line-ci'),independent,[]).includes('_edge_ticks(ax,'))
+console.log('Independent four-edge tick configuration checks passed')

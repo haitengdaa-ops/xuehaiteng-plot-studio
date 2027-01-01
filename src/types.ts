@@ -88,6 +88,8 @@ export type AxisSpines = {
 }
 
 export type TickMode = 'in' | 'out' | 'none'
+export type AxisSide = keyof AxisSpines
+export type AxisTickStyle = { major: TickMode; minor: TickMode; split: 2 | 4 | 5 }
 
 export type ChartTextTarget =
   | 'title'
@@ -136,6 +138,7 @@ export type FigureStyle = {
   majorTick: TickMode
   minorTick: TickMode
   minorTickSplit: 2 | 4 | 5
+  axisTicks?: Partial<Record<AxisSide, AxisTickStyle>>
   axisLineWidth: number
   spines: AxisSpines
   showGrid: boolean

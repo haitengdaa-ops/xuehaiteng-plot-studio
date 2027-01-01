@@ -3,10 +3,10 @@ import { useAuth } from '../auth/AuthContext'
 import { PALETTES } from '../theme/palettes'
 import { clearFontDefault, loadFontDefault, saveFontDefault } from '../theme/fontDefault'
 import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFontSize } from '../theme/fonts'
-import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate } from '../theme/presets'
+import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate, patchAxisTicks, resolveAxisTicks } from '../theme/presets'
 import { GraphicStyleControls } from './GraphicStylePopover'
 import { LegendLayoutControls } from './LegendLayoutControls'
-import type { FigureStyle, PaletteId, StylePresetId, TemplateId, TickMode } from '../types'
+import type { FigureStyle, PaletteId, StylePresetId, TemplateId, TickMode, AxisSide } from '../types'
 
 type Props = {
   style: FigureStyle
@@ -28,6 +28,8 @@ export function StylePanel({ style, templateId, onChange }: Props) {
     onChange({ ...style, [key]: value })
   }
   const cartesian = isCartesianTemplate(templateId)
+  const [tickSide, setTickSide] = useState<AxisSide>('bottom')
+  const ticks = resolveAxisTicks(style,tickSide)
 
   return (
     <div className="style-panel">
@@ -144,6 +146,17 @@ export function StylePanel({ style, templateId, onChange }: Props) {
                 </div>
               </div>
               <div className="axis-block">
+                <span>选择坐标轴（独立刻度）</span>
+                <div className="spine-row" role="group" aria-label="选择坐标轴">
+                  {([['top','上'],['bottom','下'],['left','左'],['right','右']] as const).map(([side,label]) => (
+                    <button key={side} type="button" data-testid={`tick-side-${side}`}
+                      aria-pressed={tickSide===side} className={tickSide===side?'active':''}
+                      onClick={()=>setTickSide(side)}>{label}</button>
+                  ))}
+                </div>
+                <small className="inspector-hint">只修改选中的轴。若该边框线关闭，开启后可见刻度。</small>
+              </div>
+              <div className="axis-block">
                 <span>主刻度</span>
                 <div className="segmented">
                   {TICK_MODES.map((mode) => (
@@ -151,8 +164,9 @@ export function StylePanel({ style, templateId, onChange }: Props) {
                       key={mode.id}
                       type="button"
                       data-testid={`major-tick-${mode.id}`}
-                      className={style.majorTick === mode.id ? 'active' : ''}
-                      onClick={() => onChange({ ...style, majorTick: mode.id, tickDirection: mode.id === 'out' ? 'out' : 'in' })}
+                      className={ticks.major === mode.id ? 'active' : ''}
+                      aria-pressed={ticks.major===mode.id}
+                      onClick={() => onChange(patchAxisTicks(style,tickSide,{major:mode.id}))}
                     >
                       {mode.name}
                     </button>
@@ -167,21 +181,22 @@ export function StylePanel({ style, templateId, onChange }: Props) {
                       key={mode.id}
                       type="button"
                       data-testid={`minor-tick-${mode.id}`}
-                      className={style.minorTick === mode.id ? 'active' : ''}
-                      onClick={() => set('minorTick', mode.id)}
+                      className={ticks.minor === mode.id ? 'active' : ''}
+                      aria-pressed={ticks.minor===mode.id}
+                      onClick={() => onChange(patchAxisTicks(style,tickSide,{minor:mode.id}))}
                     >
                       {mode.name}
                     </button>
                   ))}
                 </div>
               </div>
-              {style.minorTick !== 'none' && (
+              {ticks.minor !== 'none' && (
                 <label>
                   次刻度分段
                   <select
                     data-testid="minor-tick-split"
-                    value={style.minorTickSplit}
-                    onChange={(event) => set('minorTickSplit', Number(event.target.value) as 2 | 4 | 5)}
+                    value={ticks.split}
+                    onChange={(event) => onChange(patchAxisTicks(style,tickSide,{split:Number(event.target.value) as 2 | 4 | 5}))}
                   >
                     <option value={2}>2</option>
                     <option value={4}>4</option>

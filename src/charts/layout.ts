@@ -1,4 +1,5 @@
 import type { FigureStyle } from '../types'
+import { resolveAxisTicks } from '../theme/presets'
 import { targetFontSize } from './elementStyles'
 
 export type LegendSlot = 'top' | 'bottom' | 'right' | 'inside' | 'none'
@@ -119,7 +120,7 @@ function layoutForSlot(style: FigureStyle, slot: LegendSlot, options?: LayoutOpt
   const hasYName = options?.yName !== false && style.showYAxisName !== false && Boolean(style.ylabel || style.elementStyles?.yAxisName?.text)
   const tickSize = targetFontSize(style, 'xAxisTicks', style.fontSize)
   const tickBand = showXTicks
-    ? tickSize + (style.majorTick === 'out' || style.tickDirection === 'out' ? 12 : 8)
+    ? tickSize + (resolveAxisTicks(style,'bottom').major === 'out' || resolveAxisTicks(style,'bottom').minor === 'out' ? 12 : 8)
     : 6
   const axisBlock = hasXName
     ? tickBand + targetFontSize(style, 'xAxisName', style.fontSize) + 16
@@ -127,11 +128,12 @@ function layoutForSlot(style: FigureStyle, slot: LegendSlot, options?: LayoutOpt
   const legendBottom = slot === 'bottom' ? Math.max(30, band + 6) : 0
   const legendTop = slot === 'top' ? Math.max(28, band + 4) : 0
   const bottom = axisBlock + legendBottom + (options?.extraBottom ?? 0)
-  const top = titles + legendTop + (options?.extraTop ?? 0)
+  const outPad = (side: 'top'|'left'|'right') => style.spines[side] && (resolveAxisTicks(style,side).major==='out'||resolveAxisTicks(style,side).minor==='out') ? 6 : 0
+  const top = titles + legendTop + (options?.extraTop ?? 0) + outPad('top')
   const fontPad = Math.max(0, Math.max(style.fontSize, targetFontSize(style, 'yAxisTicks', style.fontSize), targetFontSize(style, 'yAxisName', style.fontSize)) - 9)
   const yFormat = style.elementStyles?.yAxisTicks?.numberFormat
   const formatPad = yFormat === 'scientific' || yFormat === 'thousands' || yFormat === 'percent' ? 22 : 0
-  let left = 14 + (options?.extraLeft ?? 0)
+  let left = 14 + (options?.extraLeft ?? 0) + outPad('left')
   if (showYTicks) left += 30 + fontPad * 2 + formatPad
   if (hasYName) left += 20 + fontPad
   if (showYTicks) left = Math.max(left, 44 + formatPad)
@@ -139,7 +141,7 @@ function layoutForSlot(style: FigureStyle, slot: LegendSlot, options?: LayoutOpt
   const rightLegend = slot === 'right'
     ? legendBoxSize(style, options?.legendItems ?? 3).width + 18 + fontPad * 2
     : 0
-  const right = (slot === 'right' ? Math.max(rightBase, rightLegend) : rightBase) + fontPad * 1.1 + (options?.extraRight ?? 0)
+  const right = (slot === 'right' ? Math.max(rightBase, rightLegend) : rightBase) + fontPad * 1.1 + (options?.extraRight ?? 0) + outPad('right')
   return {
     grid: {
       left: Math.round(left),
