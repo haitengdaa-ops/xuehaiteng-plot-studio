@@ -3,7 +3,7 @@ import type { EChartsOption } from 'echarts'
 import { echarts, type EChartsType } from '../charts/echartsSetup'
 import { buildOption, buildSurfacePayload } from '../charts/buildOption'
 import { isScientificPlotly, scientificPayload } from '../charts/scientificPlotly'
-import { figureAspect, figureRenderSize } from '../charts/figureSizing'
+import { figureAspect, figureRenderSize, fitFigureWidth } from '../charts/figureSizing'
 import { scientificCamera } from '../charts/plotlyLayout'
 import {
   buildCriticWeightOption,
@@ -44,11 +44,12 @@ type Props = {
   winrate: Record<string, Record<string, number>>
   sampleCount: number
   compact?: boolean
+  fitViewport?: {width:number;height:number}
   onStyleChange?: (style: FigureStyle) => void
 }
 
 export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
-  { templateId, sheet, stages, style, evaluation, winrate, sampleCount, compact, onStyleChange },
+  { templateId, sheet, stages, style, evaluation, winrate, sampleCount, compact, fitViewport, onStyleChange },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -541,7 +542,8 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
 
   const ratio = figureAspect(style)
   const paperSize = figureRenderSize(style,Boolean(compact))
-  const width = `min(100%, ${paperSize.width}px)`
+  const previewWidth=fitViewport?fitFigureWidth(style,fitViewport):paperSize.width
+  const width = `min(100%, ${previewWidth}px)`
   const plotHostStyle = {position:'absolute' as const,inset:0,width:'100%',height:'100%'}
 
   const applyPatch = (patch: ElementTextStyle) => {

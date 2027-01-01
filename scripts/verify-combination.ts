@@ -119,3 +119,14 @@ for(const id of ['spectral-waterfall-3d','surface-observations','surface-3d','su
   assert.equal(scene.camera.projection.type,'orthographic')
 }
 console.log('All 50 paper aspect ratios, advanced panel bounds, and four 3D cameras checked')
+
+import { fitFigureWidth } from '../src/charts/figureSizing'
+for(const template of TEMPLATES){
+ const style=defaultStyle(template.id), ratio=figureAspect(style)
+ for(const viewport of [{width:1000,height:720},{width:620,height:650},{width:1600,height:850},{width:340,height:500}]){
+  const width=fitFigureWidth(style,viewport)
+  assert.ok(width<=viewport.width && width/ratio<=viewport.height+1e-8,template.id)
+  assert.ok(viewport.width-width<1.000001 || viewport.height-width/ratio<1/ratio+1e-8,template.id)
+ }
+}
+console.log('Workbench fit checks passed for every template and four viewport sizes')

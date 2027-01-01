@@ -12,3 +12,10 @@ export function figureRenderSize(style: Pick<FigureStyle,'widthCm'|'heightCm'>, 
   const height=Math.max(1,Math.min(heightLimit,widthLimit/ratio))
   return {width:Math.max(1,Math.round(height*ratio)),height:Math.max(1,Math.round(height))}
 }
+
+// Fit only the on-screen paper; never change the user's cm dimensions or
+// logical export size. A wide or tall page retains its chosen aspect ratio.
+export function fitFigureWidth(style: Pick<FigureStyle,'widthCm'|'heightCm'>, viewport: {width:number;height:number}): number {
+  const ratio=figureAspect(style)
+  return Math.max(1,Math.floor(Math.min(viewport.width,viewport.height*ratio)))
+}

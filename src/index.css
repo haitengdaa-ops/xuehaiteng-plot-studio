@@ -957,3 +957,51 @@ td input:focus, th input:focus { border-color: var(--line); background: var(--su
   .chart-type-name { white-space: normal; }
   .page { width: calc(100% - 28px); }
 }
+
+/* Scientific drawing workbench: full-width command bar and three independent
+   columns. Panels scroll on their own; the drawing receives remaining space. */
+.studio.studio-workbench {
+  --workbench-left: clamp(220px, 17vw, 280px);
+  --workbench-right: clamp(250px, 18vw, 310px);
+  grid-template-columns: var(--workbench-left) minmax(0, 1fr) var(--workbench-right);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "toolbar toolbar toolbar" "data drawing inspector";
+}
+.studio-workbench.left-collapsed { --workbench-left: 44px; }
+.studio-workbench.right-collapsed { --workbench-right: 44px; }
+.studio-workbench .workbench-toolbar { grid-area: toolbar; flex-wrap: wrap; }
+.studio-workbench .studio-data { grid-area: data; border-left: 0; border-right: 1px solid var(--line); }
+.studio-workbench .studio-canvas { grid-area: drawing; }
+.studio-workbench .studio-inspector { grid-area: inspector; }
+.studio-workbench .panel-head { flex-shrink: 0; }
+.studio-workbench .workbench-style-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); flex-shrink: 0; }
+.studio-workbench .canvas-stage { padding: 10px 12px 12px; overflow: hidden; align-items: stretch; }
+.studio-workbench .canvas-stage-stack { min-height: 0; height: 100%; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+.studio-workbench .canvas-paper-area {
+  min-width: 0; min-height: 0; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+}
+.studio-workbench .canvas-paper-area .figure-frame { flex: 0 0 auto; }
+.studio-workbench .metric-strip, .studio-workbench .mc-bar { flex-shrink: 0; }
+.studio-workbench .chart-format-hint { font-size: 11px; padding: 4px 10px; }
+.studio-workbench .studio-data .table-scroll { max-height: none; }
+@media (min-width: 861px) and (max-width: 1180px) {
+  .studio.studio-workbench { --workbench-left: 205px; --workbench-right: 238px; }
+  .studio-workbench.left-collapsed { --workbench-left: 44px; }
+  .studio-workbench.right-collapsed { --workbench-right: 44px; }
+  .studio-workbench .canvas-stage { padding: 8px; }
+}
+@media (max-width: 860px) {
+  .studio.studio-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas: "toolbar" "drawing" "data" "inspector";
+    height: auto; overflow: visible;
+  }
+  .studio-workbench .studio-data, .studio-workbench .studio-inspector { border-right: 0; border-left: 0; }
+  .studio-workbench .canvas-stage-stack { height: auto; grid-template-rows: auto auto; }
+  .studio-workbench .canvas-paper-area { height: clamp(280px, 66vh, 650px); }
+  .studio-workbench .canvas-stage { overflow: visible; }
+  .studio-workbench .canvas-actions { flex: 1 1 100%; }
+  .studio-workbench .studio-data .table-scroll { max-height: 420px; }
+}
