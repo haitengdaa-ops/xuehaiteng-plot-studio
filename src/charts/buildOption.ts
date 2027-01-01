@@ -1,4 +1,5 @@
 import { formatDataNumber } from './elementStyles'
+import { lineSeriesKeys, lineUsesDualAxis, resolveSeriesLineStyle, seriesColor, visibleLineSeries } from './lineStyles'
 import { formatPlotlyNumbers } from './numberPresentation'
 import type { EChartsOption } from 'echarts'
 import { isAdvancedChart, advancedOption } from './advancedCharts'
@@ -196,41 +197,50 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
 
 function buildMultiLine(sheet: Sheet, style: FigureStyle): EChartsOption {
   const x = sheet.rows.map((row) => row[0] ?? '')
-  const colors = colorsOf(style)
+  const keys = lineSeriesKeys(sheet)
+  const shown = new Set(visibleLineSeries(sheet, style))
+  const dual = lineUsesDualAxis(style)
   const series: EChartsOption['series'] = []
-  for (let col = 1; col < sheet.columns.length; col += 3) {
-    const name = sheet.columns[col]
-    const color = colors[((col - 1) / 3) % colors.length]
+  keys.forEach((name, index) => {
+    if (!shown.has(name)) return
+    const col = 1 + index * 3
+    const line = resolveSeriesLineStyle(style, name, index)
+    const color = seriesColor(style, name, index)
     const values = numericColumn(sheet, col)
     const lower = numericColumn(sheet, col + 1)
     const upper = numericColumn(sheet, col + 2)
-    series.push({
-      name: '',
-      type: 'line',
-      data: lower,
-      lineStyle: { opacity: 0 },
-      stack: `ci-${name}`,
-      symbol: 'none',
-      silent: true,
-      tooltip: { show: false },
-    })
-    series.push({
-      name: '',
-      type: 'line',
-      data: upper.map((value, index) => value - lower[index]),
-      lineStyle: { opacity: 0 },
-      stack: `ci-${name}`,
-      symbol: 'none',
-      areaStyle: { color, opacity: 0.16 },
-      silent: true,
-      tooltip: { show: false },
-    })
+    if (line.errorBand !== false) {
+      series.push({
+        name: '',
+        type: 'line',
+        data: lower,
+        lineStyle: { opacity: 0 },
+        stack: `ci-${name}`,
+        symbol: 'none',
+        silent: true,
+        tooltip: { show: false },
+        yAxisIndex: line.yAxisIndex ?? 0,
+      })
+      series.push({
+        name: '',
+        type: 'line',
+        data: upper.map((value, i) => value - lower[i]),
+        lineStyle: { opacity: 0 },
+        stack: `ci-${name}`,
+        symbol: 'none',
+        areaStyle: { color, opacity: 0.16 },
+        silent: true,
+        tooltip: { show: false },
+        yAxisIndex: line.yAxisIndex ?? 0,
+      })
+    }
     series.push({
       name,
       type: 'line',
       data: values,
+      yAxisIndex: line.yAxisIndex ?? 0,
       symbol: 'circle',
-      symbolSize: 6,
+      symbolSize: line.markerSize ?? style.symbolSize,
       lineStyle: { width: style.lineWidth, color },
       itemStyle: { color },
       label: {
@@ -240,9 +250,17 @@ function buildMultiLine(sheet: Sheet, style: FigureStyle): EChartsOption {
         formatter: (params) => formatDataNumber(params.value,style),
       },
     })
+  })
+  const legendNames = keys.filter((name) => shown.has(name))
+  const layout = cartesianLayout(style, { legendItems: legendNames.length, rightAxis: dual })
+  const leftAxis = {
+    type: 'value' as const,
+    name: style.ylabel,
+    nameLocation: 'middle' as const,
+    nameGap: layout.yNameGap,
+    ...axisCommon(style),
   }
-  const legendNames = sheet.columns.filter((_, index) => index > 0 && (index - 1) % 3 === 0)
-  const layout = cartesianLayout(style, { legendItems: legendNames.length })
+  const rightName = keys[1] ? (style.seriesLabels?.[keys[1]] || keys[1]) : (style.y2label || '')
   return {
     backgroundColor: '#FFFFFF',
     title: titleBlock(style),
@@ -262,13 +280,14 @@ function buildMultiLine(sheet: Sheet, style: FigureStyle): EChartsOption {
       boundaryGap: false,
       ...axisCommon(style),
     },
-    yAxis: {
+    yAxis: dual ? [leftAxis, {
       type: 'value',
-      name: style.ylabel,
+      name: style.y2label || rightName,
       nameLocation: 'middle',
       nameGap: layout.yNameGap,
       ...axisCommon(style),
-    },
+      splitLine: { show: false },
+    }] : leftAxis,
     series,
   }
 }

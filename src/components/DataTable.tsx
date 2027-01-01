@@ -1,15 +1,19 @@
 import { useRef } from 'react'
 import { Download, Plus, Trash2, Upload } from 'lucide-react'
 import { downloadText, parseDelimited, readTableFile, sheetToCsv } from '../data/csv'
-import type { Sheet } from '../types'
+import { addLineSeries, lineSeriesKeys, removeLineSeries } from '../charts/lineStyles'
+import type { Sheet, TemplateId } from '../types'
 
 type Props = {
   sheet: Sheet
   filename: string
+  templateId?: TemplateId
   onChange: (sheet: Sheet) => void
 }
 
-export function DataTable({ sheet, filename, onChange }: Props) {
+export function DataTable({ sheet, filename, templateId, onChange }: Props) {
+  const lineChart = templateId === 'multi-line-ci'
+  const seriesCount = lineChart ? lineSeriesKeys(sheet).length : 0
   const fileRef = useRef<HTMLInputElement>(null)
 
   const updateCell = (row: number, col: number, value: string) => {
@@ -59,6 +63,16 @@ export function DataTable({ sheet, filename, onChange }: Props) {
         <button type="button" className="inspector-btn" onClick={addCol}>
           <Plus size={13} /> 增列
         </button>
+        {lineChart && (
+          <>
+            <button type="button" className="inspector-btn" data-testid="table-add-series" onClick={() => onChange(addLineSeries(sheet))}>
+              <Plus size={13} /> 增序列
+            </button>
+            <button type="button" className="inspector-btn" data-testid="table-remove-series" disabled={seriesCount <= 1} onClick={() => onChange(removeLineSeries(sheet))}>
+              <Trash2 size={13} /> 删序列
+            </button>
+          </>
+        )}
         <button type="button" className="inspector-btn workbench-import" onClick={() => fileRef.current?.click()}>
           <Upload size={13} /> 导入数据
         </button>

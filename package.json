@@ -14,7 +14,9 @@
     "verify:axis-titles": "tsx scripts/verify-axis-titles.ts",
     "verify:axis-title-browser": "node scripts/verify-axis-title-browser.mjs",
     "verify:palettes": "tsx scripts/verify-palettes.ts",
-    "verify:number-format": "tsx scripts/verify-number-format.ts"
+    "verify:number-format": "tsx scripts/verify-number-format.ts",
+    "verify:line-styles": "tsx scripts/verify-line-styles.ts",
+    "verify:annotation-drag": "tsx scripts/verify-annotation-drag.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

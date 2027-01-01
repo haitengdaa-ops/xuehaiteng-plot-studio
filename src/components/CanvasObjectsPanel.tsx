@@ -16,7 +16,7 @@ export function CanvasObjectsPanel({style,selected,onSelect,onChange}:Props){
     <div className="object-tools">
       {([{kind:'text',icon:Type},{kind:'arrow',icon:ArrowUpRight},{kind:'rect',icon:Square},{kind:'ellipse',icon:Circle}] as const).map(({kind,icon:Icon})=><button type="button" key={kind} data-testid={'add-object-'+kind} disabled={objects.length>=200} onClick={()=>add(kind)}><Icon size={15}/>{OBJECT_LABELS[kind]}</button>)}
     </div>
-    <small className="rule-note">拖动对象移动，拖动蓝色角点缩放。图层从上到下为由前到后。</small>
+    <small className="rule-note">拖动对象移动，拖动蓝色角点缩放。箭头可整体拖动，也可拖两端圆点。图层从上到下为由前到后。</small>
     <div className="object-layer-list">
       {objects.length===0&&<p className="rule-note">暂无自由标注</p>}
       {objects.slice().reverse().map(o=><div key={o.id} className={'object-layer-row'+(selected===o.id?' is-selected':'')}>

@@ -20,6 +20,7 @@ import { titleAnchor, titleContent, titleLines } from '../charts/titleLayout'
 import { cartesianLayout, legendItemMetrics, resolvedLegendOrient, resolvedLegendPosition, setLayoutViewport } from '../charts/layout'
 import { matplotlibFontSetup, matplotlibFontFamilies } from '../theme/fonts'
 import { isCartesianTemplate, isDualAxisTemplate, normalizeStyle, allAxisTicks } from '../theme/presets'
+import { lineSeriesKeys, lineUsesDualAxis, resolvedLineStyles } from '../charts/lineStyles'
 import type { ChartTextTarget, ElementTextStyle, FigureStyle, PaperStage, Sheet, TemplateId } from '../types'
 
 export type PythonExportContext = {
@@ -591,12 +592,12 @@ ${style.showGrid ? 'ax.grid(True, linestyle=":", alpha=0.45)' : 'ax.grid(False)'
 
 # 模板：${meta.name}
 # 请按列名绘制。以下给出与当前模板对应的最小可运行示例。
-${plotBody(templateId, style)}
-${isCartesianTemplate(templateId) ? axisFrameCode(style, isDualAxisTemplate(templateId) ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
-${elementStyleCode(style, templateId, isDualAxisTemplate(templateId) ? ['ax', 'ax2'] : ['ax'])}
+${plotBody(templateId, style, sheet)}
+${isCartesianTemplate(templateId) ? axisFrameCode(style, pythonDualAxis(templateId, style) ? ['ax', 'ax2'] : ['ax']) : '# 当前图型无二维直角坐标轴'}
+${elementStyleCode(style, templateId, pythonDualAxis(templateId, style) ? ['ax', 'ax2'] : ['ax'])}
 
 ${numericAxesCode(style)}
-${isCartesianTemplate(templateId) ? pythonLayoutCode(style, templateId === 'grouped-bar-error' ? 2 : 4, isDualAxisTemplate(templateId)) : `${placementCode(style, 'ax', !pythonHasCanvas(style) && !titleAnchor(style))}\n${matplotlibObjectCode(pythonCanvasStyle(style))}\nfig.tight_layout()`}
+${isCartesianTemplate(templateId) ? pythonLayoutCode(style, templateId === 'grouped-bar-error' ? 2 : 4, pythonDualAxis(templateId, style)) : `${placementCode(style, 'ax', !pythonHasCanvas(style) && !titleAnchor(style))}\n${matplotlibObjectCode(pythonCanvasStyle(style))}\nfig.tight_layout()`}
 fig.savefig("${templateId}.png", dpi=300, bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 fig.savefig("${templateId}.svg", bbox_inches=${pythonHasCanvas(style)?'None':'"tight"'})
 plt.show()
@@ -694,35 +695,89 @@ function groupedBarPython(style: FigureStyle): string {
   return lines.join('\n')
 }
 
-function multiLinePython(style: FigureStyle): string {
-  const hidden = new Set(style.hiddenSeries ?? [])
-  const rename = style.seriesLabels ?? {}
-  const colors = style.seriesColors ?? {}
+function pythonDualAxis(templateId: TemplateId, style: FigureStyle): boolean {
+  return isDualAxisTemplate(templateId) || (templateId === 'multi-line-ci' && lineUsesDualAxis(style))
+}
+
+function pythonLiteral(value: unknown): string {
+  return JSON.stringify(value).replace(/:true\b/g, ':True').replace(/:false\b/g, ':False').replace(/:null\b/g, ':None')
+}
+
+function multiLinePython(style: FigureStyle, sheet: Sheet): string {
+  const styles = resolvedLineStyles(sheet, style)
+  const dual = lineUsesDualAxis(style)
   const overrides = style.dataLabelOverrides ?? {}
+  const keys = lineSeriesKeys(sheet)
+  const rightName = keys[1] ? (style.seriesLabels?.[keys[1]] || keys[1]) : ''
   const lines = [
-    `hidden = ${JSON.stringify([...hidden])}`,
-    `rename = ${JSON.stringify(rename)}`,
-    `colors = ${JSON.stringify(colors)}`,
-    `palette = ${JSON.stringify(figureColors(style))}`,
-    `overrides = ${JSON.stringify(overrides)}`,
+    'import numpy as np',
+    `series_styles = ${pythonLiteral(styles)}`,
+    `overrides = ${pythonLiteral(overrides)}`,
+    `dual_axis = ${dual ? 'True' : 'False'}`,
+    ...(dual ? ['ax2 = ax.twinx()'] : []),
+    'def _smooth_xy(xs, ys):',
+    '    xs = np.asarray(xs, dtype=float)',
+    '    ys = np.asarray(ys, dtype=float)',
+    '    if len(xs) < 3:',
+    '        return xs, ys',
+    '    grid = np.linspace(xs[0], xs[-1], max(80, len(xs) * 12))',
+    '    try:',
+    '        from scipy.interpolate import PchipInterpolator',
+    '        return grid, PchipInterpolator(xs, ys)(grid)',
+    '    except Exception:',
+    '        return grid, np.interp(grid, xs, ys)',
+    'xs = pd.to_numeric(df.iloc[:, 0], errors="coerce")',
+    'if xs.notna().all():',
+    '    xs = xs.to_numpy(dtype=float)',
+    'else:',
+    '    xs = np.arange(len(df), dtype=float)',
+    '    ax.set_xticks(xs, df.iloc[:, 0].astype(str))',
     'for n, i in enumerate(range(1, df.shape[1], 3)):',
     '    name = str(df.columns[i])',
-    '    if name in hidden:',
+    '    spec = series_styles.get(name)',
+    '    if not spec:',
     '        continue',
-    '    label = rename.get(name, name)',
-    '    color = colors.get(name, palette[n % len(palette)])',
-    '    plot_kw = {"marker": "o", "linewidth": line_width, "markersize": marker_size, "alpha": series_alpha, "label": label, "color": color}',
-    '    ax.plot(df.iloc[:, 0], df.iloc[:, i], **plot_kw)',
-    '    fill_kw = {"alpha": 0.16 * series_alpha, "color": color}',
-    '    ax.fill_between(df.iloc[:, 0], df.iloc[:, i+1], df.iloc[:, i+2], **fill_kw)',
+    '    host = ax2 if dual_axis and int(spec.get("yAxisIndex", 0)) == 1 else ax',
+    '    label = spec.get("label", name)',
+    '    color = spec.get("color")',
+    '    marker = {"circle":"o","rect":"s","triangle":"^","diamond":"D","cross":"x","none":"None"}.get(spec.get("marker","circle"), "o")',
+    '    dash = {"solid":"-","dashed":"--","dotted":":","dashdot":"-."}.get(spec.get("lineType","solid"), "-")',
+    '    filled = spec.get("markerFilled", True) is not False',
+    '    show_line = spec.get("showLine", True) is not False',
+    '    ys = df.iloc[:, i].to_numpy(dtype=float)',
+    '    plot_x, plot_y = (_smooth_xy(xs, ys) if spec.get("smooth") and not spec.get("step") else (xs, ys))',
+    '    plot_kw = {"marker": None if marker == "None" or spec.get("smooth") else marker, "linewidth": spec.get("lineWidth", line_width) if show_line else 0, "markersize": spec.get("markerSize", marker_size), "alpha": series_alpha, "label": label, "color": color, "linestyle": dash if show_line else "None"}',
+    '    if marker != "None" and not filled:',
+    '        plot_kw["markerfacecolor"] = "white"',
+    '        plot_kw["markeredgecolor"] = color',
+    '        plot_kw["markeredgewidth"] = 1.4',
+    '    if spec.get("step"):',
+    '        host.step(xs, ys, where="mid", **plot_kw)',
+    '    else:',
+    '        host.plot(plot_x, plot_y, **plot_kw)',
+    '    if spec.get("smooth") and marker != "None":',
+    '        host.plot(xs, ys, linestyle="None", marker=marker, markersize=spec.get("markerSize", marker_size), color=color, markerfacecolor=("white" if not filled else color), markeredgecolor=color, alpha=series_alpha)',
+    '    if spec.get("area"):',
+    '        host.fill_between(xs, ys, alpha=0.16 * series_alpha, color=color)',
+    '    if spec.get("errorBand", False):',
+    '        host.fill_between(xs, df.iloc[:, i+1], df.iloc[:, i+2], alpha=0.16 * series_alpha, color=color)',
   ]
   if (style.showLabels !== false && style.showDataLabels !== false) {
-    lines.push('    for idx, value in enumerate(df.iloc[:, i]):')
+    lines.push('    for idx, value in enumerate(ys):')
     lines.push(`        text = overrides.get(f"{name}:{idx}", f"{float(value):.${displayDecimals(style)}f}")`)
-    lines.push('        ax.annotate(str(text), (df.iloc[idx, 0], value), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=9)')
+    lines.push('        host.annotate(str(text), (xs[idx], value), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=9)')
   }
-  lines.push('if ax.get_legend_handles_labels()[0]:')
-  lines.push('    ax.legend(frameon=False)')
+  if (dual) {
+    lines.push(`if ax2 is not None:`)
+    lines.push(`    ax2.set_ylabel(${JSON.stringify(style.y2label || rightName)})`)
+    lines.push('    handles, labels = ax.get_legend_handles_labels()')
+    lines.push('    h2, l2 = ax2.get_legend_handles_labels()')
+    lines.push('    if handles or h2:')
+    lines.push('        ax.legend(handles + h2, labels + l2, frameon=False)')
+  } else {
+    lines.push('if ax.get_legend_handles_labels()[0]:')
+    lines.push('    ax.legend(frameon=False)')
+  }
   return lines.join('\n')
 }
 
@@ -846,7 +901,7 @@ ax2.set_ylabel(${JSON.stringify(style.y2label)})
   return pre + '\n' + (body[id] ?? '') + legend.replaceAll('\\n', '\n')
 }
 
-function plotBody(templateId: TemplateId, style: FigureStyle): string {
+function plotBody(templateId: TemplateId, style: FigureStyle, sheet: Sheet): string {
   switch (templateId) {
     case 'bar-line-dual':
     case 'stacked-bar-total':
@@ -858,7 +913,7 @@ function plotBody(templateId: TemplateId, style: FigureStyle): string {
     case 'grouped-bar-error':
       return groupedBarPython(style)
     case 'multi-line-ci':
-      return multiLinePython(style)
+      return multiLinePython(style, sheet)
     case 'dual-axis':
       return dualAxisPython(style)
     case 'box-scatter':

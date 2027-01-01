@@ -55,15 +55,24 @@ export function objectMarkup(o:CanvasObject,width:number,height:number,interacti
   if(!o.visible)return ''
   const g=objectGeometry(o,width,height),{cx,cy,w,h}=g
   const fill=o.filled?o.fill:'none',ink=o.color,stroke=o.strokeWidth
+  const hit=interactive&&!o.locked
   let shape=''
   if(o.kind==='text'){
     const lines=objectLines(o),bounds=textObjectSize(o)
-    const hit=interactive&&!o.locked?'<rect data-text-hit="true" x="'+(-bounds.w/2)+'" y="'+(-bounds.h/2)+'" width="'+bounds.w+'" height="'+bounds.h+'" fill="transparent" pointer-events="all"/>':''
-    shape=hit+'<text text-anchor="middle" font-family="'+escape(o.fontFamily)+'" font-size="'+o.fontSize+'" font-weight="'+(o.bold?'bold':'normal')+'" fill="'+ink+'">'+lines.map((line,i)=>'<tspan x="0" y="'+((i-(lines.length-1)/2)*o.fontSize*1.2+o.fontSize*.34)+'">'+escape(line)+'</tspan>').join('')+'</text>'
-  }else if(o.kind==='rect')shape='<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="'+ink+'" stroke-width="'+stroke+'"/>'
-  else if(o.kind==='ellipse')shape='<ellipse cx="0" cy="0" rx="'+w/2+'" ry="'+h/2+'" fill="'+fill+'" stroke="'+ink+'" stroke-width="'+stroke+'"/>'
-  else shape='<line x1="'+g.x0+'" y1="'+g.y0+'" x2="'+g.x1+'" y2="'+g.y1+'" stroke="'+ink+'" stroke-width="'+stroke+'"/><polygon points="'+g.x1+','+g.y1+' '+g.ax+','+g.ay+' '+g.bx+','+g.by+'" fill="'+ink+'"/>'
-  return '<g transform="translate('+cx+' '+cy+') rotate('+o.rotation+')" opacity="'+o.opacity/100+'"'+(interactive?' data-object-id="'+escape(o.id)+'" style="pointer-events:'+(o.locked?'none':'visiblePainted')+';cursor:move"':'')+'>'+shape+'</g>'
+    const box=hit?'<rect data-text-hit="true" data-object-hit="true" x="'+(-bounds.w/2)+'" y="'+(-bounds.h/2)+'" width="'+bounds.w+'" height="'+bounds.h+'" fill="transparent" stroke="none" pointer-events="all"/>':''
+    shape=box+'<text text-anchor="middle" font-family="'+escape(o.fontFamily)+'" font-size="'+o.fontSize+'" font-weight="'+(o.bold?'bold':'normal')+'" fill="'+ink+'">'+lines.map((line,i)=>'<tspan x="0" y="'+((i-(lines.length-1)/2)*o.fontSize*1.2+o.fontSize*.34)+'">'+escape(line)+'</tspan>').join('')+'</text>'
+  }else if(o.kind==='rect'){
+    const box=hit?'<rect data-object-hit="true" x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="transparent" stroke="none" pointer-events="all"/>':''
+    shape=box+'<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="'+ink+'" stroke-width="'+stroke+'"/>'
+  }else if(o.kind==='ellipse'){
+    const box=hit?'<ellipse data-object-hit="true" cx="0" cy="0" rx="'+w/2+'" ry="'+h/2+'" fill="transparent" stroke="none" pointer-events="all"/>':''
+    shape=box+'<ellipse cx="0" cy="0" rx="'+w/2+'" ry="'+h/2+'" fill="'+fill+'" stroke="'+ink+'" stroke-width="'+stroke+'"/>'
+  }else{
+    const box=hit?'<rect data-object-hit="true" x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="transparent" stroke="none" pointer-events="all"/><line data-object-hit="true" x1="'+g.x0+'" y1="'+g.y0+'" x2="'+g.x1+'" y2="'+g.y1+'" stroke="transparent" stroke-width="'+Math.max(14,stroke+10)+'" pointer-events="stroke"/>':''
+    const handles=hit?'<circle data-endpoint="start" cx="'+g.x0+'" cy="'+g.y0+'" r="6" fill="#ffffff" stroke="#168ee0" stroke-width="1.4" pointer-events="all"/><circle data-endpoint="end" cx="'+g.x1+'" cy="'+g.y1+'" r="6" fill="#ffffff" stroke="#168ee0" stroke-width="1.4" pointer-events="all"/>':''
+    shape=box+'<line x1="'+g.x0+'" y1="'+g.y0+'" x2="'+g.x1+'" y2="'+g.y1+'" stroke="'+ink+'" stroke-width="'+stroke+'"/><polygon points="'+g.x1+','+g.y1+' '+g.ax+','+g.ay+' '+g.bx+','+g.by+'" fill="'+ink+'"/>'+handles
+  }
+  return '<g transform="translate('+cx+' '+cy+') rotate('+o.rotation+')" opacity="'+o.opacity/100+'"'+(interactive?' data-object-id="'+escape(o.id)+'" style="pointer-events:'+(o.locked?'none':'all')+';cursor:grab"':'')+'>'+shape+'</g>'
 }
 export function objectsSvg(style:FigureStyle):string{
   const {width,height}=figureRenderSize(style)
@@ -71,4 +80,28 @@ export function objectsSvg(style:FigureStyle):string{
 }
 export function objectPosition(start:CanvasObject,dx:number,dy:number,width:number,height:number):{x:number;y:number}{
   return {x:Math.max(0,Math.min(100,start.x+100*dx/Math.max(1,width))),y:Math.max(0,Math.min(100,start.y+100*dy/Math.max(1,height)))}
+}
+export function snapObjectPosition(x:number,y:number):{x:number;y:number}{
+  const snap=(value:number)=>{
+    const clamped=Math.max(0,Math.min(100,value))
+    for(const target of [0,50,100]) if(Math.abs(clamped-target)<=1.2) return target
+    return Math.round(clamped*2)/2
+  }
+  return {x:snap(x),y:snap(y)}
+}
+export function arrowEndpoints(o:CanvasObject,width:number,height:number){
+  const g=objectGeometry(o,width,height),a=o.rotation*Math.PI/180
+  const rot=(x:number,y:number)=>({x:g.cx+x*Math.cos(a)-y*Math.sin(a),y:g.cy+x*Math.sin(a)+y*Math.cos(a)})
+  return {start:rot(g.x0,g.y0),end:rot(g.x1,g.y1)}
+}
+export function arrowFromPoints(start:{x:number;y:number},end:{x:number;y:number},width:number,height:number,aspect=1):Pick<CanvasObject,'x'|'y'|'w'|'h'|'rotation'>{
+  const dx=end.x-start.x,dy=end.y-start.y,length=Math.max(8,Math.hypot(dx,dy))
+  const ratio=Math.max(.18,Math.min(2.4,aspect||1))
+  const boxW=length/Math.hypot(1,ratio),boxH=boxW*ratio
+  const local=Math.atan2(-boxH,boxW),angle=Math.atan2(dy,dx)
+  let rotation=(angle-local)*180/Math.PI
+  if(rotation>180)rotation-=360
+  if(rotation<-180)rotation+=360
+  const snapped=snapObjectPosition(((start.x+end.x)/2)*100/Math.max(1,width),((start.y+end.y)/2)*100/Math.max(1,height))
+  return {x:snapped.x,y:snapped.y,w:Math.max(1,Math.min(100,boxW*100/Math.max(1,width))),h:Math.max(1,Math.min(100,boxH*100/Math.max(1,height))),rotation}
 }

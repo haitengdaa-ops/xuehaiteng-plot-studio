@@ -6,9 +6,10 @@ import { clearFontDefault, loadFontDefault, saveFontDefault } from '../theme/fon
 import { FONT_FAMILIES, FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_PRESETS, withFontSize } from '../theme/fonts'
 import { SIZE_PRESETS, STYLE_PRESETS, applyPreset, isCartesianTemplate, patchAxisTicks, resolveAxisTicks } from '../theme/presets'
 import { GraphicStyleControls } from './GraphicStylePopover'
+import { LineStyleControls } from './LineStyleControls'
 import { LegendLayoutControls } from './LegendLayoutControls'
 import { TitleLayoutControls } from './TitleLayoutControls'
-import type { FigureStyle, CustomPalette, StylePresetId, TemplateId, TickMode, AxisSide } from '../types'
+import type { FigureStyle, CustomPalette, Sheet, StylePresetId, TemplateId, TickMode, AxisSide } from '../types'
 
 type Props = {
   style: FigureStyle
@@ -16,6 +17,8 @@ type Props = {
   onChange: (style: FigureStyle) => void
   palettes?: CustomPalette[]
   onAddPalette?: (palette:CustomPalette)=>void
+  sheet?: Sheet
+  onSheetChange?: (sheet: Sheet) => void
 }
 
 const TICK_MODES: { id: TickMode; name: string }[] = [
@@ -24,7 +27,7 @@ const TICK_MODES: { id: TickMode; name: string }[] = [
   { id: 'none', name: '无' },
 ]
 
-export function StylePanel({ style, templateId, onChange, palettes=[], onAddPalette }: Props) {
+export function StylePanel({ style, templateId, onChange, palettes=[], onAddPalette, sheet, onSheetChange }: Props) {
   const auth = useAuth()
   const [fontStatus, setFontStatus] = useState('')
   const [hasFontDefault, setHasFontDefault] = useState(() => Boolean(auth.user && loadFontDefault(auth.user)))
@@ -37,6 +40,13 @@ export function StylePanel({ style, templateId, onChange, palettes=[], onAddPale
 
   return (
     <div className="style-panel">
+      {templateId === 'multi-line-ci' && sheet && onSheetChange && (
+        <details className="style-section" open>
+          <summary><Shapes size={14} aria-hidden="true"/> <span>折线样式</span></summary>
+          <div className="section-body"><LineStyleControls style={style} sheet={sheet} onChange={onChange} onSheetChange={onSheetChange} /></div>
+        </details>
+      )}
+
       <details className="style-section" open>
         <summary><Palette size={14} aria-hidden="true"/> <span>科研配色</span></summary>
         <div className="section-body"><PaletteControls style={style} templateId={templateId} palettes={palettes} onChange={onChange} onAddPalette={onAddPalette}/></div>

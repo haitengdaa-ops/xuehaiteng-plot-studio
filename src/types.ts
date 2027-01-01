@@ -120,6 +120,23 @@ export type ChartAnchor = {
   topPct: number
 }
 
+export type LinePresetId = 'single' | 'dual' | 'markers' | 'scatter' | 'dashed' | 'dotted' | 'smooth' | 'step' | 'area' | 'error'
+export type LineDash = 'solid' | 'dashed' | 'dotted' | 'dashdot'
+export type MarkerShape = 'circle' | 'rect' | 'triangle' | 'diamond' | 'cross' | 'none'
+export type SeriesLineStyle = {
+  lineWidth?: number
+  lineType?: LineDash
+  marker?: MarkerShape
+  markerSize?: number
+  markerFilled?: boolean
+  smooth?: boolean
+  step?: boolean
+  area?: boolean
+  showLine?: boolean
+  errorBand?: boolean
+  yAxisIndex?: 0 | 1
+}
+
 export type CanvasObjectKind = 'text' | 'arrow' | 'rect' | 'ellipse'
 export type CanvasObject = {
   id: string; kind: CanvasObjectKind; name: string
@@ -172,6 +189,9 @@ export type FigureStyle = {
   seriesLabels?: Record<string, string>
   hiddenSeries?: string[]
   seriesColors?: Record<string, string>
+  linePreset?: LinePresetId
+  lineDualAxis?: boolean
+  seriesLineStyles?: Record<string, SeriesLineStyle>
   significanceLabels?: Record<string, string>
   dataLabelOverrides?: Record<string, string>
   widthCm: number

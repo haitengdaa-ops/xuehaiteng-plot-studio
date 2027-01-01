@@ -14,6 +14,7 @@ import { normalizeObjects } from '../charts/canvasObjects'
 import { downloadText } from '../data/csv'
 import { clonePaperStages } from '../data/paper'
 import { isPaperTemplate } from '../data/templates'
+import { applyLinePreset, lineSeriesKeys, normalizeLinePreset } from '../charts/lineStyles'
 import { buildPythonCode, paperStagesToCsv } from '../export/pythonCode'
 import { useStudio } from '../state/StudioContext'
 
@@ -108,7 +109,13 @@ export function StudioPage() {
       </button>
     </>
   ) : (
-    <DataTable sheet={studio.sheet} filename={`${studio.templateId}.csv`} onChange={studio.setSheet} />
+    <DataTable sheet={studio.sheet} filename={`${studio.templateId}.csv`} templateId={studio.templateId} onChange={(sheet) => {
+      studio.setSheet(sheet)
+      if (studio.templateId !== 'multi-line-ci') return
+      const preset = normalizeLinePreset(studio.style.linePreset)
+      const count = lineSeriesKeys(sheet).length
+      if ((preset === 'single' && count > 1) || (preset === 'dual' && count > 2)) studio.setStyle(applyLinePreset(studio.style, 'markers'))
+    }} />
   )
 
   return (
@@ -241,7 +248,7 @@ export function StudioPage() {
               </button>
             </div>
             <div className="side-scroll">
-              {tab === 'style' && <StylePanel style={studio.style} templateId={studio.templateId} onChange={changeStyle} palettes={studio.palettes} onAddPalette={studio.addPalette}/>}
+              {tab === 'style' && <StylePanel style={studio.style} templateId={studio.templateId} onChange={changeStyle} palettes={studio.palettes} onAddPalette={studio.addPalette} sheet={studio.sheet} onSheetChange={studio.setSheet}/>}
               {tab === 'objects' && <><div className="object-tools object-history"><button type="button" className="inspector-btn" disabled={!history.past.length} onClick={undoObjects}><Undo2 size={14}/> 撤销标注</button><button type="button" className="inspector-btn" disabled={!history.future.length} onClick={redoObjects}><Redo2 size={14}/> 重做标注</button></div><AxisTitlesPanel titles={axisTitles} style={studio.style} selected={selectedObject} onSelect={setSelectedObject} onChange={changeStyle}/><CanvasObjectsPanel style={studio.style} selected={selectedObject} onSelect={setSelectedObject} onChange={changeStyle}/></>}
               {tab === 'export' && (
                 <div className="export-panel">
