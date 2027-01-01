@@ -6,7 +6,13 @@ import { isAxisTitle } from '../charts/axisTitles'
 export function matplotlibObjectCode(style:FigureStyle):string{
   const all=normalizeObjects(style.canvasObjects)
   const objects=all.filter(o=>o.visible)
-  const native=all.some(o=>isAxisTitle(o.id))?'for _axis in fig.axes:\n    _axis.set_xlabel(\"\")\n    _axis.set_ylabel(\"\")\n':''
+  // Clear only the corresponding named x/y axes, never unrelated colorbars.
+  const native=all.filter(o=>isAxisTitle(o.id)).flatMap(o=>{
+    const match=/^__axis_title__:ec:([xy]):(\d+)$/.exec(o.id)
+    if(!match)return []
+    const index=Number(match[2])
+    return ['if len(fig.axes) > '+index+': fig.axes['+index+'].set_'+match[1]+'label("")']
+  }).join('\n')+'\n'
   if(!objects.length)return native
   const {width,height}=figureRenderSize(style)
   const config=objects.map(o=>({...o,...objectGeometry(o,width,height),lines:objectLines(o)}))

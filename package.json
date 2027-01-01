@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "preview": "next start --hostname 127.0.0.1 --port 5174",
     "verify:engine": "tsx scripts/verify-engine.ts",
-    "verify:combination": "tsx scripts/verify-combination.ts"
+    "verify:combination": "tsx scripts/verify-combination.ts",
+    "verify:axis-titles": "tsx scripts/verify-axis-titles.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

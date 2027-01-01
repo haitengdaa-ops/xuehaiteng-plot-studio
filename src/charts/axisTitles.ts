@@ -40,7 +40,7 @@ export function cartesianAxisTitles(option:unknown,style:FigureStyle,size:Size):
       const side=dim==='x'?(a.position==='top'?'top':'bottom'):(a.position==='right'?'right':'left')
       const gi=num(a.gridIndex,0),g=gridRect(grids[gi]??{},size)
       const gap=num(a.nameGap,dim==='x'?32:43)+num(a.offset,0)
-      const middle=a.nameLocation==='middle'||a.nameLocation==='center'
+      const middle=a.nameLocation==null||a.nameLocation==='middle'||a.nameLocation==='center'
       const end=a.nameLocation!=='start'
       let x=dim==='x'?(middle?g.l+g.w/2:end?g.l+g.w:g.l):side==='right'?g.l+g.w+gap:g.l-gap
       let y=dim==='y'?(middle?g.t+g.h/2:end?g.t:g.t+g.h):side==='top'?g.t-gap:g.t+g.h+gap
