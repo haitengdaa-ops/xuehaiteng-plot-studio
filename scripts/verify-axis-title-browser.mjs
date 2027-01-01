@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
 import { build } from 'esbuild'
+import postcss from 'postcss'
+import tailwindcss from '@tailwindcss/postcss'
 import { chromium } from 'playwright'
 
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const dir=await mkdtemp(join(tmpdir(),'axis-title-browser-'))
 let server,browser
 try{
- await build({entryPoints:['scripts/fixtures/axis-title-browser.tsx'],bundle:true,jsx:'automatic',format:'esm',platform:'browser',target:'es2022',outdir:dir,entryNames:'fixture',loader:{'.woff':'file','.woff2':'file','.png':'file','.svg':'file'},define:{'process.env.NODE_ENV':'"production"'},logLevel:'warning'})
+ // esbuild cannot compile Tailwind v4's CSS import, so process the stylesheet
+ // the same way the Next.js PostCSS pipeline does before serving the fixture.
+ const cssPath=join(root,'src/index.css')
+ const compiled=await postcss([tailwindcss()]).process(await readFile(cssPath,'utf8'),{from:cssPath})
+ await writeFile(join(dir,'fixture.css'),compiled.css)
+ await build({entryPoints:[join(root,'scripts/fixtures/axis-title-browser.tsx')],bundle:true,jsx:'automatic',format:'esm',platform:'browser',target:'es2022',outdir:dir,entryNames:'fixture',loader:{'.woff':'file','.woff2':'file','.png':'file','.svg':'file','.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},logLevel:'warning'})
  await writeFile(join(dir,'index.html'),'<meta charset="utf-8"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>')
  server=createServer(async(req,res)=>{
    try{
