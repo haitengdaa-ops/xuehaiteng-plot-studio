@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Type, Grid2X2, BookOpen, Palette, List, Shapes, Ruler } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { PALETTES } from '../theme/palettes'
 import { clearFontDefault, loadFontDefault, saveFontDefault } from '../theme/fontDefault'
@@ -34,7 +35,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
   return (
     <div className="style-panel">
       <details className="style-section" open>
-        <summary>字体设置</summary>
+        <summary><Type size={14} aria-hidden="true"/> <span>字体设置</span></summary>
         <div className="section-body">
           <div className="font-family-list" role="listbox" aria-label="字体类型">
             {FONT_FAMILIES.map((font) => (
@@ -119,7 +120,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
       </details>
 
       <details className="style-section" open>
-        <summary>坐标框线与刻度</summary>
+        <summary><Grid2X2 size={14} aria-hidden="true"/> <span>坐标框线与刻度</span></summary>
         <div className="section-body">
           {cartesian ? (
             <>
@@ -227,7 +228,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
       </details>
 
       <details className="style-section" open>
-        <summary>期刊预设</summary>
+        <summary><BookOpen size={14} aria-hidden="true"/> <span>期刊预设</span></summary>
         <div className="section-body">
           <label>
             排版预设
@@ -246,7 +247,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
       </details>
 
       <details className="style-section" open>
-        <summary>配色与线宽</summary>
+        <summary><Palette size={14} aria-hidden="true"/> <span>配色与线宽</span></summary>
         <div className="section-body">
           <label>
             配色方案
@@ -274,7 +275,7 @@ export function StylePanel({ style, templateId, onChange }: Props) {
       </details>
 
       <details className="style-section" open>
-        <summary>图例与标题</summary>
+        <summary><List size={14} aria-hidden="true"/> <span>图例与标题</span></summary>
         <div className="section-body">
           <label>
             主标题
@@ -388,14 +389,14 @@ export function StylePanel({ style, templateId, onChange }: Props) {
       </details>
 
       <details className="style-section" open>
-        <summary>图形尺寸与样式</summary>
+        <summary><Shapes size={14} aria-hidden="true"/> <span>图形尺寸与样式</span></summary>
         <div className="section-body">
           <GraphicStyleControls style={style} onChange={onChange} />
         </div>
       </details>
 
       <details className="style-section">
-        <summary>尺寸与分辨率</summary>
+        <summary><Ruler size={14} aria-hidden="true"/> <span>尺寸与分辨率</span></summary>
         <div className="section-body">
           <div className="size-presets">
             {SIZE_PRESETS.map((preset) => (

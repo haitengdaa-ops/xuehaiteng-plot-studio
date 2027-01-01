@@ -59,8 +59,8 @@ export function DataTable({ sheet, filename, onChange }: Props) {
         <button type="button" className="inspector-btn" onClick={addCol}>
           <Plus size={13} /> 增列
         </button>
-        <button type="button" className="inspector-btn" onClick={() => fileRef.current?.click()}>
-          <Upload size={13} /> 导入 CSV/XLSX
+        <button type="button" className="inspector-btn workbench-import" onClick={() => fileRef.current?.click()}>
+          <Upload size={13} /> 导入数据
         </button>
         <button
           type="button"
@@ -82,7 +82,7 @@ export function DataTable({ sheet, filename, onChange }: Props) {
           }}
         />
       </div>
-      <p className="inspector-hint">支持直接编辑或粘贴 Excel/CSV</p>
+      <div className="workbench-data-meta"><span>{sheet.rows.length} 行 · {sheet.columns.length} 列</span><span className="inspector-hint">支持粘贴 Excel/CSV</span></div>
       <div
         className="table-scroll"
         onPaste={(event) => {

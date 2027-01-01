@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, PanelLeft, PanelRight, RotateCcw, Save } from 'lucide-react'
+import { Copy, Download, PanelLeft, PanelRight, RotateCcw, Save, Maximize, Minimize, SlidersHorizontal, Table, Expand, FileImage, FileCode, MousePointer2 } from 'lucide-react'
 import { ChartTypeSelect } from '../components/ChartTypeSelect'
 import { DataTable } from '../components/DataTable'
 import { FigureStage, type FigureHandle } from '../components/FigureStage'
@@ -95,22 +95,28 @@ export function StudioPage() {
     <div className={`studio studio-workbench${leftOpen?'':' left-collapsed'}${rightOpen?'':' right-collapsed'}`}>
         <div className="canvas-toolbar workbench-toolbar">
           <ChartTypeSelect value={studio.templateId} onChange={studio.loadTemplate} />
-          <div className="canvas-actions">
-            <button type="button" aria-pressed={focusMode} data-testid="studio-focus" onClick={()=>{setLeftOpen(focusMode);setRightOpen(focusMode)}}>
-              {focusMode?'显示两侧工具':'专注绘图'}
+          <div className="canvas-actions" role="group" aria-label="绘图命令">
+            <div className="workbench-command-group">
+            <button type="button" className="workbench-focus" aria-pressed={focusMode} data-testid="studio-focus" onClick={()=>{setLeftOpen(focusMode);setRightOpen(focusMode)}}>
+              {focusMode?<Minimize size={15}/>:<Maximize size={15}/>} {focusMode?'退出专注':'专注绘图'}
             </button>
-            <button type="button" onClick={() => studio.saveProject()}>
+            </div>
+            <div className="workbench-command-group">
+            <button type="button" className="workbench-primary" onClick={() => studio.saveProject()}>
               <Save size={13} /> 保存
             </button>
             <button type="button" onClick={resetCurrent}>
-              重置
+              <RotateCcw size={15}/> 重置
             </button>
+            </div>
+            <div className="workbench-command-group">
             <button type="button" onClick={() => void figureRef.current?.exportPng(300)}>
-              <Download size={13} /> 导出 PNG
+              <FileImage size={15} /> PNG
             </button>
             <button type="button" onClick={() => void figureRef.current?.exportSvg()}>
-              导出 SVG
+              <FileCode size={15}/> SVG
             </button>
+            </div>
             {(studio.templateId === 'surface-3d' || studio.templateId === 'surface-contour' || studio.templateId === 'spectral-waterfall-3d' || studio.templateId === 'surface-observations') && (
               <button type="button" onClick={() => figureRef.current?.resetView()}>
                 <RotateCcw size={13} /> 视角复位
@@ -121,13 +127,13 @@ export function StudioPage() {
         <aside className="studio-side studio-data" aria-label="数据工具" data-testid="studio-data-panel">
           {leftOpen ? <>
             <div className="panel-head">
-              <span>数据与图表</span>
+              <span className="workbench-panel-title"><Table size={16}/> 数据与图表</span>
               <button type="button" className="icon-quiet" onClick={()=>setLeftOpen(false)} aria-label="收起数据工具" aria-expanded={leftOpen}><PanelLeft size={15}/></button>
             </div>
-            <div className="side-scroll">
+            <div className="side-scroll workbench-data-scroll">
               <div className="table-toolbar">
                 <span className="inspector-label">数据表</span>
-                <button type="button" className="inspector-btn" onClick={()=>setTableOpen(true)}>展开大表格</button>
+                <button type="button" className="inspector-btn" onClick={()=>setTableOpen(true)}><Expand size={13}/> 展开大表格</button>
               </div>
               {dataEditor}
             </div>
@@ -148,9 +154,11 @@ export function StudioPage() {
         )}
         <div className="canvas-stage">
           <div className="canvas-stage-stack">
-            <p className="chart-format-hint" data-testid="chart-format-hint">
-              提示：点击文字/数字/图形可调格式，按住图例或标题可自由拖拽位置，图例可横排或竖排
-            </p>
+            <div className="workbench-canvas-head">
+              <span className="workbench-canvas-label"><span className="workbench-indicator" aria-hidden="true"/> 绘图区</span>
+              <p className="chart-format-hint" data-testid="chart-format-hint"><MousePointer2 size={13}/> 点击图形调整格式 · 拖动标题或图例</p>
+              <span className="workbench-paper-size" title="当前图幅尺寸">{studio.style.widthCm} × {studio.style.heightCm} cm</span>
+            </div>
             <div className="canvas-paper-area" ref={paperAreaRef} data-testid="studio-paper-area">
             <FigureStage
               ref={figureRef}
@@ -196,17 +204,17 @@ export function StudioPage() {
         {rightOpen ? (
           <>
             <div className="panel-head">
-              <span>样式与导出</span>
+              <span className="workbench-panel-title"><SlidersHorizontal size={16}/> 样式与导出</span>
               <button type="button" className="icon-quiet" onClick={() => setRightOpen(false)} aria-label="收起检查器" aria-expanded={rightOpen}>
                 <PanelRight size={15} />
               </button>
             </div>
             <div className="side-tabs workbench-style-tabs">
-              <button type="button" className={tab === 'style' ? 'active' : ''} onClick={() => setTab('style')}>
-                样式
+              <button type="button" className={tab === 'style' ? 'active' : ''} aria-pressed={tab==='style'} onClick={() => setTab('style')}>
+                <SlidersHorizontal size={14}/> 样式
               </button>
-              <button type="button" className={tab === 'export' ? 'active' : ''} onClick={() => setTab('export')}>
-                导出
+              <button type="button" className={tab === 'export' ? 'active' : ''} aria-pressed={tab==='export'} onClick={() => setTab('export')}>
+                <Download size={14}/> 导出
               </button>
             </div>
             <div className="side-scroll">
