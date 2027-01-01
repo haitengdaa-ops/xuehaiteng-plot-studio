@@ -9,7 +9,7 @@ import {
   parseNumber,
   pearson,
 } from '../engine/stats'
-import { DIVERGING, figureColors } from '../theme/palettes'
+import { DIVERGING, figureColors, plotlyColorscale } from '../theme/palettes'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { cartesianLayout, legendOption, legendSlot, niceAxisMax, titleBand } from './layout'
 
@@ -866,7 +866,7 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
   const x = sheet.columns.slice(1).map((name) => combined ? (parseNumber(name) ?? NaN) : Number(String(name).replace(/[^\d.]/g, '')) || 0)
   const y = sheet.rows.map((row) => parseNumber(row[0] ?? '') ?? (combined ? NaN : 0))
   const z = sheet.rows.map((row) => sheet.columns.slice(1).map((_, index) => parseNumber(row[index + 1] ?? '') ?? (combined ? null : 0)))
-  const colorscale = style.continuousColormap
+  const colorscale = plotlyColorscale(style.continuousColormap)
   return {
     data: [
       {

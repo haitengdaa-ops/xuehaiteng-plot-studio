@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, Plus, RotateCcw } from 'lucide-react'
-import { PALETTES, CONTINUOUS_PALETTES, figureColors, normalizeCustomPalette, useBuiltinPalette, useCustomPalette } from '../theme/palettes'
+import { PALETTES, CONTINUOUS_PALETTES, figureColors, normalizeCustomPalette, applyBuiltinPalette, applyCustomPalette } from '../theme/palettes'
 import type { CustomPalette, FigureStyle, TemplateId } from '../types'
 type Props={style:FigureStyle;templateId:TemplateId;palettes:CustomPalette[];onChange:(style:FigureStyle)=>void;onAddPalette?:(palette:CustomPalette)=>void}
 function Strip({colors}:{colors:readonly string[]}){
@@ -19,7 +19,7 @@ export function PaletteControls({style,templateId,palettes,onChange,onAddPalette
    const raw=colors.trim().split(/[,，;\s]+/).filter(Boolean)
    if(raw.length<2||raw.length>64||raw.some(c=>!/^#?[0-9a-f]{6}$/i.test(c))){setError('请输入 2–64 个有效的六位 HEX 色码。');return}
    const palette={id:globalThis.crypto?.randomUUID?.()??'custom-'+Date.now(),name:name.trim()||'我的配色',colors:raw.map(c=>c.startsWith('#')?c:'#'+c)}
-   onAddPalette?.(palette);onChange(useCustomPalette(style,palette));setCreating(false);setError('')
+   onAddPalette?.(palette);onChange(applyCustomPalette(style,palette));setCreating(false);setError('')
  }
  const correlation=String(templateId).startsWith('correlation-')
  const paperHeatmap=templateId==='e-critic-heatmap'
@@ -28,8 +28,8 @@ export function PaletteControls({style,templateId,palettes,onChange,onAddPalette
  return <div className="studio-palette-controls" data-testid="studio-palette-controls">
    <div className="studio-palette-current"><span>当前配色 · {custom?.name??PALETTES.find(p=>p.id===style.paletteId)?.name??'Nature 经典'}</span><Strip colors={figureColors(style)}/></div>
    <div className="studio-palette-grid" role="group" aria-label="分类配色">
-    {PALETTES.map(p=>{const active=!custom&&style.paletteId===p.id;return <button type="button" key={p.id} className={'studio-palette-choice'+(active?' active':'')} aria-pressed={active} data-testid={'palette-'+p.id} title={p.note} onClick={()=>onChange(useBuiltinPalette(style,p.id))}><span className="studio-palette-name">{p.name}{active&&<Check size={12}/>}</span><Strip colors={p.colors}/></button>})}
-    {options.map(p=>{const active=custom?.id===p.id;return <button type="button" key={p.id} className={'studio-palette-choice'+(active?' active':'')} aria-pressed={active} title={p.name} onClick={()=>onChange(useCustomPalette(style,p))}><span className="studio-palette-name">{p.name}{active&&<Check size={12}/>}</span><Strip colors={p.colors}/></button>})}
+    {PALETTES.map(p=>{const active=!custom&&style.paletteId===p.id;return <button type="button" key={p.id} className={'studio-palette-choice'+(active?' active':'')} aria-pressed={active} data-testid={'palette-'+p.id} title={p.note} onClick={()=>onChange(applyBuiltinPalette(style,p.id))}><span className="studio-palette-name">{p.name}{active&&<Check size={12}/>}</span><Strip colors={p.colors}/></button>})}
+    {options.map(p=>{const active=custom?.id===p.id;return <button type="button" key={p.id} className={'studio-palette-choice'+(active?' active':'')} aria-pressed={active} title={p.name} onClick={()=>onChange(applyCustomPalette(style,p))}><span className="studio-palette-name">{p.name}{active&&<Check size={12}/>}</span><Strip colors={p.colors}/></button>})}
    </div>
    <button type="button" className="studio-palette-add" aria-expanded={creating} onClick={()=>{setCreating(!creating);setColors(figureColors(style).join(', '));setError('')}}><Plus size={14}/> 自定义配色</button>
    {creating&&<div className="studio-palette-form"><label>方案名称<input value={name} onChange={e=>setName(e.target.value)}/></label><label>HEX 色码<textarea rows={3} value={colors} onChange={e=>setColors(e.target.value)}/></label>{error&&<small role="alert">{error}</small>}<button type="button" onClick={save}>保存并应用</button></div>}

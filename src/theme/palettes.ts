@@ -101,12 +101,12 @@ export function normalizeCustomPalette(raw: unknown): CustomPalette | undefined 
 export function figureColors(style: Pick<FigureStyle,'paletteId'|'customPalette'>): string[] {
   return normalizeCustomPalette(style.customPalette)?.colors??paletteById(style.paletteId).colors
 }
-export function useBuiltinPalette(style: FigureStyle,id: PaletteId): FigureStyle {
+export function applyBuiltinPalette(style: FigureStyle,id: PaletteId): FigureStyle {
   const next={...style,paletteId:id}
   delete next.customPalette
   return next
 }
-export function useCustomPalette(style: FigureStyle,palette: CustomPalette): FigureStyle {
+export function applyCustomPalette(style: FigureStyle,palette: CustomPalette): FigureStyle {
   const customPalette=normalizeCustomPalette(palette)
   return customPalette?{...style,customPalette}:style
 }
@@ -116,3 +116,9 @@ export const CONTINUOUS_PALETTES=[
   {id:'RdBu',colors:DIVERGING.RdBu},
   {id:'PuOr',colors:DIVERGING.PuOr},
 ] as const
+// Plotly has no built-in PuOr scale, so every continuous choice is passed as
+// explicit stops that match the swatches in the palette laboratory.
+export function plotlyColorscale(id: FigureStyle['continuousColormap']): [number, string][] {
+  const colors=CONTINUOUS_PALETTES.find(palette=>palette.id===id)?.colors??paletteById('viridis').colors
+  return colors.map((color,index)=>[index/Math.max(1,colors.length-1), color])
+}

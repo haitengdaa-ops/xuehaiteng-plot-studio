@@ -1,6 +1,6 @@
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { parseNumber } from '../engine/stats'
-import { figureColors } from '../theme/palettes'
+import { figureColors, plotlyColorscale } from '../theme/palettes'
 import { scientificLayout, scientificSceneGeometry, scientificColorbar } from './plotlyLayout'
 export const SCIENTIFIC_PLOTLY_IDS = ["spectral-waterfall-3d","contour-observations","surface-observations"] as const
 type Id=typeof SCIENTIFIC_PLOTLY_IDS[number]
@@ -14,7 +14,7 @@ export function scientificPayload(id:Id,sheet:Sheet,style:FigureStyle){
   const label=(key:string)=>style.seriesLabels?.[key]??key
   const value=(r:string[],i:number)=>parseNumber(r[i]??'')
   const opacity=style.seriesOpacity/100
-  const cmap=style.continuousColormap==='YlGnBu'?'YlGnBu':style.continuousColormap==='RdBu'?'RdBu':style.continuousColormap==='PuOr'?'PuOr':'Viridis'
+  const cmap=plotlyColorscale(style.continuousColormap)
   let note=''
   if(id==='spectral-waterfall-3d'){
     const groups=new Map<string,{x:number,y:number}[]>()

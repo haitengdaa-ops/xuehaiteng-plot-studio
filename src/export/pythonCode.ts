@@ -635,8 +635,9 @@ function groupedBarPython(style: FigureStyle): string {
   const hidden = new Set(style.hiddenSeries ?? [])
   const control = style.seriesLabels?.['对照组'] || '对照组'
   const treatment = style.seriesLabels?.['实验组'] || '实验组'
-  const controlColor = style.seriesColors?.['对照组']
-  const treatmentColor = style.seriesColors?.['实验组']
+  const palette = figureColors(style)
+  const controlColor = style.seriesColors?.['对照组'] ?? palette[0]
+  const treatmentColor = style.seriesColors?.['实验组'] ?? palette[1] ?? palette[0]
   const lines = ['import numpy as np', 'x = np.arange(len(df))', 'w = bar_width / 2']
   if (!hidden.has('对照组')) {
     lines.push(`ax.bar(x - w/2, df.iloc[:, 1], w, yerr=df.iloc[:, 2], capsize=3, label=${JSON.stringify(control)}, alpha=series_alpha, linewidth=bar_edge, edgecolor="#1A1A1A"${controlColor ? `, color=${JSON.stringify(controlColor)}` : ''})`)
@@ -670,20 +671,17 @@ function multiLinePython(style: FigureStyle): string {
     `hidden = ${JSON.stringify([...hidden])}`,
     `rename = ${JSON.stringify(rename)}`,
     `colors = ${JSON.stringify(colors)}`,
+    `palette = ${JSON.stringify(figureColors(style))}`,
     `overrides = ${JSON.stringify(overrides)}`,
-    'for i in range(1, df.shape[1], 3):',
+    'for n, i in enumerate(range(1, df.shape[1], 3)):',
     '    name = str(df.columns[i])',
     '    if name in hidden:',
     '        continue',
     '    label = rename.get(name, name)',
-    '    color = colors.get(name)',
-    '    plot_kw = {"marker": "o", "linewidth": line_width, "markersize": marker_size, "alpha": series_alpha, "label": label}',
-    '    if color:',
-    '        plot_kw["color"] = color',
+    '    color = colors.get(name, palette[n % len(palette)])',
+    '    plot_kw = {"marker": "o", "linewidth": line_width, "markersize": marker_size, "alpha": series_alpha, "label": label, "color": color}',
     '    ax.plot(df.iloc[:, 0], df.iloc[:, i], **plot_kw)',
-    '    fill_kw = {"alpha": 0.16 * series_alpha}',
-    '    if color:',
-    '        fill_kw["color"] = color',
+    '    fill_kw = {"alpha": 0.16 * series_alpha, "color": color}',
     '    ax.fill_between(df.iloc[:, 0], df.iloc[:, i+1], df.iloc[:, i+2], **fill_kw)',
   ]
   if (style.showLabels !== false && style.showDataLabels !== false) {
@@ -707,13 +705,14 @@ function dualAxisPython(style: FigureStyle): string {
     `hidden = ${JSON.stringify([...hidden])}`,
     `rename = ${JSON.stringify(rename)}`,
     `colors = ${JSON.stringify(colors)}`,
+    `palette = ${JSON.stringify(figureColors(style))}`,
     'if left_name not in hidden:',
     '    left_label = rename.get(left_name, left_name)',
-    '    ax.plot(df.iloc[:, 0], df.iloc[:, 1], color=colors.get(left_name, "#1F4E79"), linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=left_label)',
+    '    ax.plot(df.iloc[:, 0], df.iloc[:, 1], color=colors.get(left_name, palette[0]), linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=left_label)',
     '    ax.set_ylabel(left_label)',
     'if right_name not in hidden:',
     '    right_label = rename.get(right_name, right_name)',
-    '    ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color=colors.get(right_name, "#D55E00"), linestyle="--", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=right_label)',
+    '    ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color=colors.get(right_name, palette[1 % len(palette)]), linestyle="--", linewidth=line_width, marker="o", markersize=marker_size, alpha=series_alpha, label=right_label)',
     '    ax2.set_ylabel(right_label)',
   ]
   return lines.join('\n')
