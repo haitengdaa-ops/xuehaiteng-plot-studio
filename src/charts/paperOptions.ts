@@ -9,6 +9,8 @@ import {
 import { alignedWeights, type EvaluationResult } from '../engine/evaluate'
 import type { FigureStyle, PaperStage } from '../types'
 import { cartesianLayout, legendOption, legendSlot, titleBand } from './layout'
+import { linePaint, resolveSeriesChartStyle } from './chartStyles'
+import { echartsDash, echartsLineDash } from './lineStyles'
 
 const PAPER_WEIGHT_COLORS: Record<string, string> = {
   CCP: '#1F4E79',
@@ -166,6 +168,7 @@ export function buildPaperHeatmapOption(
         emphasis: { itemStyle: { shadowBlur: 0 } },
       },
       {
+        name: '分区界线',
         type: 'custom',
         silent: true,
         clip: false,
@@ -187,13 +190,18 @@ export function buildPaperHeatmapOption(
           const yTop = topCenter - half
           const yBottom = api.coord([0, HEATMAP_ROW_ORDER.length - 1])[1] + half
           const dashed = params.dataIndex === 0
+          const key = dashed ? '分区界线' : '阶段分界'
+          const spec = resolveSeriesChartStyle(style, key, dashed ? 0 : 1)
+          const paint = linePaint(style, key, dashed ? 0 : 1, dashed ? 'dashed' : 'solid')
+          const fallback = dashed ? '#D95F02' : '#4D4D4D'
           return {
             type: 'line',
             shape: { x1: x, y1: yTop, x2: x, y2: yBottom },
             style: {
-              stroke: dashed ? '#D95F02' : '#4D4D4D',
-              lineWidth: dashed ? 1.6 : 1.4,
-              lineDash: dashed ? [6, 4] : undefined,
+              stroke: style.seriesChartStyles?.[key]?.color || fallback,
+              lineWidth: paint.hidden ? 0 : (style.seriesChartStyles?.[key]?.lineWidth ?? (dashed ? 1.6 : 1.4)),
+              lineDash: echartsLineDash(paint.lineType) ?? (dashed && !style.seriesChartStyles?.[key]?.lineType ? [6, 4] : undefined),
+              opacity: spec.opacity ?? 1,
             },
           }
         },
@@ -309,7 +317,7 @@ export function buildStageDecayOption(
           data: [
             {
               yAxis: evaluation.tProfitHigh,
-              lineStyle: { color: '#1B7837', type: 'dotted', width: 1.15 },
+              lineStyle: { color: style.seriesChartStyles?.['Ⅰ/Ⅱ级']?.color || '#1B7837', type: echartsDash(linePaint(style, 'Ⅰ/Ⅱ级', 0, 'dotted').lineType), width: linePaint(style, 'Ⅰ/Ⅱ级', 0, 'dotted').width || 1.15, opacity: resolveSeriesChartStyle(style, 'Ⅰ/Ⅱ级', 0).opacity },
               label: {
                 formatter: `Ⅰ/Ⅱ级 (${formatDataNumber(evaluation.tProfitHigh,style)})`,
                 color: '#1B7837',
@@ -320,7 +328,7 @@ export function buildStageDecayOption(
             },
             {
               yAxis: evaluation.tProfitLow,
-              lineStyle: { color: '#D95F02', type: 'dashed', width: 1.1 },
+              lineStyle: { color: style.seriesChartStyles?.['Ⅱ/Ⅲ级']?.color || '#D95F02', type: echartsDash(linePaint(style, 'Ⅱ/Ⅲ级', 1, 'dashed').lineType), width: linePaint(style, 'Ⅱ/Ⅲ级', 1, 'dashed').width || 1.1, opacity: resolveSeriesChartStyle(style, 'Ⅱ/Ⅲ级', 1).opacity },
               label: {
                 formatter: `Ⅱ/Ⅲ级 (${formatDataNumber(evaluation.tProfitLow,style)})`,
                 color: '#D95F02',
@@ -331,7 +339,7 @@ export function buildStageDecayOption(
             },
             {
               yAxis: evaluation.tLoss,
-              lineStyle: { color: '#B2182B', type: 'dashed', width: 1.1 },
+              lineStyle: { color: style.seriesChartStyles?.['Ⅳ/Ⅴ级']?.color || '#B2182B', type: echartsDash(linePaint(style, 'Ⅳ/Ⅴ级', 2, 'dashed').lineType), width: linePaint(style, 'Ⅳ/Ⅴ级', 2, 'dashed').width || 1.1, opacity: resolveSeriesChartStyle(style, 'Ⅳ/Ⅴ级', 2).opacity },
               label: {
                 formatter: `Ⅳ/Ⅴ级 (${formatDataNumber(evaluation.tLoss,style)})`,
                 color: '#B2182B',
@@ -342,7 +350,7 @@ export function buildStageDecayOption(
             },
             {
               yAxis: evaluation.t0Mean,
-              lineStyle: { color: '#636363', type: 'dotted', width: 1 },
+              lineStyle: { color: style.seriesChartStyles?.['T0 均值']?.color || '#636363', type: echartsDash(linePaint(style, 'T0 均值', 3, 'dotted').lineType), width: linePaint(style, 'T0 均值', 3, 'dotted').width || 1, opacity: resolveSeriesChartStyle(style, 'T0 均值', 3).opacity },
               label: {
                 formatter: `T0 均值 (${formatDataNumber(evaluation.t0Mean,style)})`,
                 color: '#636363',

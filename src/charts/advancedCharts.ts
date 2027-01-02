@@ -4,14 +4,14 @@ import { boxStats, gaussianKde, mean, parseNumber, pearson, sampleStd } from '..
 import { figureColors } from '../theme/palettes'
 import { legendOption, getLayoutViewport, correlationTriangleRects, cartesianLayout, setLayoutViewport } from './layout'
 import { resolvedChartOptions, resolveSeriesChartStyle } from './chartStyles'
-import { echartsDash, echartsMarker } from './lineStyles'
+import { echartsDash, echartsMarker, lineHidden } from './lineStyles'
 
 export const ADVANCED_IDS = ["raincloud","joint-marginal","model-residual","inset-zoom","ridge-density","cluster-heatmap","taylor-diagram","forest-interval","bland-altman","ecdf","qq-normal","waterfall-change","dumbbell","slope-graph","lollipop","control-chart","rolling-mean","step-response","normalized-stack","scatter-matrix","ternary-scatter","pca-biplot","correlation-triangle","sobol-intervals","vector-scalar-field","broken-axis-bars"] as const
 type AdvancedId = typeof ADVANCED_IDS[number]
 export function isAdvancedChart(id: TemplateId): id is AdvancedId { return (ADVANCED_IDS as readonly string[]).includes(id) }
 type Point = [number, number]
 type Poly = { points: Point[]; color?: string }
-type Trace = { name: string; panel: number; kind: 'line'|'scatter'|'polygon'; color: string; points?: (Point|null)[]; polygons?: Poly[]; dash?: boolean; opacity?: number; symbol?: string; size?: number; legend?: boolean }
+type Trace = { name: string; panel: number; kind: 'line'|'scatter'|'polygon'; color: string; points?: (Point|null)[]; polygons?: Poly[]; dash?: boolean; opacity?: number; symbol?: string; size?: number; legend?: boolean; arrow?: boolean; arrows?: [number,number,number,number][] }
 type Panel = { rect: [number,number,number,number]; x: string; y: string; xmin?: number; xmax?: number; ymin?: number; ymax?: number; xticks?: string[]; yticks?: string[]; hideX?: boolean; hideY?: boolean; equal?: boolean; inset?: boolean }
 type Model = { panels: Panel[]; traces: Trace[]; note?: string }
 const sequence = (n: number) => Array.from({length:n}, (_,i)=>i)
@@ -117,11 +117,12 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
     const scores=z.map(r=>[r.reduce((s,x,i)=>s+x*eig[i][u],0),r.reduce((s,x,i)=>s+x*eig[i][w],0)] as Point)
     const scale=Math.max(1,...scores.flatMap(q=>q.map(Math.abs)))*0.75
     p.x='PC1 ('+(100*l1/n).toFixed(1)+'%)';p.y='PC2 ('+(100*l2/n).toFixed(1)+'%)';p.equal=true
-    const bounds=extent(scores.flatMap(q=>q));p.xmin=bounds[0];p.xmax=bounds[1];p.ymin=bounds[0];p.ymax=bounds[1]
+    const loads=sequence(n).map(i=>[eig[i][u]*Math.sqrt(l1)*scale,eig[i][w]*Math.sqrt(l2)*scale] as Point)
+    const xb=extent([...scores.map(q=>q[0]),0,...loads.map(q=>q[0])]), yb=extent([...scores.map(q=>q[1]),0,...loads.map(q=>q[1])])
+    p.xmin=xb[0];p.xmax=xb[1];p.ymin=yb[0];p.ymax=yb[1]
     scatter('样本得分',0,scores)
-    for(let i=0;i<n;i++){const x=eig[i][u]*Math.sqrt(l1)*scale,y=eig[i][w]*Math.sqrt(l2)*scale
-      const angle=Math.atan2(y,x),h=0.10*scale
-      line(name(i+1)+' 载荷 × '+scale.toFixed(2),i+1,segments([[[0,0],[x,y]],[[x-h*Math.cos(angle-.45),y-h*Math.sin(angle-.45)],[x,y],[x-h*Math.cos(angle+.45),y-h*Math.sin(angle+.45)]]]))
+    for(let i=0;i<n;i++){const [x,y]=loads[i]
+      line(name(i+1)+' 载荷 × '+scale.toFixed(2),i+1,[[0,0],[x,y]],{arrow:true,arrows:[[0,0,x,y]]})
     }
   }else if(id==='correlation-triangle'){
     const n=sheet.columns.length
@@ -163,10 +164,11 @@ export function advancedModel(id:AdvancedId,sheet:Sheet,style:FigureStyle):Model
     p.rect=[0.12,0.17,0.70,0.66];p.equal=true
     poly('标量场',0,pts.map(([x,y,,,s])=>({points:rect(x-dx/2,x+dx/2,y-dy/2,y+dy/2),color:hue((s-lo)/(hi-lo||1))})),{legend:false,opacity:1})
     const arrows:Point[][]=[]
-    for(const [x,y,u,w] of pts){if(u===0&&w===0)continue;const a=Math.atan2(w,u),ex=x+u*scale,ey=y+w*scale,h=Math.min(.16*Math.min(dx,dy),.32*Math.hypot(u,w)*scale)
-      arrows.push([[x,y],[ex,ey]],[[ex-h*Math.cos(a-.55),ey-h*Math.sin(a-.55)],[ex,ey],[ex-h*Math.cos(a+.55),ey-h*Math.sin(a+.55)]])
+    const heads:[number,number,number,number][]=[]
+    for(const [x,y,u,w] of pts){if(u===0&&w===0)continue;const ex=x+u*scale,ey=y+w*scale
+      arrows.push([[x,y],[ex,ey]]); heads.push([x,y,ex,ey])
     }
-    line('矢量（统一比例）',1,segments(arrows),{color:'#172532'})
+    line('矢量（统一比例）',1,segments(arrows),{color:'#172532',arrow:true,arrows:heads})
     panels.push({rect:[0.87,0.24,0.025,0.52],x:'',y:name(4),hideX:true,xmin:0,xmax:1,ymin:lo,ymax:hi===lo?lo+1:hi})
     poly('标量色标',0,sequence(32).map(i=>({points:rect(0,1,lo+(hi-lo||1)*i/32,lo+(hi-lo||1)*(i+1)/32),color:hue((i+.5)/32)})),{panel:1,legend:false,opacity:1})
   }else if(id==='broken-axis-bars'){
@@ -350,7 +352,7 @@ export function advancedOption(id:AdvancedId,sheet:Sheet,style:FigureStyle):ECha
     const [l,b,w,h]=p.rect
     if(p.equal && p.xmin!==undefined&&p.xmax!==undefined&&p.ymin!==undefined&&p.ymax!==undefined){
       const ratio=(p.xmax-p.xmin)/(p.ymax-p.ymin),width=Math.min(view.width*w,view.height*h*ratio),height=width/ratio
-      return {left:view.width*l+(view.width*w-width)/2,top:view.height*(1-b-h)+(view.height*h-height)/2,width,height,containLabel:false}
+      return {left:view.width*l+(view.width*w-width)/2,top:view.height*(1-b-h),width,height,containLabel:false}
     }
     return {left:l*100+'%',top:(1-b-h)*100+'%',width:w*100+'%',height:h*100+'%',containLabel:false,show:p.inset??false,backgroundColor:'#fff',borderColor:'#888'}
   })
@@ -371,19 +373,32 @@ export function advancedOption(id:AdvancedId,sheet:Sheet,style:FigureStyle):ECha
       return {...base,type:'custom',silent:true,clip:true,z:2+t.panel*20,
         renderItem:(params:{dataIndex:number},api:{coord:(p:Point)=>number[]})=>{
           const polygon=polygons[params.dataIndex];if(!polygon)return
-          return {type:'polygon',shape:{points:polygon.points.map(p=>api.coord(p))},style:{fill:polygon.color??t.color,stroke:polygon.color??t.color,lineWidth:0.5,opacity:(t.opacity??0.85)*opacity}}
+          const spec=resolveSeriesChartStyle(style,t.name,0)
+          const own=style.seriesChartStyles?.[t.name]
+          return {type:'polygon',shape:{points:polygon.points.map(p=>api.coord(p))},style:{fill:polygon.color??spec.color??t.color,stroke:own?.color??polygon.color??t.color,lineWidth:own?.lineType==='none'?0:(own?.lineWidth??0.5),lineDash:own?.lineType==='dashed'?[6,4]:own?.lineType==='dotted'?[2,3]:own?.lineType==='dashdot'?[8,3,2,3]:undefined,opacity:(spec.opacity??t.opacity??0.85)*opacity}}
         },data:polygons.map(p=>p.points.flat()),encode:{x:[],y:[]},itemStyle:{color:t.color}}
     }
     const spec=resolveSeriesChartStyle(style,t.name,0)
+    const own=style.seriesChartStyles?.[t.name]??{}
+    const lineType=own.lineType??(t.dash?'dashed':spec.lineType)
+    const hidden=t.kind==='line'&&lineHidden(lineType,own.showLine??spec.showLine)
     const marker=spec.marker&&spec.marker!=='circle'?echartsMarker(spec.marker):(t.symbol??'circle')
-    return {...base,type:t.kind,data:(t.points??[]).map(p=>p??[null,null]),symbol:marker,symbolSize:(spec.markerSize??style.symbolSize)*(t.size??1),showSymbol:t.kind==='scatter'||spec.marker!=='none'&&style.chartPreset==='markers',connectNulls:false,
-      lineStyle:{color:spec.color||t.color,width:spec.showLine===false?0:(spec.lineWidth??style.lineWidth),type:t.dash?'dashed':echartsDash(spec.lineType),opacity:spec.opacity??t.opacity??1},itemStyle:{color:spec.markerFilled===false?'#ffffff':(spec.color||t.color),borderColor:spec.color||t.color,borderWidth:spec.markerFilled===false||spec.edge?1.4:0,opacity:spec.opacity??t.opacity??1},z:5+t.panel*20}
+    const showSymbol=t.kind==='scatter'||(own.marker!=null&&own.marker!=='none')||(hidden&&t.kind==='line')||(spec.marker!=='none'&&style.chartPreset==='markers')
+    return {...base,type:t.kind,data:(t.points??[]).map(p=>p??[null,null]),symbol:hidden&&(!own.marker||own.marker==='none')?'circle':marker,symbolSize:(spec.markerSize??style.symbolSize)*(t.size??1),showSymbol,connectNulls:false,
+      strokeDash:lineType,doubleStroke:lineType==='double'&&!hidden,arrowEnds:t.arrows,arrowHead:spec.arrowHead,arrowSize:spec.arrowSize,
+      lineStyle:{color:spec.color||t.color,width:hidden?0:(own.lineWidth??spec.lineWidth??style.lineWidth),type:echartsDash(lineType),opacity:spec.opacity??t.opacity??1},itemStyle:{color:spec.markerFilled===false?'#ffffff':(spec.color||t.color),borderColor:spec.color||t.color,borderWidth:spec.markerFilled===false||spec.edge?1.4:0,opacity:spec.opacity??t.opacity??1},z:5+t.panel*20}
   })
   // Custom polygons do not automatically contribute all vertices to the axis extent.
   for(let i=0;i<model.panels.length;i++){
     const p=model.panels[i],pts=model.traces.filter(t=>t.panel===i).flatMap(t=>[...(t.points??[]).filter((q):q is Point=>q!==null),...(t.polygons??[]).flatMap(q=>q.points)])
     if(pts.length){const x=extent(pts.map(q=>q[0])),y=extent(pts.map(q=>q[1]));p.xmin??=x[0];p.xmax??=x[1];p.ymin??=y[0];p.ymax??=y[1]}
   }
+  const legend=legendOption(style,{data:model.traces.filter(t=>t.legend!==false).map(t=>t.name)}) as Record<string,unknown>
+  const plot=grid[0]
+  if(style.showLegend&&!style.legendDrag&&style.legendPosition!=='top'&&style.legendPosition!=='right'&&plot&&typeof plot.top==='number'&&typeof plot.height==='number'&&plot.top+plot.height+78<view.height-36){
+    legend.top=plot.top+plot.height+62
+    legend.bottom=undefined
+  }
   return {backgroundColor:'#fff',animation:false,title:{text:style.title,subtext:model.note??style.subtitle,left:'center',top:6,textStyle:{fontSize:style.titleSize,fontFamily:style.fontFamily}},
-    legend:legendOption(style,{data:model.traces.filter(t=>t.legend!==false).map(t=>t.name)}),tooltip:{trigger:'item'},grid,xAxis:axes('x'),yAxis:axes('y'),series} as unknown as EChartsOption
+    legend,tooltip:{trigger:'item'},grid,xAxis:axes('x'),yAxis:axes('y'),series} as unknown as EChartsOption
 }

@@ -18,6 +18,7 @@
     "verify:line-styles": "tsx scripts/verify-line-styles.ts",
     "verify:annotation-drag": "tsx scripts/verify-annotation-drag.ts",
     "verify:chart-styles": "tsx scripts/verify-chart-styles.ts",
+    "verify:element-styles": "tsx scripts/verify-element-styles.ts",
     "verify:annotation-families": "tsx scripts/verify-annotation-families.mjs"
   },
   "dependencies": {

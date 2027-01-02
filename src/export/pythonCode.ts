@@ -392,8 +392,8 @@ if ${resolvedChartOptions(style).heatLabels ? 'True' : 'False'}:
         for j in range(E.shape[1]):
             color = "white" if E[i, j] >= 0.44 else "#1A1A1A"
             ax.text(j, i, f"{E[i, j]:.${displayDecimals(style)}f}\\n({grades[i][j]})", ha="center", va="center", color=color, fontsize=${Math.max(8, style.fontSize - 1)})
-ax.axvline(1.5, color="#D95F02", linestyle="--", linewidth=1.6)
-ax.axvline(3.5, color="#4D4D4D", linewidth=1.4)
+ax.axvline(1.5, color=${JSON.stringify(style.seriesChartStyles?.['分区界线']?.color || '#D95F02')}, linestyle=${JSON.stringify(style.seriesChartStyles?.['分区界线']?.lineType === 'dotted' ? ':' : style.seriesChartStyles?.['分区界线']?.lineType === 'dashdot' ? '-.' : style.seriesChartStyles?.['分区界线']?.lineType === 'solid' ? '-' : '--')}, linewidth=${style.seriesChartStyles?.['分区界线']?.lineWidth ?? 1.6})
+ax.axvline(3.5, color=${JSON.stringify(style.seriesChartStyles?.['阶段分界']?.color || '#4D4D4D')}, linestyle=${JSON.stringify(style.seriesChartStyles?.['阶段分界']?.lineType === 'dashed' ? '--' : style.seriesChartStyles?.['阶段分界']?.lineType === 'dotted' ? ':' : '-')}, linewidth=${style.seriesChartStyles?.['阶段分界']?.lineWidth ?? 1.4})
 ax.set_xticks(range(len(stages)), stages)
 ax.set_yticks(range(len(modes)), modes)
 ax.set_title(${JSON.stringify(style.title || '跨阶段统一综合指数 E 与 Fisher-Jenks 分级')}, pad=28)
@@ -427,10 +427,10 @@ ax.axvspan(0.5, 2.5, color="#FDE0C2", alpha=0.55, zorder=0)
 ${graphicDefaults(style)}
 ax.plot(stages, emax, marker="s", linestyle="--", color="#2B8CBE", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段最优模式 Emax")
 ax.plot(stages, means, marker="o", color="#084081", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label="阶段均值")
-ax.axhline(${evaluation.tProfitHigh}, color="#1B7837", linestyle=":", label=${JSON.stringify(`Ⅰ/Ⅱ级 (${formatDataNumber(evaluation.tProfitHigh,style)})`)})
-ax.axhline(${evaluation.tProfitLow}, color="#D95F02", linestyle="--", label=${JSON.stringify(`Ⅱ/Ⅲ级 (${formatDataNumber(evaluation.tProfitLow,style)})`)})
-ax.axhline(${evaluation.tLoss}, color="#B2182B", linestyle="--", label=${JSON.stringify(`Ⅳ/Ⅴ级 (${formatDataNumber(evaluation.tLoss,style)})`)})
-ax.axhline(${evaluation.t0Mean}, color="#636363", linestyle=":", label=${JSON.stringify(`T0 均值 (${formatDataNumber(evaluation.t0Mean,style)})`)})
+ax.axhline(${evaluation.tProfitHigh}, color=${JSON.stringify(style.seriesChartStyles?.['Ⅰ/Ⅱ级']?.color || '#1B7837')}, linestyle=${JSON.stringify(style.seriesChartStyles?.['Ⅰ/Ⅱ级']?.lineType === 'dashed' ? '--' : style.seriesChartStyles?.['Ⅰ/Ⅱ级']?.lineType === 'solid' ? '-' : ':')}, linewidth=${style.seriesChartStyles?.['Ⅰ/Ⅱ级']?.lineWidth ?? 1.15}, label=${JSON.stringify(`Ⅰ/Ⅱ级 (${formatDataNumber(evaluation.tProfitHigh,style)})`)})
+ax.axhline(${evaluation.tProfitLow}, color=${JSON.stringify(style.seriesChartStyles?.['Ⅱ/Ⅲ级']?.color || '#D95F02')}, linestyle=${JSON.stringify(style.seriesChartStyles?.['Ⅱ/Ⅲ级']?.lineType === 'dotted' ? ':' : style.seriesChartStyles?.['Ⅱ/Ⅲ级']?.lineType === 'solid' ? '-' : '--')}, linewidth=${style.seriesChartStyles?.['Ⅱ/Ⅲ级']?.lineWidth ?? 1.1}, label=${JSON.stringify(`Ⅱ/Ⅲ级 (${formatDataNumber(evaluation.tProfitLow,style)})`)})
+ax.axhline(${evaluation.tLoss}, color=${JSON.stringify(style.seriesChartStyles?.['Ⅳ/Ⅴ级']?.color || '#B2182B')}, linestyle=${JSON.stringify(style.seriesChartStyles?.['Ⅳ/Ⅴ级']?.lineType === 'dotted' ? ':' : style.seriesChartStyles?.['Ⅳ/Ⅴ级']?.lineType === 'solid' ? '-' : '--')}, linewidth=${style.seriesChartStyles?.['Ⅳ/Ⅴ级']?.lineWidth ?? 1.1}, label=${JSON.stringify(`Ⅳ/Ⅴ级 (${formatDataNumber(evaluation.tLoss,style)})`)})
+ax.axhline(${evaluation.t0Mean}, color=${JSON.stringify(style.seriesChartStyles?.['T0 均值']?.color || '#636363')}, linestyle=${JSON.stringify(style.seriesChartStyles?.['T0 均值']?.lineType === 'dashed' ? '--' : style.seriesChartStyles?.['T0 均值']?.lineType === 'solid' ? '-' : ':')}, linewidth=${style.seriesChartStyles?.['T0 均值']?.lineWidth ?? 1}, label=${JSON.stringify(`T0 均值 (${formatDataNumber(evaluation.t0Mean,style)})`)})
 ax.set_ylim(0, 0.9)
 ax.set_yticks([0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90])
 ax.set_ylabel(${JSON.stringify(style.ylabel || '综合评价指数 E')})
@@ -620,6 +620,7 @@ function advancedPython(id: Parameters<typeof advancedModel>[0], sheet: Sheet, s
 import json
 import numpy as np
 from matplotlib.patches import Polygon, Patch
+from matplotlib.lines import Line2D
 
 model = json.loads(${JSON.stringify(JSON.stringify(model))})
 cfg = json.loads(${JSON.stringify(JSON.stringify(settings))})
@@ -653,13 +654,34 @@ for t in model["traces"]:
         hatch = chart_style.get("hatches", {}).get(t["name"], "")
         for poly in t.get("polygons", []):
             c = poly.get("color", color)
-            ax.add_patch(Polygon(poly["points"], closed=True, facecolor=c, edgecolor=c, linewidth=0.5, alpha=alpha, hatch=hatch))
+            edge_w = 0 if spec.get("lineType") == "none" else spec.get("lineWidth", 0.5)
+            edge_ls = {"solid":"-","dashed":"--","dotted":":","dashdot":"-.","double":"-","none":"None"}.get(spec.get("lineType","solid"), "-")
+            ax.add_patch(Polygon(poly["points"], closed=True, facecolor=c, edgecolor=spec.get("color", c), linewidth=edge_w, linestyle=edge_ls, alpha=alpha, hatch=hatch))
+            if spec.get("lineType") == "double" and edge_w:
+                ax.add_patch(Polygon(poly["points"], closed=True, facecolor="none", edgecolor=spec.get("color", c), linewidth=max(0.6, float(edge_w) * 0.7), alpha=alpha))
         artist = Patch(facecolor=color, alpha=alpha, hatch=hatch)
     else:
         pts = np.array([p if p is not None else [np.nan,np.nan] for p in t.get("points", [])], dtype=float).reshape(-1,2)
         marker = chart_style.get("markers", {}).get(t["name"], "D" if t.get("symbol")=="diamond" else "o")
         if t["kind"] == "line":
-            artist, = ax.plot(pts[:,0], pts[:,1], color=color, alpha=spec.get("opacity", alpha), linewidth=0 if spec.get("showLine") is False else spec.get("lineWidth", cfg["lineWidth"]), linestyle="--" if t.get("dash") else chart_style.get("dashes", {}).get(t["name"], "-"), marker=None if marker == "None" else marker, markersize=spec.get("markerSize", cfg["symbolSize"]))
+            dash = chart_style.get("dashes", {}).get(t["name"], "--" if t.get("dash") else "-")
+            hidden = spec.get("showLine") is False or spec.get("lineType") == "none" or dash == "None"
+            width = 0 if hidden else spec.get("lineWidth", cfg["lineWidth"])
+            mark = None if marker == "None" and not hidden else ("o" if marker == "None" else marker)
+            if t.get("arrow"):
+                ends = t.get("arrows") or []
+                head = spec.get("arrowHead", "filled")
+                size = float(spec.get("arrowSize", 10))
+                style_map = {"none": "-", "open": "->", "filled": "-|>", "triangle": "-|>", "double": "<|-|>"}
+                for x0, y0, x1, y1 in ends:
+                    ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops={"arrowstyle": style_map.get(head, "-|>"), "color": color, "lw": width or 1.2, "mutation_scale": size, "linestyle": "solid" if dash in ("-", "None") else dash, "alpha": spec.get("opacity", alpha), "fill": head != "open"})
+                    if mark:
+                        ax.plot([x0, x1], [y0, y1], linestyle="None", marker=mark, color=color, markersize=spec.get("markerSize", cfg["symbolSize"]), alpha=spec.get("opacity", alpha))
+                artist = Line2D([0], [0], color=color, lw=width or 1.2, linestyle="-" if dash == "None" else dash, marker=mark)
+            else:
+                artist, = ax.plot(pts[:,0], pts[:,1], color=color, alpha=spec.get("opacity", alpha), linewidth=width, linestyle="None" if hidden else ("-" if dash == "None" else dash), marker=mark, markersize=spec.get("markerSize", cfg["symbolSize"]))
+                if spec.get("lineType") == "double" and not hidden:
+                    ax.plot(pts[:,0], pts[:,1], color=color, alpha=spec.get("opacity", alpha), linewidth=max(0.6, width * 0.7), linestyle="-")
         else:
             face = "white" if spec.get("markerFilled") is False else color
             artist = ax.scatter(pts[:,0], pts[:,1], facecolors=face, edgecolors=color, alpha=spec.get("opacity", alpha), s=(spec.get("markerSize", cfg["symbolSize"])*t.get("size",1))**2, marker=marker if marker != "None" else "o", zorder=5)
@@ -699,12 +721,14 @@ function groupedBarPython(style: FigureStyle, sheet: Sheet): string {
     '        values = np.divide(values, totals, out=np.zeros_like(values), where=totals != 0) * 100',
     '    color = spec.get("color")',
     '    hatch = chart_style["hatches"].get(group["name"], "")',
+    '    err = series_chart.get(group["name"] + "误差", spec)',
     '    yerr = errors if chart_options.get("showErrorBars", True) and not stacked else None',
+    '    err_kw = {"ecolor": err.get("color", "#1A1A1A"), "elinewidth": 0 if err.get("lineType") == "none" else err.get("lineWidth", 1), "capsize": 3, "alpha": err.get("opacity", 1)}',
     '    offset = 0 if stacked else (i - (n - 1) / 2) * w',
     '    if horizontal:',
-    '        bars = ax.barh(x + offset, values, w if not stacked else bar_width, left=bottom if stacked else None, xerr=yerr, capsize=3, label=group["label"], alpha=spec.get("opacity", series_alpha), linewidth=bar_edge, edgecolor="#1A1A1A", color=color, hatch=hatch)',
+    '        bars = ax.barh(x + offset, values, w if not stacked else bar_width, left=bottom if stacked else None, xerr=yerr, label=group["label"], alpha=spec.get("opacity", series_alpha), linewidth=bar_edge, edgecolor="#1A1A1A", color=color, hatch=hatch, error_kw=err_kw)',
     '    else:',
-    '        bars = ax.bar(x + offset, values, w if not stacked else bar_width, bottom=bottom if stacked else None, yerr=yerr, capsize=3, label=group["label"], alpha=spec.get("opacity", series_alpha), linewidth=bar_edge, edgecolor="#1A1A1A", color=color, hatch=hatch)',
+    '        bars = ax.bar(x + offset, values, w if not stacked else bar_width, bottom=bottom if stacked else None, yerr=yerr, label=group["label"], alpha=spec.get("opacity", series_alpha), linewidth=bar_edge, edgecolor="#1A1A1A", color=color, hatch=hatch, error_kw=err_kw)',
     '    if chart_options.get("showValueLabels"):',
     '        ax.bar_label(bars, fmt="%.2f", padding=2)',
     '    if stacked:',
@@ -779,12 +803,12 @@ function multiLinePython(style: FigureStyle, sheet: Sheet): string {
     '    label = spec.get("label", name)',
     '    color = spec.get("color")',
     '    marker = {"circle":"o","rect":"s","triangle":"^","diamond":"D","cross":"x","none":"None"}.get(spec.get("marker","circle"), "o")',
-    '    dash = {"solid":"-","dashed":"--","dotted":":","dashdot":"-."}.get(spec.get("lineType","solid"), "-")',
+    '    dash = {"solid":"-","dashed":"--","dotted":":","dashdot":"-.","double":"-","none":"None"}.get(spec.get("lineType","solid"), "-")',
     '    filled = spec.get("markerFilled", True) is not False',
-    '    show_line = spec.get("showLine", True) is not False',
+    '    show_line = spec.get("showLine", True) is not False and spec.get("lineType") != "none"',
     '    ys = df.iloc[:, i].to_numpy(dtype=float)',
     '    plot_x, plot_y = (_smooth_xy(xs, ys) if spec.get("smooth") and not spec.get("step") else (xs, ys))',
-    '    plot_kw = {"marker": None if marker == "None" or spec.get("smooth") else marker, "linewidth": spec.get("lineWidth", line_width) if show_line else 0, "markersize": spec.get("markerSize", marker_size), "alpha": series_alpha, "label": label, "color": color, "linestyle": dash if show_line else "None"}',
+    '    plot_kw = {"marker": None if marker == "None" or spec.get("smooth") else marker, "linewidth": spec.get("lineWidth", line_width) if show_line else 0, "markersize": spec.get("markerSize", marker_size), "alpha": spec.get("opacity", series_alpha), "label": label, "color": color, "linestyle": dash if show_line else "None"}',
     '    if marker != "None" and not filled:',
     '        plot_kw["markerfacecolor"] = "white"',
     '        plot_kw["markeredgecolor"] = color',
@@ -793,12 +817,19 @@ function multiLinePython(style: FigureStyle, sheet: Sheet): string {
     '        host.step(xs, ys, where="mid", **plot_kw)',
     '    else:',
     '        host.plot(plot_x, plot_y, **plot_kw)',
+    '    if spec.get("lineType") == "double" and show_line:',
+    '        host.plot(plot_x, plot_y, color=color, linewidth=max(0.6, float(spec.get("lineWidth", line_width)) * 0.7), linestyle="-", alpha=spec.get("opacity", series_alpha))',
     '    if spec.get("smooth") and marker != "None":',
     '        host.plot(xs, ys, linestyle="None", marker=marker, markersize=spec.get("markerSize", marker_size), color=color, markerfacecolor=("white" if not filled else color), markeredgecolor=color, alpha=series_alpha)',
     '    if spec.get("area"):',
     '        host.fill_between(xs, ys, alpha=0.16 * series_alpha, color=color)',
     '    if spec.get("errorBand", False):',
-    '        host.fill_between(xs, df.iloc[:, i+1], df.iloc[:, i+2], alpha=0.16 * series_alpha, color=color)',
+    '        band = series_chart.get(name + "误差带", {})',
+    '        host.fill_between(xs, df.iloc[:, i+1], df.iloc[:, i+2], alpha=band.get("opacity", 0.16), color=band.get("color", color))',
+    '        if band.get("lineWidth"):',
+    '            band_dash = {"solid":"-","dashed":"--","dotted":":","dashdot":"-.","double":"-","none":"None"}.get(band.get("lineType","solid"), "-")',
+    '            host.plot(xs, df.iloc[:, i+1], color=band.get("color", color), linewidth=band.get("lineWidth", 1), linestyle=band_dash, alpha=band.get("opacity", 1))',
+    '            host.plot(xs, df.iloc[:, i+2], color=band.get("color", color), linewidth=band.get("lineWidth", 1), linestyle=band_dash, alpha=band.get("opacity", 1))',
   ]
   if (style.showLabels !== false && style.showDataLabels !== false) {
     lines.push('    for idx, value in enumerate(ys):')
@@ -834,12 +865,12 @@ function dualAxisPython(style: FigureStyle): string {
     'if left_name not in hidden:',
     '    left_label = rename.get(left_name, left_name)',
     '    spec = series_chart.get(left_name, {})',
-    '    ax.plot(df.iloc[:, 0], df.iloc[:, 1], color=spec.get("color", colors.get(left_name, palette[0])), linewidth=spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(left_name, "-"), marker=chart_style["markers"].get(left_name, "o"), markersize=spec.get("markerSize", marker_size), alpha=series_alpha, label=left_label, markerfacecolor=("white" if spec.get("markerFilled") is False else spec.get("color", colors.get(left_name, palette[0]))))',
+    '    ax.plot(df.iloc[:, 0], df.iloc[:, 1], color=spec.get("color", colors.get(left_name, palette[0])), linewidth=0 if spec.get("lineType") == "none" else spec.get("lineWidth", line_width), linestyle="None" if spec.get("lineType") == "none" else chart_style["dashes"].get(left_name, "-"), marker=chart_style["markers"].get(left_name, "o"), markersize=spec.get("markerSize", marker_size), alpha=spec.get("opacity", series_alpha), label=left_label, markerfacecolor=("white" if spec.get("markerFilled") is False else spec.get("color", colors.get(left_name, palette[0]))))',
     '    ax.set_ylabel(left_label)',
     'if right_name not in hidden:',
     '    right_label = rename.get(right_name, right_name)',
     '    spec = series_chart.get(right_name, {})',
-    '    ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color=spec.get("color", colors.get(right_name, palette[1 % len(palette)])), linestyle=chart_style["dashes"].get(right_name, "--"), linewidth=spec.get("lineWidth", line_width), marker=chart_style["markers"].get(right_name, "o"), markersize=spec.get("markerSize", marker_size), alpha=series_alpha, label=right_label)',
+    '    ax2.plot(df.iloc[:, 0], df.iloc[:, 2], color=spec.get("color", colors.get(right_name, palette[1 % len(palette)])), linestyle="None" if spec.get("lineType") == "none" else chart_style["dashes"].get(right_name, "--"), linewidth=0 if spec.get("lineType") == "none" else spec.get("lineWidth", line_width), marker=chart_style["markers"].get(right_name, "o"), markersize=spec.get("markerSize", marker_size), alpha=spec.get("opacity", series_alpha), label=right_label)',
     '    ax2.set_ylabel(right_label)',
   ]
   return lines.join('\n')
@@ -870,7 +901,8 @@ if names[0] not in hidden:
     spec = series_chart.get(names[0], {})
     ax.bar(pos, numeric(df.iloc[:, 1]), width=bar_width, color=spec.get("color", color(names[0], 0)), alpha=series_alpha, label=label(names[0]), hatch=chart_style["hatches"].get(names[0], ""), edgecolor="#1A1A1A", linewidth=bar_edge)
 if names[1] not in hidden:
-    ax2.plot(pos, numeric(df.iloc[:, 2]), color=color(names[1], 1), marker="o", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=label(names[1]))
+    line = series_chart.get(names[1], {})
+    ax2.plot(pos, numeric(df.iloc[:, 2]), color=line.get("color", color(names[1], 1)), marker=chart_style["markers"].get(names[1], "o"), linewidth=line.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(names[1], "-"), markersize=line.get("markerSize", marker_size), alpha=line.get("opacity", series_alpha), label=label(names[1]))
 ax.set_xticks(pos, categories)
 ax2.set_ylabel(${JSON.stringify(style.y2label)})
 `,
@@ -884,7 +916,8 @@ for i, name in enumerate(names):
     bottom += vals.fillna(0).to_numpy()
 if "完整合计" not in hidden and components:
     total = pd.concat(components, axis=1).sum(axis=1, min_count=len(components))
-    ax.plot(pos, total, color=color("完整合计", len(names)), marker="o", linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=label("完整合计"))
+    total_spec = series_chart.get("完整合计", {})
+    ax.plot(pos, total, color=total_spec.get("color", color("完整合计", len(names))), marker=chart_style["markers"].get("完整合计", "o"), linewidth=total_spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get("完整合计", "-"), markersize=total_spec.get("markerSize", marker_size), alpha=total_spec.get("opacity", series_alpha), label=label("完整合计"))
 ax.set_xticks(pos, categories)
 `,
     'stacked-area': `x = numeric(df.iloc[:, 0])
@@ -919,7 +952,8 @@ if names[0] not in hidden:
     spec = series_chart.get(names[0], {})
     ax.scatter(x, obs, color=spec.get("color", color(names[0], 0)), s=(spec.get("markerSize", marker_size)**2), marker=chart_style["markers"].get(names[0], "o"), alpha=series_alpha, label=label(names[0]), zorder=5, facecolors=("white" if spec.get("markerFilled") is False else spec.get("color", color(names[0], 0))), edgecolors=spec.get("color", color(names[0], 0)))
 if names[1] not in hidden:
-    ax.plot(x.to_numpy()[order], model.to_numpy()[order], color=color(names[1], 1), linewidth=line_width, alpha=series_alpha, label=label(names[1]))
+    model_spec = series_chart.get(names[1], {})
+    ax.plot(x.to_numpy()[order], model.to_numpy()[order], color=model_spec.get("color", color(names[1], 1)), linewidth=model_spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(names[1], "-"), marker=chart_style["markers"].get(names[1], "None"), markersize=model_spec.get("markerSize", marker_size), alpha=model_spec.get("opacity", series_alpha), label=label(names[1]))
 `,
     'parity-plot': `x, y = numeric(df.iloc[:, 0]), numeric(df.iloc[:, 1])
 valid = x.notna() & y.notna()
@@ -931,7 +965,8 @@ if names[0] not in hidden:
     spec = series_chart.get(names[0], {})
     ax.scatter(x, y, s=(spec.get("markerSize", marker_size)**2), marker=chart_style["markers"].get(names[0], "o"), alpha=series_alpha, label=label(names[0]), zorder=5, facecolors=("white" if spec.get("markerFilled") is False else spec.get("color", color(names[0], 0))), edgecolors=spec.get("color", color(names[0], 0)))
 if "1:1 参考线" not in hidden:
-    ax.plot([low, high], [low, high], linestyle="--", color=color("1:1 参考线", 1), linewidth=line_width, alpha=series_alpha, label=label("1:1 参考线"))
+    ref = series_chart.get("1:1 参考线", {})
+    ax.plot([low, high], [low, high], linestyle=chart_style["dashes"].get("1:1 参考线", "--"), color=ref.get("color", color("1:1 参考线", 1)), linewidth=ref.get("lineWidth", line_width), alpha=ref.get("opacity", series_alpha), label=label("1:1 参考线"))
 ax.set(xlim=(low, high), ylim=(low, high))
 `,
     'pareto': `ax2 = ax.twinx()
@@ -943,8 +978,10 @@ if names[0] not in hidden:
     ax.bar(pos, ranked.value, width=bar_width, color=color(names[0], 0), alpha=series_alpha, label=label(names[0]))
 if "累计贡献 (%)" not in hidden:
     cumulative = ranked.value.cumsum() / total * 100 if total > 0 else np.full(len(ranked), np.nan)
-    ax2.plot(pos, cumulative, marker="o", color=color("累计贡献 (%)", 1), linewidth=line_width, markersize=marker_size, alpha=series_alpha, label=label("累计贡献 (%)"))
-    ax2.axhline(80, linestyle="--", color=color("累计贡献 (%)", 1), linewidth=1)
+    cum = series_chart.get("累计贡献 (%)", {})
+    ax2.plot(pos, cumulative, marker=chart_style["markers"].get("累计贡献 (%)", "o"), color=cum.get("color", color("累计贡献 (%)", 1)), linewidth=cum.get("lineWidth", line_width), linestyle=chart_style["dashes"].get("累计贡献 (%)", "-"), markersize=cum.get("markerSize", marker_size), alpha=cum.get("opacity", series_alpha), label=label("累计贡献 (%)"))
+    guide = series_chart.get("80% 参考线", {})
+    ax2.axhline(80, linestyle=chart_style["dashes"].get("80% 参考线", "--"), color=guide.get("color", color("累计贡献 (%)", 1)), linewidth=guide.get("lineWidth", 1), alpha=guide.get("opacity", series_alpha))
 ax.set_xticks(pos, ranked.category)
 ax2.set_ylim(0, 100)
 ax2.set_ylabel(${JSON.stringify(style.y2label)})
@@ -975,11 +1012,19 @@ function plotBody(templateId: TemplateId, style: FigureStyle, sheet: Sheet): str
       return `import numpy as np
 groups = [g[df.columns[1]].to_numpy() for _, g in df.groupby(df.columns[0], sort=False)]
 labels = list(dict.fromkeys(df.iloc[:, 0]))
-ax.boxplot(groups, tick_labels=labels, showmeans=chart_options.get("showMean", True), notch=chart_options.get("notch", False))
+box = series_chart.get("箱线", {})
+bp = ax.boxplot(groups, tick_labels=labels, showmeans=chart_options.get("showMean", True), notch=chart_options.get("notch", False), patch_artist=True)
+for artist in bp["boxes"] + bp["whiskers"] + bp["caps"] + bp["medians"]:
+    artist.set_color(box.get("color", "#1A1A1A"))
+    artist.set_linewidth(0 if box.get("lineType") == "none" else box.get("lineWidth", line_width))
+    artist.set_alpha(box.get("opacity", series_alpha))
 if chart_options.get("showPoints", True):
+    spec = series_chart.get("观测点", {})
     for i, values in enumerate(groups, start=1):
-        spec = next(iter(series_chart.values()), {})
-        ax.scatter(np.full_like(values, i, dtype=float), values, s=(spec.get("markerSize", marker_size) ** 2), marker=chart_style["markers"].get(next(iter(chart_style["markers"]), ""), "o"), alpha=series_alpha)`
+        ax.scatter(np.full_like(values, i, dtype=float), values, s=(spec.get("markerSize", marker_size) ** 2), marker=chart_style["markers"].get("观测点", "o"), alpha=spec.get("opacity", series_alpha), facecolors=("white" if spec.get("markerFilled") is False else spec.get("color")), edgecolors=spec.get("color"))
+if chart_options.get("showMean", True):
+    mean_spec = series_chart.get("均值", {})
+    ax.scatter(range(1, len(groups)+1), [float(np.mean(values)) for values in groups], marker=chart_style["markers"].get("均值", "D"), s=(mean_spec.get("markerSize", marker_size) ** 2), color=mean_spec.get("color"), alpha=mean_spec.get("opacity", series_alpha))`
     case 'kde-hist':
       return `from scipy.stats import gaussian_kde
 import numpy as np
@@ -991,17 +1036,19 @@ for name, group in df.groupby(df.columns[0], sort=False):
         ax.hist(values, bins=bins, density=True, histtype=histtype, alpha=0.28 * series_alpha, linewidth=bar_edge, label=f"{name} 直方图")
     if chart_options.get("histDensity", True):
         grid = np.linspace(values.min(), values.max(), 120)
-        ax.plot(grid, gaussian_kde(values)(grid), linewidth=line_width, alpha=series_alpha, label=f"{name} 核密度")
+        spec = series_chart.get(f"{name} 核密度", {})
+        ax.plot(grid, gaussian_kde(values)(grid), color=spec.get("color"), linewidth=0 if spec.get("lineType") == "none" else spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(f"{name} 核密度", "-"), alpha=spec.get("opacity", series_alpha), label=f"{name} 核密度")
 ax.legend(frameon=False)`
     case 'corr-heatmap':
       return `import numpy as np
 mat = df.set_index(df.columns[0])
 cmap = {"YlGnBu": "YlGnBu", "Viridis": "viridis", "RdBu": "RdBu_r", "PuOr": "PuOr"}.get(${JSON.stringify(style.continuousColormap)}, "RdBu_r")
 im = ax.imshow(mat, cmap=cmap, vmin=-1, vmax=1, alpha=series_alpha)
-if chart_options.get("heatBorder"):
+grid = series_chart.get("网格描边", {})
+if chart_options.get("heatBorder") or grid:
     ax.set_xticks(np.arange(-0.5, mat.shape[1], 1), minor=True)
     ax.set_yticks(np.arange(-0.5, mat.shape[0], 1), minor=True)
-    ax.grid(which="minor", color="#1A1A1A", linestyle="-", linewidth=0.6)
+    ax.grid(which="minor", color=grid.get("color", "#1A1A1A"), linestyle=chart_style["dashes"].get("网格描边", "-"), linewidth=0 if grid.get("lineType") == "none" else grid.get("lineWidth", 0.6))
     ax.tick_params(which="minor", bottom=False, left=False)
 if chart_options.get("heatLabels", True):
     for i in range(mat.shape[0]):
@@ -1013,17 +1060,18 @@ fig.colorbar(im, ax=ax, fraction=0.046)`
     case 'bubble-regression':
       return `import numpy as np
 x, y, s = df.iloc[:, 1], df.iloc[:, 2], df.iloc[:, 3]
-spec = next(iter(series_chart.values()), {})
-marker = next(iter(chart_style["markers"].values()), "o")
+spec = series_chart.get("样本", next(iter(series_chart.values()), {}))
+marker = chart_style["markers"].get("样本", "o")
 face = "white" if spec.get("markerFilled") is False else None
-ax.scatter(x, y, s=s * ((spec.get("markerSize", marker_size) ** 2) / 3), marker=marker, facecolors=face or spec.get("color"), edgecolors=spec.get("color"), alpha=series_alpha)
+ax.scatter(x, y, s=s * ((spec.get("markerSize", marker_size) ** 2) / 3), marker=marker, facecolors=face or spec.get("color"), edgecolors=spec.get("color"), alpha=spec.get("opacity", series_alpha))
 if chart_options.get("scatterConnect"):
     order = np.argsort(x.to_numpy())
     ax.plot(x.to_numpy()[order], y.to_numpy()[order], linewidth=spec.get("lineWidth", line_width), alpha=series_alpha)
 coef = np.polyfit(x, y, 1)
 xx = np.linspace(x.min(), x.max(), 50)
 if chart_options.get("scatterFit", True) or chart_style.get("preset") in ("", "fit"):
-    ax.plot(xx, np.polyval(coef, xx), linewidth=line_width, alpha=series_alpha)
+    fit = series_chart.get("拟合线", {})
+    ax.plot(xx, np.polyval(coef, xx), color=fit.get("color"), linewidth=fit.get("lineWidth", line_width), linestyle=chart_style["dashes"].get("拟合线", "-"), alpha=fit.get("opacity", series_alpha), label="拟合线")
 r2 = np.corrcoef(x, y)[0, 1] ** 2
 ax.text(0.98, 0.05, f"R² = {r2:.${displayDecimals(style)}f}", transform=ax.transAxes, ha="right")`
     case 'radar':
@@ -1036,7 +1084,8 @@ for col in df.columns[1:]:
     values = df[col].tolist(); values += values[:1]
     spec = series_chart.get(str(col), {})
     marker = chart_style["markers"].get(str(col), "o") if chart_options.get("radarMarkers", True) else None
-    ax.plot(angles, values, linewidth=spec.get("lineWidth", line_width), linestyle=chart_style["dashes"].get(str(col), "-"), marker=marker, markersize=spec.get("markerSize", marker_size), alpha=series_alpha, color=spec.get("color"), label=col, markerfacecolor=("white" if spec.get("markerFilled") is False else spec.get("color")))
+    width = 0 if spec.get("lineType") == "none" else spec.get("lineWidth", line_width)
+    ax.plot(angles, values, linewidth=width * (1.8 if spec.get("lineType") == "double" else 1), linestyle="None" if spec.get("lineType") == "none" else chart_style["dashes"].get(str(col), "-"), marker=marker, markersize=spec.get("markerSize", marker_size), alpha=spec.get("opacity", series_alpha), color=spec.get("color"), label=col, markerfacecolor=("white" if spec.get("markerFilled") is False else spec.get("color")))
     if chart_options.get("radarFill", True):
         ax.fill(angles, values, alpha=0.08 * series_alpha, color=spec.get("color"))
 ax.set_xticks(angles[:-1], labels)

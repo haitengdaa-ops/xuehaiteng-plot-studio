@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { figureColors } from '../theme/palettes'
-import { LINE_DASHES, MARKER_SHAPES } from '../charts/lineStyles'
+import { ARROW_HEADS, LINE_DASHES, MARKER_SHAPES } from '../charts/lineStyles'
+import { styleElements } from '../charts/styleElements'
 import {
   FAMILY_PRESETS,
   HATCHES,
@@ -32,10 +33,13 @@ export function ChartStyleControls({ style, templateId, sheet, onChange, onSheet
   const presets = FAMILY_PRESETS[family]
   const preset = normalizeChartPreset(family, style.chartPreset) ?? ''
   const opts = resolvedChartOptions(style)
-  const keys = sheet ? chartSeriesKeys(templateId, sheet) : []
+  const editKeys = sheet ? chartSeriesKeys(templateId, sheet) : []
+  const elements = sheet ? styleElements(templateId, sheet, style) : []
+  const keys = elements.map((item) => item.key)
   const [seriesKey, setSeriesKey] = useState(keys[0] ?? '')
   const activeKey = keys.includes(seriesKey) ? seriesKey : (keys[0] ?? '')
   const index = Math.max(0, keys.indexOf(activeKey))
+  const active = elements.find((item) => item.key === activeKey)
   const series = activeKey ? resolveSeriesChartStyle(style, activeKey, index) : null
   const colors = figureColors(style)
   const editable = seriesEditKind(templateId)
@@ -181,12 +185,12 @@ export function ChartStyleControls({ style, templateId, sheet, onChange, onSheet
       {keys.length > 0 && (
         <div className="line-series-row">
           <label>
-            当前序列
+            当前元素
             <select data-testid="chart-series-select" value={activeKey} onChange={(event) => setSeriesKey(event.target.value)}>
-              {keys.map((key) => <option key={key} value={key}>{style.seriesLabels?.[key] || key}</option>)}
+              {elements.map((item) => <option key={item.key} value={item.key}>{style.seriesLabels?.[item.key] || item.name}</option>)}
             </select>
           </label>
-          {editable && editable !== 'line' && sheet && onSheetChange && (
+          {editable && editable !== 'line' && sheet && onSheetChange && editKeys.length > 0 && (
             <div className="line-series-actions">
               <button type="button" data-testid="chart-add-series" onClick={() => {
                 const next = addChartSeries(templateId, sheet)
@@ -206,7 +210,7 @@ export function ChartStyleControls({ style, templateId, sheet, onChange, onSheet
       {series && activeKey && (
         <>
           <div className="line-style-grid">
-            {(family === 'scatter' || family === 'line' || family === 'radar' || family === 'box') && (
+            {(active?.markers || family === 'scatter' || family === 'line' || family === 'radar' || family === 'box') && (
               <>
                 <label>
                   标记
@@ -220,7 +224,7 @@ export function ChartStyleControls({ style, templateId, sheet, onChange, onSheet
                 </label>
               </>
             )}
-            {(family === 'line' || family === 'scatter' || family === 'radar' || family === 'area') && (
+            {(active?.lines || family === 'line' || family === 'scatter' || family === 'radar' || family === 'area') && (
               <>
                 <label>
                   线宽
@@ -228,12 +232,30 @@ export function ChartStyleControls({ style, templateId, sheet, onChange, onSheet
                 </label>
                 <label>
                   线型
-                  <select data-testid="chart-series-line-type" value={series.lineType ?? 'solid'} onChange={(event) => patch({ lineType: event.target.value as typeof series.lineType })}>
+                  <select data-testid="chart-series-line-type" value={series.lineType ?? 'solid'} onChange={(event) => patch({ lineType: event.target.value as typeof series.lineType, showLine: event.target.value !== 'none' })}>
                     {LINE_DASHES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
                 </label>
               </>
             )}
+            {active?.arrows && (
+              <>
+                <label>
+                  箭头
+                  <select data-testid="chart-series-arrow" value={series.arrowHead ?? 'filled'} onChange={(event) => patch({ arrowHead: event.target.value as typeof series.arrowHead })}>
+                    {ARROW_HEADS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <label>
+                  箭头大小
+                  <input data-testid="chart-series-arrow-size" type="range" min={4} max={24} step={1} value={series.arrowSize ?? 10} onChange={(event) => patch({ arrowSize: Number(event.target.value) })} />
+                </label>
+              </>
+            )}
+            <label>
+              透明度
+              <input data-testid="chart-series-opacity" type="range" min={0.05} max={1} step={0.05} value={series.opacity ?? 1} onChange={(event) => patch({ opacity: Number(event.target.value) })} />
+            </label>
             {family === 'bar' && (
               <label>
                 纹理
@@ -244,7 +266,7 @@ export function ChartStyleControls({ style, templateId, sheet, onChange, onSheet
             )}
           </div>
           <div className="line-style-checks">
-            {(family === 'scatter' || family === 'line' || family === 'radar') && (
+            {(active?.markers || family === 'scatter' || family === 'line' || family === 'radar') && (
               <label className="line-style-check">
                 <input type="checkbox" data-testid="chart-series-filled" checked={series.markerFilled !== false} onChange={(event) => patch({ markerFilled: event.target.checked })} />
                 <span>实心点</span>

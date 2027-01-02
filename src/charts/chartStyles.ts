@@ -7,13 +7,16 @@ import type {
   FigureStyle,
   HatchPattern,
   HistMode,
+  LineDash,
   SeriesChartStyle,
   Sheet,
   TemplateId,
 } from '../types'
 import { figureColors } from '../theme/palettes'
-import { echartsDash, echartsMarker, matplotlibDash, matplotlibMarker } from './lineStyles'
+import { echartsDash, echartsMarker, lineHidden, matplotlibDash, matplotlibMarker } from './lineStyles'
 import { resolveSeriesKey } from './seriesPresentation'
+import { decorateLineStrokes, legendStrokeIcon } from './strokePass'
+import { styleElementKeys } from './styleElements'
 
 export const CHART_FAMILIES: Record<TemplateId, ChartFamily> = {
   'multi-line-ci': 'line',
@@ -209,10 +212,12 @@ export function normalizeSeriesChartStyles(raw: unknown): Record<string, SeriesC
     if (typeof row.markerFilled === 'boolean') next.markerFilled = row.markerFilled
     if (typeof row.edge === 'boolean') next.edge = row.edge
     if (typeof row.lineWidth === 'number' && Number.isFinite(row.lineWidth)) next.lineWidth = Math.min(6, Math.max(0, row.lineWidth))
-    if (row.lineType === 'solid' || row.lineType === 'dashed' || row.lineType === 'dotted' || row.lineType === 'dashdot') next.lineType = row.lineType
+    if (row.lineType === 'solid' || row.lineType === 'dashed' || row.lineType === 'dotted' || row.lineType === 'dashdot' || row.lineType === 'double' || row.lineType === 'none') next.lineType = row.lineType
     if (typeof row.showLine === 'boolean') next.showLine = row.showLine
     if (typeof row.opacity === 'number' && Number.isFinite(row.opacity)) next.opacity = Math.min(1, Math.max(0.05, row.opacity))
     if (typeof row.hatch === 'string' && HATCH_IDS.has(row.hatch)) next.hatch = row.hatch
+    if (row.arrowHead === 'none' || row.arrowHead === 'open' || row.arrowHead === 'filled' || row.arrowHead === 'triangle' || row.arrowHead === 'double') next.arrowHead = row.arrowHead
+    if (typeof row.arrowSize === 'number' && Number.isFinite(row.arrowSize)) next.arrowSize = Math.min(24, Math.max(4, row.arrowSize))
     out[key] = next
   }
   return out
@@ -420,7 +425,8 @@ export function seriesChartColor(style: FigureStyle, key: string, index: number)
 }
 
 export function resolveSeriesChartStyle(style: FigureStyle, key: string, index: number): SeriesChartStyle & { color: string } {
-  const own = style.seriesChartStyles?.[key] ?? {}
+  const matched = Object.keys(style.seriesChartStyles ?? {}).sort((a, b) => b.length - a.length).find((item) => key === item || key.startsWith(`${item} `) || key.startsWith(`${item}×`) || key.startsWith(`${item} ×`))
+  const own = style.seriesChartStyles?.[key] ?? (matched ? style.seriesChartStyles?.[matched] : undefined) ?? {}
   const preset = style.chartPreset
   const hollow = preset === 'hollow' || preset === 'scatter'
   return {
@@ -434,6 +440,8 @@ export function resolveSeriesChartStyle(style: FigureStyle, key: string, index: 
     showLine: own.showLine ?? preset !== 'scatter',
     opacity: own.opacity ?? style.seriesOpacity / 100,
     hatch: own.hatch ?? resolvedChartOptions(style).hatch,
+    arrowHead: own.arrowHead ?? (key.includes('载荷') || key.includes('矢量') ? 'filled' : 'none'),
+    arrowSize: own.arrowSize ?? 10,
   }
 }
 
@@ -465,13 +473,35 @@ function asSeries(value: unknown): SeriesLike[] {
   return (Array.isArray(value) ? value : [value]) as SeriesLike[]
 }
 
+export function matchStyleKey(style: FigureStyle, rawName: string): string {
+  const raw = resolveSeriesKey(style, rawName)
+  const keys = Object.keys(style.seriesChartStyles ?? {}).sort((a, b) => b.length - a.length)
+  const hit = keys.find((key) => raw === key || nameStarts(raw, key) || rawName === key || nameStarts(rawName, key))
+  return hit ?? raw
+}
+
+function nameStarts(name: string, key: string): boolean {
+  return name === key || name.startsWith(`${key} `) || name.startsWith(`${key}×`) || name.startsWith(`${key} ×`)
+}
+
 function seriesKey(style: FigureStyle, row: SeriesLike): string {
   const id = String(row.id ?? '')
   const name = String(row.name ?? '')
-  const raw = resolveSeriesKey(style, id || name)
-  const keys = Object.keys(style.seriesChartStyles ?? {})
-  const hit = keys.find((key) => raw === key || raw.startsWith(`${key} `) || name === key || name.startsWith(`${key} `))
-  return hit ?? raw
+  const raw = id || name
+  if (raw.includes('拟合')) return '拟合线'
+  return matchStyleKey(style, raw)
+}
+
+function ownStyle(style: FigureStyle, key: string): SeriesChartStyle {
+  return style.seriesChartStyles?.[key] ?? style.seriesChartStyles?.[matchStyleKey(style, key)] ?? {}
+}
+
+export function linePaint(style: FigureStyle, key: string, index: number, fallbackDash?: LineDash) {
+  const spec = resolveSeriesChartStyle(style, key, index)
+  const own = ownStyle(style, key)
+  const lineType = own.lineType ?? fallbackDash ?? spec.lineType ?? 'solid'
+  const hidden = lineHidden(lineType, own.showLine ?? spec.showLine)
+  return { spec, lineType, hidden, width: hidden ? 0 : (own.lineWidth ?? spec.lineWidth ?? style.lineWidth) }
 }
 
 function paintMarker(row: SeriesLike, spec: SeriesChartStyle & { color: string }): SeriesLike {
@@ -525,10 +555,71 @@ export function applyChartStyles(option: EChartsOption, style: FigureStyle, temp
   const source = asSeries(option.series)
   if (!source.length) return option
   let series = source.map((row, index) => {
+    const type = String(row.type ?? '')
+    if (type === 'radar' && Array.isArray(row.data)) {
+      return {
+        ...row,
+        data: (row.data as SeriesLike[]).map((item, itemIndex) => {
+          const name = String(item.name ?? '')
+          const itemKey = resolveSeriesKey(style, name) || name
+          const itemSpec = resolveSeriesChartStyle(style, itemKey, itemIndex)
+          const paint = linePaint(style, itemKey, itemIndex)
+          const width = paint.lineType === 'double' ? Math.max(paint.width * 2.2, paint.width + 1.6) : paint.width
+          return {
+            ...item,
+            strokeDash: paint.lineType,
+            symbol: (opts.radarMarkers || paint.hidden) ? echartsMarker(itemSpec.marker === 'none' && paint.hidden ? 'circle' : itemSpec.marker) : 'none',
+            symbolSize: itemSpec.markerSize,
+            lineStyle: { ...((item.lineStyle as object) ?? {}), color: itemSpec.color, width, type: echartsDash(paint.lineType), opacity: itemSpec.opacity },
+            itemStyle: { ...((item.itemStyle as object) ?? {}), color: itemSpec.markerFilled === false ? '#ffffff' : itemSpec.color, borderColor: itemSpec.color, borderWidth: itemSpec.markerFilled === false ? 1.4 : 0, opacity: itemSpec.opacity },
+            areaStyle: opts.radarFill && !paint.hidden ? { color: itemSpec.color, opacity: 0.12 * (itemSpec.opacity ?? 1) } : undefined,
+          }
+        }),
+      }
+    }
+    if (type === 'sankey') {
+      const all = resolveSeriesChartStyle(style, '流向连线', 0)
+      const allPaint = linePaint(style, '流向连线', 0)
+      const next: SeriesLike = {
+        ...row,
+        lineStyle: { ...((row.lineStyle as object) ?? {}), color: opts.sankeyGradient && !style.seriesChartStyles?.['流向连线']?.color ? 'gradient' : (all.color || 'source'), opacity: allPaint.hidden ? 0.04 : (all.opacity ?? 0.35) },
+      }
+      if (Array.isArray(row.links)) {
+        next.links = (row.links as SeriesLike[]).map((link, linkIndex) => {
+          const linkKey = `${String(link.source ?? '')}→${String(link.target ?? '')}`
+          const linkSpec = style.seriesChartStyles?.[linkKey] ? resolveSeriesChartStyle(style, linkKey, linkIndex) : all
+          const linkPaint = style.seriesChartStyles?.[linkKey] ? linePaint(style, linkKey, linkIndex) : allPaint
+          return {
+            ...link,
+            lineStyle: {
+              color: style.seriesChartStyles?.[linkKey]?.color || (opts.sankeyGradient && !style.seriesChartStyles?.['流向连线']?.color && !style.seriesChartStyles?.[linkKey]?.color ? undefined : linkSpec.color),
+              opacity: linkPaint.hidden ? 0.04 : (linkSpec.opacity ?? all.opacity ?? 0.35),
+            },
+          }
+        })
+      }
+      const label = { ...((row.label as object) ?? {}) } as Record<string, unknown>
+      if (preset === 'labels' || style.chartOptions) label.show = preset !== 'solid' || label.show !== false
+      next.label = label
+      return next
+    }
+    if (type === 'heatmap' && templateId === 'corr-heatmap') {
+      const grid = style.seriesChartStyles?.['网格描边']
+      const paint = linePaint(style, '网格描边', 0)
+      const spec = resolveSeriesChartStyle(style, '网格描边', 0)
+      const label = { ...((row.label as object) ?? {}) } as Record<string, unknown>
+      if (style.chartOptions?.heatLabels != null || preset) label.show = opts.heatLabels
+      const itemStyle = { ...((row.itemStyle as object) ?? {}) } as Record<string, unknown>
+      if (opts.heatBorder || grid) {
+        itemStyle.borderColor = grid?.color || spec.color || '#1A1A1A'
+        itemStyle.borderWidth = paint.hidden ? 0 : (grid?.lineWidth ?? (opts.heatBorder ? 1 : spec.lineWidth) ?? 1)
+        if (spec.opacity != null && grid) itemStyle.opacity = spec.opacity
+      }
+      return { ...row, label, itemStyle }
+    }
     const key = seriesKey(style, row)
     if (!key || key === '显著性') return row
     const spec = resolveSeriesChartStyle(style, key, index)
-    const type = String(row.type ?? '')
     let next: SeriesLike = { ...row }
     if (type === 'bar') {
       const itemStyle = { ...((row.itemStyle as object) ?? {}) } as Record<string, unknown>
@@ -544,23 +635,39 @@ export function applyChartStyles(option: EChartsOption, style: FigureStyle, temp
       if (opts.showValueLabels) next.label = { ...((row.label as object) ?? {}), show: true }
       if (opts.barLayout === 'stacked' || opts.barLayout === 'percent') next.stack = row.stack || 'chart-stack'
     }
-    if (type === 'scatter' || type === 'effectScatter' || (type === 'line' && family === 'line')) {
+    const ownMarker = ownStyle(style, key).marker
+    if (type === 'scatter' || type === 'effectScatter' || (type === 'line' && (family === 'line' || ownMarker || lineHidden(ownStyle(style, key).lineType, ownStyle(style, key).showLine)))) {
       next = paintMarker(next, spec)
     }
     if (type === 'line' || type === 'scatter' || type === 'effectScatter') {
       const lineStyle = { ...((row.lineStyle as object) ?? {}) } as Record<string, unknown>
+      const paint = linePaint(style, key, index, (row.lineStyle as { type?: string } | undefined)?.type === 'dashed' ? 'dashed' : undefined)
       if (type === 'line' && family === 'area') {
-        lineStyle.width = opts.areaLine ? (spec.lineWidth ?? style.lineWidth) : 0
-        lineStyle.type = echartsDash(spec.lineType)
+        lineStyle.width = opts.areaLine && !paint.hidden ? paint.width : 0
+        lineStyle.type = echartsDash(paint.lineType)
         lineStyle.color = spec.color
+        if (spec.opacity != null) lineStyle.opacity = spec.opacity
         if (row.areaStyle && typeof row.areaStyle === 'object') next.areaStyle = { ...(row.areaStyle as object), opacity: opts.areaOpacity }
         next.lineStyle = lineStyle
-      } else if (type === 'line' && (family === 'line' || style.seriesChartStyles?.[key] || preset)) {
-        lineStyle.width = spec.showLine === false ? 0 : (spec.lineWidth ?? style.lineWidth)
-        lineStyle.type = echartsDash(spec.lineType)
+        next.strokeDash = paint.lineType
+        next.doubleStroke = paint.lineType === 'double' && !paint.hidden
+      } else if (type === 'line') {
+        lineStyle.width = paint.width
+        lineStyle.type = echartsDash(paint.lineType)
         lineStyle.color = spec.color
         if (spec.opacity != null) lineStyle.opacity = spec.opacity
         next.lineStyle = lineStyle
+        next.strokeDash = paint.lineType
+        next.doubleStroke = paint.lineType === 'double' && !paint.hidden
+        if (paint.hidden) {
+          next.showSymbol = spec.marker !== 'none'
+          if (spec.marker === 'none' || !spec.marker) {
+            next.symbol = 'circle'
+            next.showSymbol = true
+          }
+        } else if (spec.marker && spec.marker !== 'circle') {
+          next.showSymbol = true
+        }
       }
       if (family === 'line' && preset === 'smooth') next.smooth = true
       if (family === 'line' && preset === 'step') next.step = 'middle'
@@ -568,43 +675,34 @@ export function applyChartStyles(option: EChartsOption, style: FigureStyle, temp
       if (family === 'line' && preset === 'scatter') {
         next.lineStyle = { ...lineStyle, width: 0, opacity: 0 }
         next.showSymbol = true
+        next.doubleStroke = false
+      }
+    }
+    if (row.markLine && typeof row.markLine === 'object') {
+      const mark = row.markLine as SeriesLike
+      const markKey = templateId === 'pareto' ? '80% 参考线' : key
+      const paint = linePaint(style, markKey, index, 'dashed')
+      const markSpec = resolveSeriesChartStyle(style, markKey, index)
+      next.markLine = {
+        ...mark,
+        lineStyle: { ...((mark.lineStyle as object) ?? {}), color: markSpec.color, width: paint.width || 1, type: echartsDash(paint.lineType), opacity: markSpec.opacity },
+        data: Array.isArray(mark.data) ? (mark.data as SeriesLike[]).map((item) => {
+          const label = String((item.label as { formatter?: string } | undefined)?.formatter ?? item.name ?? '')
+          const itemKey = label.includes('Ⅰ/Ⅱ') ? 'Ⅰ/Ⅱ级' : label.includes('Ⅱ/Ⅲ') ? 'Ⅱ/Ⅲ级' : label.includes('Ⅳ/Ⅴ') ? 'Ⅳ/Ⅴ级' : label.includes('T0') ? 'T0 均值' : markKey
+          const itemPaint = linePaint(style, itemKey, index, 'dashed')
+          const itemSpec = resolveSeriesChartStyle(style, itemKey, index)
+          return { ...item, lineStyle: { ...((item.lineStyle as object) ?? {}), color: itemSpec.color, width: itemPaint.width || 1, type: echartsDash(itemPaint.lineType), opacity: itemSpec.opacity } }
+        }) : mark.data,
       }
     }
     if (type === 'boxplot') {
+      const paint = linePaint(style, key, index)
       const itemStyle = { ...((row.itemStyle as object) ?? {}) } as Record<string, unknown>
-      if (spec.edge) itemStyle.borderWidth = Math.max(1.4, Number(itemStyle.borderWidth ?? 1))
+      itemStyle.borderColor = spec.color
+      itemStyle.borderWidth = paint.hidden ? 0 : Math.max(spec.edge ? 1.4 : 1, paint.width || 1)
+      if (spec.opacity != null) itemStyle.opacity = spec.opacity
+      if (spec.color) itemStyle.color = spec.color
       next.itemStyle = itemStyle
-    }
-    if (type === 'heatmap') {
-      const label = { ...((row.label as object) ?? {}) } as Record<string, unknown>
-      if (style.chartOptions?.heatLabels != null || preset) label.show = opts.heatLabels
-      next.label = label
-      const itemStyle = { ...((row.itemStyle as object) ?? {}) } as Record<string, unknown>
-      if (opts.heatBorder) {
-        itemStyle.borderColor = '#1A1A1A'
-        itemStyle.borderWidth = 1
-      }
-      next.itemStyle = itemStyle
-    }
-    if (type === 'radar' && Array.isArray(row.data)) {
-      next.data = (row.data as SeriesLike[]).map((item, itemIndex) => {
-        const name = String(item.name ?? '')
-        const itemSpec = resolveSeriesChartStyle(style, resolveSeriesKey(style, name) || name, itemIndex)
-        return {
-          ...item,
-          symbol: opts.radarMarkers ? echartsMarker(itemSpec.marker) : 'none',
-          symbolSize: itemSpec.markerSize,
-          lineStyle: { ...((item.lineStyle as object) ?? {}), color: itemSpec.color, width: itemSpec.lineWidth, type: echartsDash(itemSpec.lineType) },
-          itemStyle: { ...((item.itemStyle as object) ?? {}), color: itemSpec.markerFilled === false ? '#ffffff' : itemSpec.color, borderColor: itemSpec.color, borderWidth: itemSpec.markerFilled === false ? 1.4 : 0 },
-          areaStyle: opts.radarFill ? { color: itemSpec.color, opacity: 0.12 } : undefined,
-        }
-      })
-    }
-    if (type === 'sankey') {
-      next.lineStyle = { ...((row.lineStyle as object) ?? {}), color: opts.sankeyGradient ? 'gradient' : 'source', opacity: 0.35 }
-      const label = { ...((row.label as object) ?? {}) } as Record<string, unknown>
-      if (preset === 'labels' || style.chartOptions) label.show = preset !== 'solid' || label.show !== false
-      next.label = label
     }
     if (type === 'custom' && hatchDecal(spec.hatch) && family === 'bar') {
       next.itemStyle = { ...((row.itemStyle as object) ?? {}), decal: hatchDecal(spec.hatch) }
@@ -617,14 +715,18 @@ export function applyChartStyles(option: EChartsOption, style: FigureStyle, temp
     series.forEach((row, index) => {
       if (row.type !== 'scatter' || !row.name) return
       const points = (Array.isArray(row.data) ? row.data : []).map(pointOf).filter((point): point is number[] => Boolean(point))
-      const spec = resolveSeriesChartStyle(style, seriesKey(style, row), index)
       if (opts.scatterConnect && points.length > 1) {
+        const connectKey = `${String(row.name)}连线`
+        const connect = resolveSeriesChartStyle(style, style.seriesChartStyles?.[connectKey] ? connectKey : seriesKey(style, row), index)
+        const paint = linePaint(style, style.seriesChartStyles?.[connectKey] ? connectKey : seriesKey(style, row), index)
         extras.push({
-          name: `${String(row.name)}连线`,
+          name: connectKey,
           type: 'line',
           data: points,
           showSymbol: false,
-          lineStyle: { color: spec.color, width: spec.lineWidth ?? style.lineWidth, type: echartsDash(spec.lineType) },
+          strokeDash: paint.lineType,
+          doubleStroke: paint.lineType === 'double' && !paint.hidden,
+          lineStyle: { color: connect.color, width: paint.width, type: echartsDash(paint.lineType), opacity: connect.opacity },
           silent: true,
           legendHoverLink: false,
         })
@@ -632,12 +734,17 @@ export function applyChartStyles(option: EChartsOption, style: FigureStyle, temp
       if (opts.scatterFit) {
         const fit = linearFit(points)
         if (fit.length) {
+          const fitKey = `${String(row.name)}拟合`
+          const fitSpec = resolveSeriesChartStyle(style, style.seriesChartStyles?.[fitKey] ? fitKey : seriesKey(style, row), index)
+          const paint = linePaint(style, style.seriesChartStyles?.[fitKey] ? fitKey : seriesKey(style, row), index, 'dashed')
           extras.push({
-            name: `${String(row.name)}拟合`,
+            name: fitKey,
             type: 'line',
             data: fit,
             showSymbol: false,
-            lineStyle: { color: spec.color, width: spec.lineWidth ?? style.lineWidth, type: 'dashed' },
+            strokeDash: paint.lineType,
+            doubleStroke: paint.lineType === 'double' && !paint.hidden,
+            lineStyle: { color: fitSpec.color, width: paint.width, type: echartsDash(paint.lineType), opacity: fitSpec.opacity },
           })
         }
       }
@@ -665,6 +772,16 @@ export function applyChartStyles(option: EChartsOption, style: FigureStyle, temp
   if (series.some((row) => (row.itemStyle as { decal?: unknown } | undefined)?.decal)) {
     next.aria = { ...(typeof option.aria === 'object' ? option.aria : {}), enabled: true, decal: { show: true } }
   }
+  const radar = series.find((row) => row.type === 'radar' && Array.isArray(row.data))
+  if (radar && next.legend && !Array.isArray(next.legend) && typeof next.legend === 'object') {
+    const data = (radar.data as SeriesLike[]).map((item) => {
+      const lineType = String(item.strokeDash ?? 'solid')
+      const width = Number((item.lineStyle as { width?: number } | undefined)?.width ?? 1)
+      const icon = legendStrokeIcon(lineType, width === 0)
+      return icon ? { name: String(item.name ?? ''), icon } : String(item.name ?? '')
+    })
+    if (data.some((item) => typeof item !== 'string')) next.legend = { ...(next.legend as object), data } as EChartsOption['legend']
+  }
   if (opts.barLayout === 'horizontal' && family === 'bar') {
     const xAxis = option.xAxis
     const yAxis = option.yAxis
@@ -675,12 +792,12 @@ export function applyChartStyles(option: EChartsOption, style: FigureStyle, temp
       next.yAxis = { ...(x as object), type: 'category', inverse: true } as EChartsOption['yAxis']
     }
   }
-  return next
+  return decorateLineStrokes(next, style)
 }
 
 export function resolvedChartExport(templateId: TemplateId, sheet: Sheet, style: FigureStyle) {
   const family = chartFamily(templateId)
-  const keys = chartSeriesKeys(templateId, sheet)
+  const keys = [...new Set([...chartSeriesKeys(templateId, sheet), ...styleElementKeys(templateId, sheet, style)])]
   const series = Object.fromEntries(keys.map((key, index) => [key, resolveSeriesChartStyle(style, key, index)]))
   return {
     family,
@@ -688,7 +805,7 @@ export function resolvedChartExport(templateId: TemplateId, sheet: Sheet, style:
     options: resolvedChartOptions(style),
     series,
     markers: Object.fromEntries(keys.map((key, index) => [key, matplotlibMarker(resolveSeriesChartStyle(style, key, index).marker)])),
-    dashes: Object.fromEntries(keys.map((key, index) => [key, matplotlibDash(resolveSeriesChartStyle(style, key, index).lineType)])),
+    dashes: Object.fromEntries(keys.map((key, index) => [key, matplotlibDash(linePaint(style, key, index).lineType)])),
     hatches: Object.fromEntries(keys.map((key, index) => [key, matplotlibHatch(resolveSeriesChartStyle(style, key, index).hatch)])),
   }
 }

@@ -121,7 +121,8 @@ export type ChartAnchor = {
 }
 
 export type LinePresetId = 'single' | 'dual' | 'markers' | 'scatter' | 'dashed' | 'dotted' | 'smooth' | 'step' | 'area' | 'error'
-export type LineDash = 'solid' | 'dashed' | 'dotted' | 'dashdot'
+export type LineDash = 'solid' | 'dashed' | 'dotted' | 'dashdot' | 'double' | 'none'
+export type ArrowHead = 'none' | 'open' | 'filled' | 'triangle' | 'double'
 export type MarkerShape = 'circle' | 'rect' | 'triangle' | 'diamond' | 'cross' | 'none'
 export type SeriesLineStyle = {
   lineWidth?: number
@@ -135,6 +136,9 @@ export type SeriesLineStyle = {
   showLine?: boolean
   errorBand?: boolean
   yAxisIndex?: 0 | 1
+  opacity?: number
+  arrowHead?: ArrowHead
+  arrowSize?: number
 }
 
 export type ChartFamily =
@@ -190,6 +194,8 @@ export type SeriesChartStyle = {
   showLine?: boolean
   opacity?: number
   hatch?: HatchPattern
+  arrowHead?: ArrowHead
+  arrowSize?: number
 }
 
 export type CanvasObjectKind = 'text' | 'arrow' | 'rect' | 'ellipse'

@@ -15,7 +15,8 @@ import {
 import { DIVERGING, figureColors, plotlyColorscale } from '../theme/palettes'
 import type { FigureStyle, Sheet, TemplateId } from '../types'
 import { cartesianLayout, legendOption, legendSlot, niceAxisMax, titleBand } from './layout'
-import { groupedBarSeries, resolvedChartOptions, significanceColumn } from './chartStyles'
+import { groupedBarSeries, linePaint, resolvedChartOptions, resolveSeriesChartStyle, significanceColumn } from './chartStyles'
+import { echartsLineDash, plotlyDash } from './lineStyles'
 
 function colorsOf(style: FigureStyle): string[] {
   return figureColors(style)
@@ -110,7 +111,15 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
     label: { show: opts.showValueLabels },
   }))
 
-  const errorSeries = !opts.showErrorBars || stacked ? [] : seriesNames.map((name, seriesIndex) => ({
+  const errorSeries = !opts.showErrorBars || stacked ? [] : seriesNames.map((name, seriesIndex) => {
+    const errKey = `${name}误差`
+    const errSpec = resolveSeriesChartStyle(style, style.seriesChartStyles?.[errKey] ? errKey : name, seriesIndex)
+    const errPaint = linePaint(style, style.seriesChartStyles?.[errKey] ? errKey : name, seriesIndex)
+    const errColor = style.seriesChartStyles?.[errKey]?.color || style.seriesChartStyles?.[name]?.color || '#1A1A1A'
+    const errWidth = errPaint.hidden ? 0 : (style.seriesChartStyles?.[errKey]?.lineWidth ?? style.seriesChartStyles?.[name]?.lineWidth ?? 1)
+    const errDash = echartsLineDash(errPaint.lineType)
+    const errOpacity = errSpec.opacity ?? 1
+    return {
     name: `${name}误差`,
     type: 'custom' as const,
     silent: true,
@@ -124,6 +133,19 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       const layout = api.barLayout({ count, barGap: '30%', barCategoryGap: '36%', barWidth: `${Math.max(8, (style.barWidthPct ?? 54) / count)}%` } as never)
       const offset = layout[seriesIndex]?.offsetCenter ?? 0
       const half = 5
+      const stroke = { stroke: errColor, lineWidth: errWidth, lineDash: errDash, opacity: errOpacity }
+      const pair = errPaint.lineType === 'double' && errWidth > 0
+      const strokeLine = (x1: number, y1: number, x2: number, y2: number) => {
+        const lines = [{ type: 'line', shape: { x1, y1, x2, y2 }, style: stroke }]
+        if (!pair) return lines
+        const dx = x2 - x1
+        const dy = y2 - y1
+        const len = Math.hypot(dx, dy) || 1
+        const ox = (-dy / len) * Math.max(1.4, errWidth)
+        const oy = (dx / len) * Math.max(1.4, errWidth)
+        lines.push({ type: 'line', shape: { x1: x1 + ox, y1: y1 + oy, x2: x2 + ox, y2: y2 + oy }, style: { ...stroke, lineWidth: Math.max(1, errWidth * 0.7) } })
+        return lines
+      }
       if (horizontal) {
         const center = api.coord([value, categoryIndex])
         const y = center[1] + offset
@@ -132,9 +154,9 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
         return {
           type: 'group',
           children: [
-            { type: 'line', shape: { x1: high[0], y1: high[1], x2: low[0], y2: low[1] }, style: { stroke: '#1A1A1A', lineWidth: 1 } },
-            { type: 'line', shape: { x1: high[0], y1: high[1] - half, x2: high[0], y2: high[1] + half }, style: { stroke: '#1A1A1A', lineWidth: 1 } },
-            { type: 'line', shape: { x1: low[0], y1: low[1] - half, x2: low[0], y2: low[1] + half }, style: { stroke: '#1A1A1A', lineWidth: 1 } },
+            ...strokeLine(high[0], high[1], low[0], low[1]),
+            ...strokeLine(high[0], high[1] - half, high[0], high[1] + half),
+            ...strokeLine(low[0], low[1] - half, low[0], low[1] + half),
           ],
         }
       }
@@ -145,27 +167,16 @@ function buildGroupedBar(sheet: Sheet, style: FigureStyle): EChartsOption {
       return {
         type: 'group',
         children: [
-          {
-            type: 'line',
-            shape: { x1: high[0], y1: high[1], x2: low[0], y2: low[1] },
-            style: { stroke: '#1A1A1A', lineWidth: 1 },
-          },
-          {
-            type: 'line',
-            shape: { x1: high[0] - half, y1: high[1], x2: high[0] + half, y2: high[1] },
-            style: { stroke: '#1A1A1A', lineWidth: 1 },
-          },
-          {
-            type: 'line',
-            shape: { x1: low[0] - half, y1: low[1], x2: low[0] + half, y2: low[1] },
-            style: { stroke: '#1A1A1A', lineWidth: 1 },
-          },
+          ...strokeLine(high[0], high[1], low[0], low[1]),
+          ...strokeLine(high[0] - half, high[1], high[0] + half, high[1]),
+          ...strokeLine(low[0] - half, low[1], low[0] + half, low[1]),
         ],
       }
     },
     data: means[seriesIndex],
     z: 10,
-  }))
+  }
+  })
 
   const starSeries = {
     id: '显著性',
@@ -608,7 +619,12 @@ function buildCorr(sheet: Sheet, style: FigureStyle): EChartsOption {
         type: 'heatmap',
         data,
         label: { show: resolvedChartOptions(style).heatLabels, fontSize: style.fontSize, fontFamily: style.fontFamily },
-        itemStyle: resolvedChartOptions(style).heatBorder ? { borderColor: '#1A1A1A', borderWidth: 1 } : undefined,
+        itemStyle: (() => {
+          const grid = style.seriesChartStyles?.['网格描边']
+          const paint = linePaint(style, '网格描边', 0)
+          if (!resolvedChartOptions(style).heatBorder && !grid) return undefined
+          return { borderColor: grid?.color || '#1A1A1A', borderWidth: paint.hidden ? 0 : (grid?.lineWidth ?? 1), opacity: grid?.opacity }
+        })(),
       },
     ],
   }
@@ -974,9 +990,9 @@ export function buildSurfacePayload(sheet: Sheet, style: FigureStyle, combined =
         z,
         colorscale,
         colorbar: scientificColorbar(style),
-        contours: { z: { show: resolvedChartOptions(style).contourLines, usecolormap: true, project: { z: resolvedChartOptions(style).contourLines } } },
+        contours: { z: { show: resolvedChartOptions(style).contourLines && !linePaint(style, '等高线', 0).hidden, usecolormap: !style.seriesChartStyles?.['等高线']?.color, color: resolveSeriesChartStyle(style, '等高线', 0).color, width: (linePaint(style, '等高线', 0).width || 1) * (linePaint(style, '等高线', 0).lineType === 'double' ? 1.8 : 1), project: { z: resolvedChartOptions(style).contourLines } } },
       },
-      ...(combined ? [{ type: 'contour', x, y, z, colorscale, showscale: false, contours: { coloring: 'heatmap', showlabels: resolvedChartOptions(style).contourLabels }, connectgaps: false }] : []),
+      ...(combined ? [{ type: 'contour', name: '等高线', x, y, z, colorscale, showscale: false, contours: { coloring: 'heatmap', showlabels: resolvedChartOptions(style).contourLabels, showlines: resolvedChartOptions(style).contourLines && !linePaint(style, '等高线', 0).hidden }, line: { color: resolveSeriesChartStyle(style, '等高线', 0).color, width: (linePaint(style, '等高线', 0).width || 1) * (linePaint(style, '等高线', 0).lineType === 'double' ? 1.8 : 1), dash: plotlyDash(linePaint(style, '等高线', 0).lineType) }, opacity: resolveSeriesChartStyle(style, '等高线', 0).opacity, connectgaps: false }] : []),
     ],
     layout: {
       ...scientificLayout(style,!combined,true,false),

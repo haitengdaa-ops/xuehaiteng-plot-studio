@@ -1,5 +1,5 @@
 import type { EChartsOption } from 'echarts'
-import type { FigureStyle, LineDash, LinePresetId, MarkerShape, SeriesLineStyle, Sheet } from '../types'
+import type { ArrowHead, FigureStyle, LineDash, LinePresetId, MarkerShape, SeriesLineStyle, Sheet } from '../types'
 import { figureColors } from '../theme/palettes'
 
 export const LINE_PRESETS: { id: LinePresetId; name: string }[] = [
@@ -20,6 +20,16 @@ export const LINE_DASHES: { id: LineDash; name: string }[] = [
   { id: 'dashed', name: '虚线' },
   { id: 'dotted', name: '点线' },
   { id: 'dashdot', name: '点划线' },
+  { id: 'double', name: '双线' },
+  { id: 'none', name: '无线（仅点）' },
+]
+
+export const ARROW_HEADS: { id: ArrowHead; name: string }[] = [
+  { id: 'none', name: '无箭头' },
+  { id: 'open', name: '开口箭头' },
+  { id: 'filled', name: '实心箭头' },
+  { id: 'triangle', name: '三角箭头' },
+  { id: 'double', name: '双向箭头' },
 ]
 
 export const MARKER_SHAPES: { id: MarkerShape; name: string }[] = [
@@ -34,6 +44,11 @@ export const MARKER_SHAPES: { id: MarkerShape; name: string }[] = [
 const PRESET_IDS = new Set<LinePresetId>(LINE_PRESETS.map((item) => item.id))
 const DASH_IDS = new Set<LineDash>(LINE_DASHES.map((item) => item.id))
 const MARKER_IDS = new Set<MarkerShape>(MARKER_SHAPES.map((item) => item.id))
+const ARROW_IDS = new Set<ArrowHead>(ARROW_HEADS.map((item) => item.id))
+
+export function lineHidden(kind: LineDash | undefined, showLine?: boolean): boolean {
+  return showLine === false || kind === 'none'
+}
 
 export function lineSeriesKeys(sheet: Sheet): string[] {
   return sheet.columns.filter((_, index) => index > 0 && (index - 1) % 3 === 0)
@@ -61,6 +76,9 @@ export function normalizeSeriesLineStyles(raw: unknown): Record<string, SeriesLi
     if (typeof row.showLine === 'boolean') next.showLine = row.showLine
     if (typeof row.errorBand === 'boolean') next.errorBand = row.errorBand
     if (row.yAxisIndex === 0 || row.yAxisIndex === 1) next.yAxisIndex = row.yAxisIndex
+    if (typeof row.opacity === 'number' && Number.isFinite(row.opacity)) next.opacity = Math.min(1, Math.max(0.05, row.opacity))
+    if (typeof row.arrowHead === 'string' && ARROW_IDS.has(row.arrowHead)) next.arrowHead = row.arrowHead
+    if (typeof row.arrowSize === 'number' && Number.isFinite(row.arrowSize)) next.arrowSize = Math.min(24, Math.max(4, row.arrowSize))
     out[key] = next
   }
   return out
@@ -137,6 +155,13 @@ export function echartsDash(kind: LineDash | undefined): 'solid' | 'dashed' | 'd
   return 'solid'
 }
 
+export function echartsLineDash(kind: LineDash | undefined): number[] | undefined {
+  if (kind === 'dashed') return [8, 5]
+  if (kind === 'dotted') return [2, 3]
+  if (kind === 'dashdot') return [8, 4, 2, 4]
+  return undefined
+}
+
 export function echartsMarker(kind: MarkerShape | undefined): string {
   if (kind === 'rect') return 'rect'
   if (kind === 'triangle') return 'triangle'
@@ -150,7 +175,16 @@ export function matplotlibDash(kind: LineDash | undefined): string {
   if (kind === 'dashed') return '--'
   if (kind === 'dotted') return ':'
   if (kind === 'dashdot') return '-.'
+  if (kind === 'none') return 'None'
   return '-'
+}
+
+export function plotlyDash(kind: LineDash | undefined): string {
+  if (kind === 'dashed') return 'dash'
+  if (kind === 'dotted') return 'dot'
+  if (kind === 'dashdot') return 'dashdot'
+  if (kind === 'none') return 'solid'
+  return 'solid'
 }
 
 export function matplotlibMarker(kind: MarkerShape | undefined): string {
@@ -182,35 +216,57 @@ export function applyLineStyles(option: EChartsOption, style: FigureStyle, sheet
     const line = resolveSeriesLineStyle(style, key, index)
     const color = seriesColor(style, key, index)
     const filled = line.markerFilled !== false
-    const opacity = typeof (row.lineStyle as { opacity?: number } | undefined)?.opacity === 'number'
+    const opacity = line.opacity ?? (typeof (row.lineStyle as { opacity?: number } | undefined)?.opacity === 'number'
       ? (row.lineStyle as { opacity: number }).opacity
-      : 1
+      : 1)
+    const hidden = lineHidden(line.lineType, line.showLine)
+    const marker = hidden && (line.marker ?? 'circle') === 'none' ? 'circle' : (line.marker ?? 'circle')
     return {
       ...row,
       yAxisIndex: line.yAxisIndex ?? 0,
       smooth: line.smooth === true && line.step !== true,
       step: line.step ? 'middle' : false,
-      showSymbol: line.marker !== 'none',
-      symbol: echartsMarker(line.marker),
+      showSymbol: marker !== 'none',
+      symbol: echartsMarker(marker),
       symbolSize: line.markerSize ?? style.symbolSize,
+      doubleStroke: line.lineType === 'double' && !hidden,
+      strokeDash: line.lineType ?? 'solid',
       lineStyle: {
         ...((row.lineStyle as object) ?? {}),
-        width: line.showLine === false ? 0 : (line.lineWidth ?? style.lineWidth),
+        width: hidden ? 0 : (line.lineWidth ?? style.lineWidth),
         type: echartsDash(line.lineType),
         color,
-        opacity: line.showLine === false ? 0 : opacity,
+        opacity: hidden ? 0 : opacity,
       },
       itemStyle: {
         ...((row.itemStyle as object) ?? {}),
         color: filled ? color : '#ffffff',
         borderColor: color,
         borderWidth: filled ? 0 : 1.6,
+        opacity,
       },
       areaStyle: line.area ? { color, opacity: 0.16 } : undefined,
     }
   })
   for (let i = 0; i < series.length; i++) {
     const row = series[i]
+    const stack = String(row.stack ?? '')
+    if (stack.startsWith('ci-')) {
+      const key = stack.slice(3)
+      const index = Math.max(0, keys.indexOf(key))
+      const band = style.seriesChartStyles?.[`${key}误差带`] ?? {}
+      const color = band.color || seriesColor(style, key, index)
+      const opacity = band.opacity ?? 0.16
+      const edgeHidden = band.lineType === 'none' || band.showLine === false
+      const edgeWidth = edgeHidden ? 0 : (band.lineWidth ?? 0)
+      series[i] = {
+        ...row,
+        lineStyle: { ...((row.lineStyle as object) ?? {}), color, width: edgeWidth, type: echartsDash(band.lineType), opacity: edgeWidth ? (band.opacity ?? 1) : 0 },
+        areaStyle: row.areaStyle && typeof row.areaStyle === 'object' ? { ...(row.areaStyle as object), color, opacity } : row.areaStyle,
+        yAxisIndex: resolveSeriesLineStyle(style, key, index).yAxisIndex ?? 0,
+      }
+      continue
+    }
     if (row.name || !row.areaStyle || typeof row.areaStyle !== 'object') continue
     const owner = series.slice(i + 1).find((item) => item.name)
     const id = String(owner?.id ?? owner?.name ?? '')
